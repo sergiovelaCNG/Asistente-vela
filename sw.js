@@ -1,6 +1,6 @@
 // Despacho V7 · service worker. Guarda la carcasa completa (también la librería de Supabase y las tipografías, que ahora van en la
 // propia carpeta) para que la app abra sin cobertura. Los datos vienen de Supabase; el último estado lo guarda la propia app.
-const CACHE = 'despacho-v29'; // P144 (26/11/2026): «Delegado» con estados, Hecho separado y correos fuera del código
+const CACHE = 'despacho-v30'; // P162 (30/11/2026): icono de la app con el escudo en blanco sobre el azul del informe (antes, la «D»)
 const SHELL = ["./", "./index.html", "./app.js", "./vendor/supabase.js", "./manifest.webmanifest", "./escudo.png", "./logo-color.png", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./fonts/ibm-plex-mono-latin-500-normal.woff2", "./fonts/newsreader-latin-400-normal.woff2", "./fonts/newsreader-latin-500-normal.woff2", "./fonts/schibsted-grotesk-latin-400-normal.woff2", "./fonts/schibsted-grotesk-latin-500-normal.woff2", "./fonts/schibsted-grotesk-latin-600-normal.woff2", "./fonts/schibsted-grotesk-latin-700-normal.woff2"];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
