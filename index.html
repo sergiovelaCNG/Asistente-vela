@@ -1007,6 +1007,75 @@ details.neg .sum .t { font-size: 19.5px; line-height: 1.2; }
 .hfx > span:first-child { display: flex; gap: 6px; flex-wrap: wrap; }
 #hecho li > span:first-child { min-width: 0; }
 #hecho .auto { white-space: normal; display: inline; }
+/* ===== P170 · Conversación de Despacho · V8 (06/12/2026 · Sr. Vela) ===== */
+.overlay.chat { align-items: stretch; }
+.chat .chatbox { background: var(--bg); width: min(560px, 100%); height: 100%; display: flex; flex-direction: column; }
+.chvh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.chhd { display: flex; align-items: center; gap: 10px; padding: 10px 14px 8px 18px; }
+.chhd strong { flex: 1; font-family: var(--serif); font-weight: 500; font-size: 21px; }
+.chlog { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 16px 12px; display: flex; flex-direction: column; gap: 12px; }
+.chyo { align-self: flex-end; max-width: 84%; padding: 10px 14px; border-radius: 18px 18px 4px 18px; background: var(--accent-soft); border: 1px solid var(--line); font-size: 15.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.chyo.err { border-color: var(--crit-line); color: var(--crit); }
+.chel { display: flex; flex-direction: column; gap: 8px; }
+.chel > .lead { margin: 0; font-family: var(--serif); font-size: 21px; line-height: 1.2; overflow-wrap: anywhere; }
+.chcard { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--paper); overflow: hidden; }
+.chrow { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-top: 1px solid var(--line-2); }
+.chrow:first-child { border-top: 0; }
+.chrow .tx { flex: 1; min-width: 0; }
+.chrow b { display: block; font-size: 14.5px; font-weight: 600; overflow-wrap: anywhere; }
+.chrow b a { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.chrow small { display: block; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.chrow .hrs { flex: none; font-family: var(--mono); font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.chrow.suelta { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--paper); }
+.pt { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.pt.crit { background: var(--crit); } .pt.aviso { background: var(--flag-dot); } .pt.ok { background: var(--ok); }
+.chtag { flex: none; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.chtag.crit { color: var(--crit); } .chtag.aviso { color: var(--flag); }
+.chsrc { margin: 0; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.chcifras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.chcifras > div { min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); }
+.chcifras span { display: block; font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chcifras b { display: block; font-family: var(--serif); font-weight: 500; font-size: 25px; line-height: 1.15; }
+.chcifras small { display: block; font-size: 12px; color: var(--muted); }
+.chgrp { padding: 10px 14px 2px; border-top: 1px solid var(--line-2); font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-2); }
+.chgrp:first-child { border-top: 0; }
+.chgrp + .chrow { border-top: 0; }
+.chmail .hd { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 6px 0; padding: 12px 14px; border-bottom: 1px solid var(--line-2); font-size: 14px; line-height: 1.4; }
+.chmail .hd span:nth-child(odd) { padding-top: 3px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.chmail .hd span:nth-child(even) { overflow-wrap: anywhere; }
+.chmail .hd span:nth-child(2) { font-weight: 600; }
+.chmail .bd { padding: 14px; font-size: 15px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.chmail .base { padding: 9px 14px; background: var(--rise); font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.chmail .warn { padding: 10px 14px; background: var(--note); border-top: 1px solid var(--note-line); color: var(--flag); font-size: 13px; line-height: 1.35; }
+.chacts { display: flex; flex-wrap: wrap; gap: 8px; }
+.chacts .btn { min-height: 48px; }
+.chacts .btn.go { flex: 1 1 140px; font-weight: 700; }
+.chsale { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 6px 0 16px; border-radius: 28px; background: var(--rise); border: 1px solid var(--line); }
+.chsale .chseg { min-width: 26px; font-family: var(--mono); font-size: 20px; font-weight: 500; color: var(--gold); }
+.chsale span { flex: 1; font-size: 14.5px; }
+.chsale .btn { border: 1.5px solid var(--gold); color: var(--gold); background: none; font-weight: 700; }
+.chopts { display: flex; flex-direction: column; gap: 8px; }
+.chopts button { min-height: 52px; padding: 8px 14px; text-align: left; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); color: var(--ink); font-size: 15px; font-weight: 500; }
+.chopts button:disabled { opacity: .55; }
+.chopts small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+.chvacio { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
+.chvacio .hola { margin: 0 0 8px; font-family: var(--serif); font-size: 44px; line-height: 1; }
+.chvacio .lbl { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; color: var(--muted); }
+.chpens { margin: 0; font-size: 14px; color: var(--muted); }
+.chbar { display: flex; flex-direction: column; gap: 6px; padding: 8px 16px calc(14px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line-2); }
+.chbar .fila { display: flex; align-items: flex-end; gap: 10px; }
+.chbar textarea { flex: 1; min-width: 0; min-height: 52px; max-height: 132px; box-sizing: border-box; resize: none; border-radius: 26px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); padding: 14px 18px; font: inherit; font-size: 16px; line-height: 1.35; }
+.chbar textarea:focus { outline: 2px solid var(--accent-2); outline-offset: 1px; }
+.chbar textarea::placeholder { color: var(--muted); }
+.chctx { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 4px 0 12px; border-radius: 18px; background: var(--accent-soft); color: var(--accent-2); font-size: 13px; font-weight: 600; }
+.chctx button { width: 36px; height: 36px; border: 0; background: none; color: inherit; font-size: 18px; line-height: 1; }
+.chsend { flex: none; width: 52px; height: 52px; border-radius: 50%; border: 0; background: var(--btn); color: var(--on-accent); display: inline-flex; align-items: center; justify-content: center; }
+.chsend:disabled { opacity: .5; }
+.tseg { display: flex; align-items: center; gap: 8px; padding-top: 12px; }
+.tseg .dos { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: 25px; }
+.tseg .dos button { min-height: 44px; border: 0; border-radius: 22px; background: none; color: var(--muted); font-size: 14px; font-weight: 600; }
+.tseg .dos button[aria-pressed="true"] { background: var(--rise); color: var(--ink); }
+.tseg .ask { flex: none; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1.5px solid var(--gold); background: none; color: var(--gold); font-size: 14px; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -1189,6 +1258,18 @@ details.neg .sum .t { font-size: 19.5px; line-height: 1.2; }
     <div class="srow">
       <button type="button" class="chipbtn" id="chipInc" aria-pressed="false">Incidencia</button>
       <div class="acts"><button type="button" class="mic" id="btnMic" aria-pressed="false" aria-label="Dictar" hidden><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3.5" width="6" height="11" rx="3"></rect><path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v3"></path></svg></button><button type="button" class="btn go" id="btnSoltar">Soltar</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay chat" id="chatOverlay" hidden>
+  <div class="chatbox" role="dialog" aria-labelledby="chTit">
+    <div class="chhd"><strong id="chTit">Despacho</strong><button type="button" class="chipbtn" id="chSolo">Solo apuntar</button><button type="button" class="iconbtn" id="chCerrar" aria-label="Cerrar"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+    <div class="chlog" id="chLog" aria-live="polite"></div>
+    <div class="chbar">
+      <p class="status" id="chStatus" aria-live="polite"></p>
+      <span class="chctx" id="chCtx" hidden></span>
+      <div class="fila"><label class="chvh" for="chTxt">Mensaje</label><textarea id="chTxt" rows="1" placeholder="Escribe o dicta…"></textarea><button type="button" class="mic" id="chMic" aria-pressed="false" aria-label="Dictar" hidden><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3.5" width="6" height="11" rx="3"></rect><path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v3"></path></svg></button><button type="button" class="chsend" id="chEnviar" aria-label="Enviar mensaje"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></button></div>
     </div>
   </div>
 </div>

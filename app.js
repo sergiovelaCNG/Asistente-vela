@@ -705,19 +705,20 @@
     const el = $('#turnos'); const v = state.vivo; const d = v && v.datos; const u = d && d.unidades; const t = u && u.turnos;
     const noche = new Date().getHours() >= 19;
     const tT = $('#turnosT'), tS = $('#turnosS');
-    if (tT) tT.textContent = noche ? 'Trabajan mañana' : 'Trabajan hoy';
+    const cual = state.turnosVista === 'hoy' || state.turnosVista === 'manana' ? state.turnosVista : (noche ? 'manana' : 'hoy'); // P170: se puede elegir el día
+    if (tT) tT.textContent = cual === 'manana' ? 'Trabajan mañana' : 'Trabajan hoy';
     if (!d || d.fecha !== ymd(today()) || !t || t.version !== 'P81') {
       if (tS) tS.textContent = state.loaded ? 'turnos no disponibles ahora mismo' : 'cargando…';
       el.innerHTML = ''; return;
     }
-    const blq = t[noche ? 'manana' : 'hoy'] || {};
+    const blq = t[cual] || {};
     const DEPS = ['Caddy Master', 'Gestión de Juego', 'Fitting'];
     const toMin = (s) => { const m = String(s || '').match(/^(\d{1,2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
     let lo = 7 * 60, hi = 21 * 60; const todos = []; const aus = [];
     DEPS.forEach((dep) => (Array.isArray(blq[dep]) ? blq[dep] : []).forEach((p) => { if (p.ausente) { aus.push(p.nombre); return; } const a = toMin(p.desde), b = toMin(p.hasta); if (a !== null && b !== null) { lo = Math.min(lo, Math.floor(a / 60) * 60); hi = Math.max(hi, Math.ceil(b / 60) * 60); } todos.push(p); }));
     const span = Math.max(60, hi - lo); const pct = (m) => Math.max(0, Math.min(100, (m - lo) / span * 100));
     const ahora = new Date(); const nowMin = ahora.getHours() * 60 + ahora.getMinutes();
-    const nowPct = !noche && nowMin >= lo && nowMin <= hi ? pct(nowMin) : null;
+    const nowPct = cual === 'hoy' && nowMin >= lo && nowMin <= hi ? pct(nowMin) : null;
     const nowStyle = nowPct === null ? '' : ' style="--now:' + nowPct.toFixed(1) + '%"';
     const ticks = []; for (let h = Math.ceil(lo / 60) + 1; h < hi / 60; h += 2) ticks.push('<i style="left:' + pct(h * 60).toFixed(1) + '%">' + h + '</i>');
     const first = (n) => String(n || '').trim().split(/\s+/).slice(0, 1).join(' ');
@@ -738,7 +739,7 @@
       });
     });
     html += '<div class="aus">' + (aus.length ? 'Ausentes: ' + esc(aus.map(first).join(' · ')) + '. ' : '') + 'Cuadrante de GolfManager, no fichaje real.</div>';
-    el.innerHTML = html;
+    el.innerHTML = turnosBarra(cual) + html;
   }
   // P110 (14/11/2026 · Sr. Vela): «jugadores hoy» en vivo desde GolfManager (D4, cada 30 min: reservas activas de golf de hoy,
   // sin buggies ni carros) con su hora; si no hay lectura de hoy, el dato del Informe Diario de la mañana, etiquetado con su hora.
@@ -914,7 +915,7 @@
     html += '<li class="plain"><span class="muted" style="font-size:12px">Calculado ' + esc(hhmm(w.calculado)) + ' con tus asuntos, el buzón y el calendario.</span><span></span></li>';
     $('#semana').innerHTML = html;
   }
-  function renderAll() { header(); renderScore(); renderFresh(); renderBiz(); renderOperacion(); renderTiles(); renderTurnos(); renderSemana(); renderParte(); renderFirma(); renderAgenda(); renderDelegado(); renderEquipo(); renderRadar(); renderLibreta(); renderPerVenc(); renderFolds(); renderHecho(); renderClientes(); renderAreas(); renderIncidencias(); renderVigilar(); renderTendencia(); renderResumenes(); }
+  function renderAll() { /* P170: la tarjeta «libreta» de la conversación se pinta con los datos nuevos */ if (chat && chat.listo && chAbierto()) setTimeout(chatPintar, 0); header(); renderScore(); renderFresh(); renderBiz(); renderOperacion(); renderTiles(); renderTurnos(); renderSemana(); renderParte(); renderFirma(); renderAgenda(); renderDelegado(); renderEquipo(); renderRadar(); renderLibreta(); renderPerVenc(); renderFolds(); renderHecho(); renderClientes(); renderAreas(); renderIncidencias(); renderVigilar(); renderTendencia(); renderResumenes(); }
 
   // ---------- datos ----------
   function showBanner(msg, err) { const b = $('#banner'); b.textContent = msg; b.className = 'banner' + (err ? ' err' : ''); b.hidden = !msg; }
@@ -963,6 +964,7 @@
       clearTimeout(reloadTimer[t]); reloadTimer[t] = setTimeout(async () => { await loadTable(t); if (SEMANA_DE.includes(t)) await loadTable('semana'); renderAll(); }, 250);
     }));
     channel.subscribe();
+    chatArranque(); // P170
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && $('#appView') && !$('#appView').hidden) loadAll(); });
 
@@ -1655,7 +1657,7 @@
   // ---------- hoja para soltar o dictar ----------
   function openSoltar(dictar) { $('#soltarOverlay').hidden = false; if (dictar && SR && !rec && !$('#btnMic').hidden) $('#btnMic').click(); else setTimeout(() => { try { $('#suelta').focus(); } catch (e) {} }, 60); }
   function closeSoltar() { stopMic(); $('#soltarOverlay').hidden = true; }
-  $('#orb').addEventListener('click', () => openSoltar(true));
+  $('#orb').addEventListener('click', () => { if (chatOn()) openChat(true); else openSoltar(true); }); // P170: con la conversación encendida, el micro la abre
   $('#sCerrar').addEventListener('click', closeSoltar);
   $('#soltarOverlay').addEventListener('click', (e) => { if (e.target === $('#soltarOverlay')) closeSoltar(); });
   $('#chipInc').addEventListener('click', () => { const b = $('#chipInc'); b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); });
@@ -1891,6 +1893,204 @@
     if (sinRed) { state.loaded = true; if (state.snapAt) showBanner(snapTxt(), true); else showBanner('Sin conexión y sin datos guardados todavía.', true); renderAll(); return; }
     await loadAll(); subscribe();
   }
+  // ================= P170 · Conversación de Despacho · V8 (06/12/2026 · Sr. Vela) =================
+  // Se abre desde el micro dorado cuando el interruptor «preguntar» está encendido (ajustes.chat_interruptores). Apagado, el micro
+  // abre la hoja de siempre y nada de esto se ve. La app solo escribe mensajes suyos en `chat` y cambia el estado de `acciones`
+  // (confirmar, deshacer, descartar); lo demás lo hace la función despacho-chat. Nada sale sin su toque y sin vencer el margen.
+  var chat = { sw: null, msgs: [], acc: {}, canal: null, ctx: null, t: null, reloj: null, local: [], dicho: null, rec: null, base: '', listo: false };
+  function chatOn() { return !!(chat && chat.sw && chat.sw.preguntar === true); }
+  function chHora(iso) { try { return new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)); } catch (e) { return ''; } }
+  function chUrl(u) { return /^https:\/\//i.test(String(u || '')) ? esc(u) : ''; }
+  function chStatus(msg, err) { const s = $('#chStatus'); s.textContent = msg || ''; s.classList.toggle('err', !!err); }
+  function chAbierto() { return !$('#chatOverlay').hidden; }
+
+  async function chatArranque() {
+    try { const { data } = await sb.from('ajustes').select('valor').eq('clave', 'chat_interruptores').maybeSingle(); chat.sw = data && data.valor ? JSON.parse(data.valor) : null; } catch (e) { chat.sw = null; }
+    if (typeof renderTurnos === 'function') { try { renderTurnos(); } catch (e) {} }
+    if (!chatOn() || chat.canal) return;
+    chat.canal = sb.channel('despacho-chat');
+    ['chat', 'acciones'].forEach((t) => chat.canal.on('postgres_changes', { event: '*', schema: 'public', table: t }, () => { clearTimeout(chat.t); chat.t = setTimeout(chatCargar, 150); }));
+    chat.canal.subscribe();
+  }
+  async function chatCargar() {
+    const [m, a] = await Promise.all([
+      sb.from('chat').select('*').gte('at', new Date(Date.now() - 36 * 3600e3).toISOString()).order('at', { ascending: false }).limit(80),
+      sb.from('acciones').select('*').gte('at', new Date(Date.now() - 7 * 86400e3).toISOString()).order('at', { ascending: false }).limit(40),
+    ]);
+    if (m.error || a.error) { chStatus('No se pudo cargar la conversación.', true); return; }
+    chat.msgs = (m.data || []).slice().reverse(); chat.acc = {}; (a.data || []).forEach((x) => { chat.acc[x.id] = x; });
+    chatPintar(); chatDecir();
+  }
+
+  // ---------- tarjetas ----------
+  function chPunto(e) { return '<i class="pt' + (e === 'crit' || e === 'aviso' || e === 'ok' ? ' ' + e : '') + '"></i>'; }
+  function chFila(f) {
+    const u = chUrl(f.enlace);
+    return '<div class="chrow">' + chPunto(f.estado) + '<div class="tx"><b>' + (u ? '<a href="' + u + '" target="_blank" rel="noopener">' + esc(f.titulo) + '</a>' : esc(f.titulo)) + '</b>' + (f.sub ? '<small>' + esc(f.sub) + '</small>' : '') + '</div>' + (f.etiqueta ? '<span class="chtag' + (f.estado === 'crit' || f.estado === 'aviso' ? ' ' + f.estado : '') + '">' + esc(f.etiqueta) + '</span>' : '') + '</div>';
+  }
+  function chUltimaDe(accionId) { let id = null; chat.msgs.forEach((m) => { if (m.tarjeta && m.tarjeta.accion_id === accionId) id = m.id; }); return id; }
+  function chAcciones(a, tj) {
+    if (!a) return '';
+    const id = esc(a.id); const d = a.datos || {};
+    const gm = d.thread_id ? 'https://mail.google.com/mail/u/0/#all/' + encodeURIComponent(d.thread_id) : 'https://mail.google.com/mail/u/0/#drafts';
+    if (a.estado === 'lista') {
+      const enviar = chat.sw && chat.sw.enviar === true;
+      return (a.resultado ? '<p class="chsrc">' + esc(a.resultado) + '</p>' : '') + '<div class="chacts">' +
+        (enviar ? '<button type="button" class="btn go" data-ch="confirmar" data-id="' + id + '">' + (tj.modo === 'reenvio' ? 'Pasar al equipo' : 'Enviar') + '</button>' : '<a class="btn go" href="' + gm + '" target="_blank" rel="noopener">Abrir en Gmail</a>') +
+        (tj.modo === 'reenvio' ? '' : '<button type="button" class="btn" data-ch="corregir">Corregir</button>') +
+        '<button type="button" class="btn ghost" data-ch="descartar" data-id="' + id + '">Descartar</button></div>';
+    }
+    if (a.estado === 'confirmada') {
+      const s = Math.max(0, Math.ceil((Date.parse(a.no_antes_de) - Date.now()) / 1000)) || 0;
+      return '<div class="chsale"><b class="chseg">' + (s > 0 ? s : '') + '</b><span>' + (s > 0 ? 'Sale en ' + s + ' s' : 'Saliendo…') + '</span>' + (s > 0 ? '<button type="button" class="btn" data-ch="deshacer" data-id="' + id + '">Deshacer</button>' : '') + '</div>';
+    }
+    if (a.estado === 'ejecutando') return '<div class="chsale"><b class="chseg"></b><span>Enviando…</span></div>';
+    if (a.estado === 'hecha') return '<div class="chrow suelta">' + chPunto('ok') + '<div class="tx"><b>' + esc(a.resultado || 'Enviado') + '</b><small>Queda en el registro de hoy</small></div></div>';
+    if (a.estado === 'error') return '<div class="chrow suelta">' + chPunto('crit') + '<div class="tx"><b>No ha salido</b><small>' + esc(a.resultado || '') + '</small></div></div><div class="chacts"><button type="button" class="btn" data-ch="reintentar" data-id="' + id + '">Volver a intentarlo</button><a class="btn ghost" href="' + gm + '" target="_blank" rel="noopener">Abrir en Gmail</a></div>';
+    return '<p class="chsrc">Descartado. El borrador sigue en Gmail por si lo quiere.</p>';
+  }
+  function chLibreta(id) {
+    const n = (state.libreta || []).find((x) => x.id === id);
+    if (!n || n.estado !== 'ordenada') return '<p class="chpens">Ordenando…</p>';
+    const sal = Array.isArray(n.salidas) ? n.salidas : [];
+    if (!sal.length) return '<p class="chsrc">Guardado en la Libreta.</p>';
+    return '<div class="chcard">' + sal.map((o) => {
+      const fecha = o.fecha_limite ? fmtShort(parseYmd(o.fecha_limite)) : '';
+      let sub = '', est = 'ok';
+      if (o.error) { sub = 'No se pudo: ' + o.error; est = 'crit'; }
+      else if (o.tipo === 'reunion') { sub = 'En su calendario · ' + [fecha, o.hora].filter(Boolean).join(' · ') + (o.invitados && o.invitados.length ? ' · ' + o.invitados.length + (o.invitados.length === 1 ? ' invitación enviada' : ' invitaciones enviadas') : '') + (o.ya_estaba ? ' · ya estaba' : ''); if (o.choca && o.choca.length) { sub += ' · Choca con «' + o.choca.join('», «') + '»'; est = 'aviso'; } if (o.sin_invitar && o.sin_invitar.length) { sub += ' · Sin invitar: ' + o.sin_invitar.join(', '); est = 'aviso'; } }
+      else if (o.tipo === 'recordatorio') sub = 'Aviso en su calendario · ' + [fecha, o.hora].filter(Boolean).join(' · ');
+      else if (o.sumado) sub = 'Añadido a «' + (o.relacionado || 'un asunto abierto') + '»';
+      else if (o.tipo === 'idea') { sub = 'Idea guardada en la Libreta'; est = ''; }
+      else sub = [{ tarea: 'Tarea', seguimiento: 'Seguimiento', hablar: 'Para hablar', vencimiento: 'Vencimiento', pedido: 'Pedido' }[o.tipo] || 'Apuntado', o.persona, fecha].filter(Boolean).join(' · ');
+      return chFila({ titulo: o.titulo || 'Apuntado', sub, estado: est });
+    }).join('') + '</div>';
+  }
+  function chTarjeta(tj, m, esUltimo) {
+    if (!tj || typeof tj !== 'object') return '';
+    const src = tj.fuente ? '<p class="chsrc">' + esc(tj.fuente) + '</p>' : '';
+    if (tj.tipo === 'lista') return '<div class="chcard">' + (tj.filas || []).map(chFila).join('') + '</div>' + (tj.mas ? '<p class="chsrc">y ' + Number(tj.mas) + ' más</p>' : '') + src;
+    if (tj.tipo === 'cifras') return '<div class="chcifras">' + (tj.celdas || []).map((c) => '<div><span>' + esc(c.rotulo) + '</span><b>' + esc(c.valor) + '</b>' + (c.sub ? '<small>' + esc(c.sub) + '</small>' : '') + '</div>').join('') + '</div>' + src;
+    if (tj.tipo === 'turnos') return '<div class="chcard">' + (tj.grupos || []).map((g) => '<div class="chgrp">' + esc(g.dep) + '</div>' + ((g.personas || []).length ? g.personas.map((p) => '<div class="chrow"><div class="tx"><b>' + esc(p.nombre) + '</b>' + (p.rol ? '<small>' + esc(p.rol) + '</small>' : '') + '</div><span class="hrs">' + esc(p.desde && p.hasta ? p.desde + ' – ' + p.hasta : 'sin horario') + '</span></div>').join('') : '<div class="chrow"><div class="tx"><small>Nadie con turno</small></div></div>')).join('') + '</div>' + (tj.ausencias ? '<p class="chsrc">' + Number(tj.ausencias) + (Number(tj.ausencias) === 1 ? ' ausencia' : ' ausencias') + ' · cuadrante, no fichaje real</p>' : '') + src;
+    if (tj.tipo === 'borrador') {
+      if (chUltimaDe(tj.accion_id) !== m.id) return '<p class="chsrc">Versión anterior del borrador.</p>';
+      const a = chat.acc[tj.accion_id];
+      return '<div class="chcard chmail"><div class="hd"><span>PARA</span><span>' + esc(tj.para) + '</span><span>ASUNTO</span><span>' + esc(tj.asunto) + '</span></div><div class="bd">' + esc(tj.cuerpo) + '</div><div class="base">' + esc(tj.base || '') + '</div>' + (tj.avisos || []).map((w) => '<div class="warn">' + esc(w) + '</div>').join('') + '</div>' + chAcciones(a, tj);
+    }
+    if (tj.tipo === 'elegir') return '<div class="chopts">' + (tj.opciones || []).map((o, i) => '<button type="button" data-ch="elegir" data-m="' + esc(m.id) + '" data-i="' + i + '"' + (esUltimo ? '' : ' disabled') + '>' + esc(o.rotulo) + (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</button>').join('') + '</div>';
+    if (tj.tipo === 'libreta') return chLibreta(tj.libreta_id);
+    if (tj.tipo === 'aviso') return '<p class="chsrc">' + esc(tj.texto || '') + '</p>';
+    return '';
+  }
+  function chVacio() {
+    const hoy = ymd(today());
+    const hechas = Object.keys(chat.acc).map((k) => chat.acc[k]).filter((a) => a.estado === 'hecha' && a.hecha_at && ymd(new Date(a.hecha_at)) === hoy).sort((x, y) => String(y.hecha_at).localeCompare(String(x.hecha_at))).slice(0, 4);
+    const atajos = ['¿Qué tengo abierto?', '¿Qué delegué y sigue sin respuesta?', '¿Quién trabaja mañana?'];
+    return '<div class="chvacio"><p class="hola">Dígame.</p>' +
+      (hechas.length ? '<span class="lbl">REGISTRO DE HOY</span><div class="chcard">' + hechas.map((a) => '<div class="chrow">' + chPunto('ok') + '<div class="tx"><b>' + esc(a.resumen || 'Correo enviado') + '</b></div><span class="hrs">' + esc(chHora(a.hecha_at)) + '</span></div>').join('') + '</div>' : '') +
+      '<span class="lbl">ATAJOS</span><div class="chopts">' + atajos.map((t) => '<button type="button" data-ch="atajo">' + esc(t) + '</button>').join('') + '</div></div>';
+  }
+  function chatPintar(alFinal) {
+    const log = $('#chLog'); if (!log) return;
+    const abajo = alFinal || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    const todos = chat.msgs.concat(chat.local.filter((l) => !chat.msgs.some((x) => x.id === l.id)));
+    const contestado = {}; todos.forEach((m) => { if (m.rol === 'despacho' && m.responde_a) contestado[m.responde_a] = true; });
+    const ultimoEl = todos.filter((m) => m.rol === 'despacho').pop();
+    let html = '';
+    todos.forEach((m) => {
+      if (m.rol === 'yo') {
+        const t = m.texto || (m.contexto && m.contexto.eleccion ? 'Esa' : '');
+        html += '<div class="chyo' + (m.estado === 'error' ? ' err' : '') + '">' + esc(t) + '</div>';
+        if (!contestado[m.id] && m.estado !== 'error' && m.estado !== 'listo') html += '<p class="chpens">' + (Date.now() - Date.parse(m.at) > 180000 ? 'Sin respuesta. Vuelva a intentarlo.' : '…') + '</p>';
+      } else {
+        html += '<div class="chel">' + (m.texto ? '<p class="lead">' + esc(m.texto) + '</p>' : '') + chTarjeta(m.tarjeta, m, ultimoEl && ultimoEl.id === m.id) + '</div>';
+      }
+    });
+    log.innerHTML = html || chVacio();
+    if (abajo) log.scrollTop = log.scrollHeight;
+    // cuenta atrás viva mientras algo esté esperando su margen para salir
+    const espera = Object.keys(chat.acc).some((k) => chat.acc[k].estado === 'confirmada' || chat.acc[k].estado === 'ejecutando');
+    if (espera && !chat.reloj && chAbierto()) chat.reloj = setInterval(() => { if (!chAbierto()) { clearInterval(chat.reloj); chat.reloj = null; return; } chatPintar(); }, 500);
+    if (!espera && chat.reloj) { clearInterval(chat.reloj); chat.reloj = null; }
+  }
+  // Respuesta en voz alta (extra «voz»): solo la frase, una vez, y solo con la conversación abierta.
+  function chatDecir() {
+    const u = chat.msgs.filter((m) => m.rol === 'despacho').pop();
+    if (!u || u.id === chat.dicho) return;
+    const primera = chat.dicho === null; chat.dicho = u.id;
+    if (primera || !chAbierto() || !(chat.sw && chat.sw.extras && chat.sw.extras.voz === true) || !('speechSynthesis' in window) || !u.texto) return;
+    try { window.speechSynthesis.cancel(); const v = new SpeechSynthesisUtterance(u.texto); v.lang = 'es-ES'; window.speechSynthesis.speak(v); } catch (e) {}
+  }
+
+  // ---------- escribir y actuar ----------
+  function chAlto() { const t = $('#chTxt'); t.style.height = 'auto'; t.style.height = Math.min(132, t.scrollHeight + 2) + 'px'; }
+  function chCtx() { const c = $('#chCtx'); if (chat.ctx) { c.hidden = false; c.innerHTML = 'Sobre: ' + esc(chat.ctx.rotulo) + '<button type="button" aria-label="Quitar" data-ch="sinctx">×</button>'; } else { c.hidden = true; c.innerHTML = ''; } }
+  async function chatEnviar(texto, contexto) {
+    const t = String(texto || '').trim(); if (!t && !contexto) return;
+    chStatus('');
+    const tmp = { id: 'local-' + Date.now(), rol: 'yo', texto: t, estado: 'nuevo', at: new Date().toISOString(), contexto: contexto || null };
+    chat.local.push(tmp); chatPintar(true);
+    const ctx = contexto || (chat.ctx ? { tarjeta: chat.ctx.tarjeta, dia: chat.ctx.dia || null } : null);
+    const { data, error } = await sb.from('chat').insert({ rol: 'yo', texto: t, contexto: ctx }).select('*').single();
+    chat.local = chat.local.filter((x) => x !== tmp);
+    if (error) { chStatus('No se pudo enviar (' + error.message + '). El texto sigue en la caja.', true); if (!$('#chTxt').value) { $('#chTxt').value = t; chAlto(); } chatPintar(); return; }
+    if (!chat.msgs.some((x) => x.id === data.id)) chat.msgs.push(data);
+    chat.ctx = null; chCtx(); chatPintar(true);
+  }
+  async function chAccion(id, de, a) {
+    const { data, error } = await sb.from('acciones').update({ estado: a }).eq('id', id).eq('estado', de).select('*');
+    if (error || !data || !data.length) { chStatus(de === 'confirmada' ? 'Ya había salido: no se puede deshacer.' : 'No se pudo' + (error ? ' (' + error.message + ')' : ': ha cambiado mientras tanto') + '.', true); await chatCargar(); return; }
+    chat.acc[id] = data[0]; chStatus(''); chatPintar();
+  }
+  function chStopMic() { if (chat.rec) { try { chat.rec.stop(); } catch (e) {} } }
+  function openChat(dictar, ctx) {
+    $('#chatOverlay').hidden = false; chat.ctx = ctx || null; chCtx(); chStatus('');
+    try { const d = localStorage.getItem('dp.chat'); if (d && !$('#chTxt').value) { $('#chTxt').value = d; chAlto(); } } catch (e) {}
+    chatPintar(true); chatArranque(); chatCargar();
+    if (dictar && SR && !chat.rec && !ctx) $('#chMic').click(); else setTimeout(() => { try { $('#chTxt').focus(); } catch (e) {} }, 60);
+  }
+  function closeChat() { chStopMic(); try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {} $('#chatOverlay').hidden = true; if (chat.reloj) { clearInterval(chat.reloj); chat.reloj = null; } }
+
+  if (SR) $('#chMic').hidden = false;
+  $('#chMic').addEventListener('click', () => {
+    if (chat.rec) { chStopMic(); return; }
+    let r; try { r = new SR(); } catch (e) { $('#chMic').hidden = true; return; }
+    chat.rec = r; chat.base = $('#chTxt').value ? $('#chTxt').value.trim() + ' ' : '';
+    r.lang = 'es-ES'; r.interimResults = true; r.continuous = true;
+    r.onresult = (ev) => { let s = ''; for (let i = 0; i < ev.results.length; i++) s += ev.results[i][0].transcript; $('#chTxt').value = chat.base + s; chAlto(); try { localStorage.setItem('dp.chat', $('#chTxt').value); } catch (e) {} };
+    r.onend = r.onerror = () => { chat.rec = null; $('#chMic').setAttribute('aria-pressed', 'false'); };
+    $('#chMic').setAttribute('aria-pressed', 'true');
+    try { r.start(); } catch (e) { chat.rec = null; $('#chMic').setAttribute('aria-pressed', 'false'); }
+  });
+  function chMandar() { const t = $('#chTxt').value.trim(); if (!t) return; chStopMic(); $('#chTxt').value = ''; $('#chTxt').placeholder = 'Escribe o dicta…'; chAlto(); try { localStorage.removeItem('dp.chat'); } catch (e) {} chatEnviar(t); }
+  $('#chEnviar').addEventListener('click', chMandar);
+  $('#chTxt').addEventListener('input', () => { chAlto(); try { localStorage.setItem('dp.chat', $('#chTxt').value); } catch (e) {} });
+  $('#chTxt').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); chMandar(); } });
+  $('#chCerrar').addEventListener('click', closeChat);
+  $('#chSolo').addEventListener('click', () => { const t = $('#chTxt').value; closeChat(); openSoltar(false); if (t && !$('#suelta').value) { $('#suelta').value = t; $('#chTxt').value = ''; } });
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && chAbierto()) closeChat(); });
+  $('#chatOverlay').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-ch]'); if (!b) return;
+    const que = b.dataset.ch, id = b.dataset.id;
+    if (que === 'confirmar') { b.disabled = true; chAccion(id, 'lista', 'confirmada'); }
+    else if (que === 'deshacer') { b.disabled = true; chAccion(id, 'confirmada', 'lista'); }
+    else if (que === 'descartar') chAccion(id, 'lista', 'descartada');
+    else if (que === 'reintentar') chAccion(id, 'error', 'lista');
+    else if (que === 'corregir') { const t = $('#chTxt'); t.placeholder = '¿Qué cambio? Más corto, añade que…'; t.focus(); }
+    else if (que === 'atajo') chatEnviar(b.textContent);
+    else if (que === 'sinctx') { chat.ctx = null; chCtx(); }
+    else if (que === 'elegir') { const m = chat.msgs.find((x) => x.id === b.dataset.m); const o = m && m.tarjeta && m.tarjeta.opciones && m.tarjeta.opciones[Number(b.dataset.i)]; if (o) chatEnviar(o.rotulo, { eleccion: o.valor }); }
+  });
+  // Turnos de Centro: Hoy / Mañana, y «Preguntar» con la tarjeta como contexto (solo con la conversación encendida).
+  function turnosBarra(cual) {
+    return '<div class="tseg"><div class="dos" role="group" aria-label="Día"><button type="button" data-tv="hoy" aria-pressed="' + (cual === 'hoy') + '">Hoy</button><button type="button" data-tv="manana" aria-pressed="' + (cual === 'manana') + '">Mañana</button></div>' + (chatOn() ? '<button type="button" class="ask" data-ask="turnos" data-dia="' + cual + '">Preguntar</button>' : '') + '</div>';
+  }
+  $('#turnos').addEventListener('click', (ev) => {
+    const v = ev.target.closest('[data-tv]'); if (v) { state.turnosVista = v.dataset.tv; renderTurnos(); return; }
+    const a = ev.target.closest('[data-ask]'); if (a) openChat(false, { tarjeta: 'turnos', rotulo: 'Turnos de ' + (a.dataset.dia === 'manana' ? 'mañana' : 'hoy'), dia: ymd(addDays(today(), a.dataset.dia === 'manana' ? 1 : 0)) });
+  });
+  chat.listo = true;
+
   sb.auth.onAuthStateChange((_ev, session) => { showFor(session); });
   // V6: si este dispositivo recuerda tu sesión y hay un estado guardado, se pinta al instante mientras se comprueba la sesión
   // (sin cobertura, comprobarla puede tardar; no hace falta esperar para ver lo último que cargaste).
