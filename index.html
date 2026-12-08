@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Despacho</title>
-<meta name="despacho-version" content="V9 · despacho-v32">
+<meta name="despacho-version" content="V9.1 · despacho-v34">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Despacho">
@@ -1243,6 +1243,15 @@ html.v9chat .toast { z-index: 40; bottom: calc(104px + env(safe-area-inset-botto
 @media (min-width: 760px) { html.v9chat .toast { left: auto; right: 24px; transform: none; width: min(420px, calc(92vw - 48px)); } }
 @media (min-width: 1600px) { html.v9dock .home { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); } }
 @media (hover: hover) { details.neg > summary:hover .sum .t, .acard:hover .ab b { color: var(--accent-2); } }
+/* V9.1 (P173): «Esperan tu respuesta», tres correos con acceso directo; y filtro «Míos» */
+.amine { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.amine li { border-bottom: 1px solid var(--line); min-width: 0; }
+.amine a, .amine li > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; color: var(--ink); text-decoration: none; }
+.amine em { flex: 1; min-width: 0; font-style: normal; font-size: 13.5px; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.amine i { flex: none; font-style: normal; font-family: var(--mono); font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+@media (hover: hover) { .amine a:hover em { color: var(--accent-2); text-decoration: underline; } }
+.chip.fbtn.mine { font-weight: 700; border: 1px solid var(--accent-2); }
+.chip.fbtn.mine[aria-pressed="true"] { background: var(--accent-2); color: var(--on-accent); }
 </style>
 </head>
 <body>
