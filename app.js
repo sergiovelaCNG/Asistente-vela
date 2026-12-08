@@ -567,6 +567,10 @@
   // P72 · reenvío pedido desde «Equipo» (sin asunto): se reconoce por el enlace del hilo.
   function eqPedido(enlace) { return state.solicitudes.find((s) => s.tipo === 'reenvio' && s.estado === 'pendiente' && !s.asunto_id && s.enlace === enlace); }
   function eqAsunto(p) { const s = String(p.asunto || '').replace(/\s*\((parado|sección)[^)]*\)\s*$/i, '').trim(); return s || ('Sin asunto' + (p.bandeja ? ' · ' + p.bandeja : '')); } // V4: nunca una fila vacía
+  // V9.1 (08/12/2026 · Sr. Vela, P173): lo de tu bandeja. «dias» llega redondeado hacia arriba, así que 2 o más = más de 24 h.
+  const MIA = 'Sergio';
+  const esMio = (p) => p.bandeja === MIA;
+  function misAtrasados(pend) { return (pend || []).filter((p) => esMio(p) && typeof p.dias === 'number' && p.dias >= 2).sort((a, b) => b.dias - a.dias); }
   function renderEquipo() {
     const r = state.revision; const el = $('#equipo');
     if (!r) { $('#nEquipo').textContent = ''; el.innerHTML = '<p class="empty-s">Aún sin datos: el informe y las revisiones lo rellenan.</p>'; return; }
@@ -583,7 +587,8 @@
     const ages = [ag.vie ? '<span class="chip crit">' + ag.vie + ' de 3 d o más</span>' : '', ag.rec ? '<span class="chip flag">' + ag.rec + ' de 1-2 d</span>' : '', ag.hoy ? '<span class="chip">' + ag.hoy + ' de hoy</span>' : ''].join('');
     // V6.1: las pestañitas filtran la lista (por antigüedad o por bandeja); otra pulsación quita el filtro.
     if (state.eqFilter && !pend.some(eqMatch)) state.eqFilter = null;
-    const sum = (ag.vie ? fchip('crit', 'e:vie', ag.vie + ' de 3 d o más') : '') + (ag.rec ? fchip('flag', 'e:rec', ag.rec + ' de 1-2 d') : '') + (ag.hoy ? fchip('', 'e:hoy', ag.hoy + ' de hoy') : '') + (() => { const m = modoAreas(); const por = {}; pend.forEach((p) => { const k = grupoDe(p, m); por[k] = (por[k] || 0) + 1; }); return Object.keys(por).sort((a, b) => por[b] - por[a] || a.localeCompare(b)).map((k) => fchip('plain', (m === 'area' ? 'a:' : 'b:') + k, k + ' ' + por[k])).join(''); })();
+    const nMios = pend.filter(esMio).length;
+    const sum = (nMios ? fchip('mine', 'b:' + MIA, 'Míos ' + nMios) : '') + (ag.vie ? fchip('crit', 'e:vie', ag.vie + ' de 3 d o más') : '') + (ag.rec ? fchip('flag', 'e:rec', ag.rec + ' de 1-2 d') : '') + (ag.hoy ? fchip('', 'e:hoy', ag.hoy + ' de hoy') : '') + (() => { const m = modoAreas(); const por = {}; pend.forEach((p) => { const k = grupoDe(p, m); por[k] = (por[k] || 0) + 1; }); return Object.keys(por).filter((k) => !(m !== 'area' && k === MIA)).sort((a, b) => por[b] - por[a] || a.localeCompare(b)).map((k) => fchip('plain', (m === 'area' ? 'a:' : 'b:') + k, k + ' ' + por[k])).join(''); })();
     state.eqPend = pend;
     const rows = pend.map((p, i) => {
       if (!eqMatch(p)) return '';
@@ -1490,6 +1495,12 @@
         meta: x ? [x.area || x.bandeja, rec === 1 ? (x.asunto || x.titulo) : 'la más antigua, ' + (d === null ? 'sin fecha' : diasTxt(d))].filter(Boolean).join(' · ') : (hs && hs.informe_hora ? 'según el informe de las ' + hs.informe_hora : 'según el informe'),
         act: link ? 'Abrir el hilo' : 'Ver reclamaciones', href: link, go: 'pClientes:dRecl', sig: rec + '#' + d });
     }
+    // Esperan tu respuesta: clientes de tu bandeja con más de 24 h, cada uno con acceso directo al correo
+    const mios = misAtrasados(state.revision && Array.isArray(state.revision.pendientes_equipo) ? state.revision.pendientes_equipo : []);
+    if (mios.length) att.push({ k: 'mios', tone: mios[0].dias >= 3 ? 'crit' : 'flag', icon: 'mail', cat: 'Tu correo', pill: diasTxt(mios[0].dias),
+      title: plural(mios.length, 'espera', 'esperan') + ' tu respuesta', meta: 'más de 24 h' + (mios.length > 3 ? ' · se ven los 3 más antiguos' : '') + (stB ? ' · ' + stB : ''),
+      list: mios.slice(0, 3).map((p) => ({ t: eqAsunto(p), d: diasTxt(p.dias), href: p.enlace && /^https:\/\//i.test(p.enlace) ? p.enlace : null })),
+      act: 'Ver los míos', go: 'pClientes:dEq', eqf: 'b:' + MIA, sig: mios.map((p) => p.thread_id || p.enlace || p.asunto || '').sort().join('|') });
     // A tu firma (y encargos con el plazo vencido)
     const firma = firmaList(), encV = vencidosEnc(), tareas = tareasList();
     const nF = firma.length + encV.length; const vencF = firma.filter((it) => { const n = daysUntil(it.fecha_limite); return n !== null && n < 0; });
@@ -1537,7 +1548,8 @@
         const id = 'att:' + a.k; novNow[id] = String(a.sig); const nov = novOk && novBase.sigs[id] !== String(a.sig);
         return '<article class="acard ' + a.tone + (nov ? ' nw' : '') + (att.length === 1 ? ' solo' : '') + '"><div class="at"><span class="ai"><span class="isq">' + svg(I7[a.icon], 17) + '</span>' + lab(a.cat) + '</span><span class="apill">' + esc(a.pill) + '</span></div>' +
           '<div class="ab"><b>' + esc(a.title) + '</b><span>' + esc(a.meta) + '</span></div>' +
-          (a.href ? '<a class="abtn" href="' + esc(a.href) + '" target="_blank" rel="noopener">' + esc(a.act) + '</a>' : '<button type="button" class="abtn" data-go="' + a.go + '">' + esc(a.act) + '</button>') + '</article>'; }).join('')
+          (a.list ? '<ul class="amine">' + a.list.map((x) => { const in_ = '<em>' + esc(x.t) + '</em><i>' + esc(x.d) + '</i>'; return '<li>' + (x.href ? '<a href="' + esc(x.href) + '" target="_blank" rel="noopener">' + in_ + '</a>' : '<div>' + in_ + '</div>') + '</li>'; }).join('') + '</ul>' : '') +
+          (a.href ? '<a class="abtn" href="' + esc(a.href) + '" target="_blank" rel="noopener">' + esc(a.act) + '</a>' : '<button type="button" class="abtn" data-go="' + a.go + '"' + (a.eqf ? ' data-eqf="' + esc(a.eqf) + '" data-ir="1"' : '') + '>' + esc(a.act) + '</button>') + '</article>'; }).join('')
         : '<div class="acalm"><span class="isq">' + svg(I7.ok, 17) + '</span><span class="ct2"><b>' + (L ? 'Nada pide tu atención' : 'Cargando…') + '</b><span>' +
           esc(L ? ([rec === null ? (stI || 'sin dato de reclamaciones') : '', pend === null ? (stB || 'sin revisión del buzón') : ''].filter(Boolean).join(' · ') || 'Sin reclamaciones, vencidos ni incidencias') : '') + '</span></span></div>';
       row.scrollLeft = sl;
