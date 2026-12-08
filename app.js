@@ -1251,6 +1251,7 @@
     const cur = state.tab || 'pInicio';
     ['pInicio', 'pTuyo', 'pCentro', 'pClientes'].forEach((t) => { const el = document.getElementById(t); if (el) el.hidden = t !== cur; });
     document.querySelectorAll('#dock [data-tab]').forEach((b) => { const on = state.view === 'cng' && b.dataset.tab === cur; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    const rp = document.getElementById('railPer'); if (rp) { rp.classList.toggle('on', state.view === 'personal'); if (state.view === 'personal') rp.setAttribute('aria-current', 'page'); else rp.removeAttribute('aria-current'); } // V9
   }
   function setTab(t, target) {
     state.tab = t;
@@ -1907,6 +1908,8 @@
   async function chatArranque() {
     try { const { data } = await sb.from('ajustes').select('valor').eq('clave', 'chat_interruptores').maybeSingle(); chat.sw = data && data.valor ? JSON.parse(data.valor) : null; } catch (e) { chat.sw = null; }
     if (typeof renderTurnos === 'function') { try { renderTurnos(); } catch (e) {} }
+    v9AutoAbrir(); v9Estados(); // V9
+    if (chatOn() && !chat.v9Cargado) { chat.v9Cargado = true; chatCargar(); } // V9: estados de las acciones también en Inicio
     if (!chatOn() || chat.canal) return;
     chat.canal = sb.channel('despacho-chat');
     ['chat', 'acciones'].forEach((t) => chat.canal.on('postgres_changes', { event: '*', schema: 'public', table: t }, () => { clearTimeout(chat.t); chat.t = setTimeout(chatCargar, 150); }));
@@ -1918,7 +1921,9 @@
       sb.from('acciones').select('*').gte('at', new Date(Date.now() - 7 * 86400e3).toISOString()).order('at', { ascending: false }).limit(40),
     ]);
     if (m.error || a.error) { chStatus('No se pudo cargar la conversación.', true); return; }
+    const antes = chat.acc; // V9: para detectar acciones que acaban de terminar
     chat.msgs = (m.data || []).slice().reverse(); chat.acc = {}; (a.data || []).forEach((x) => { chat.acc[x.id] = x; });
+    v9Transiciones(antes, chat.acc);
     chatPintar(); chatDecir();
   }
 
@@ -1975,7 +1980,7 @@
     if (tj.tipo === 'borrador') {
       if (chUltimaDe(tj.accion_id) !== m.id) return '<p class="chsrc">Versión anterior del borrador.</p>';
       const a = chat.acc[tj.accion_id];
-      return '<div class="chcard chmail"><div class="hd"><span>PARA</span><span>' + esc(tj.para) + '</span><span>ASUNTO</span><span>' + esc(tj.asunto) + '</span></div><div class="bd">' + esc(tj.cuerpo) + '</div><div class="base">' + esc(tj.base || '') + '</div>' + (tj.avisos || []).map((w) => '<div class="warn">' + esc(w) + '</div>').join('') + '</div>' + chAcciones(a, tj);
+      return v9Pill(a) + '<div class="chcard chmail"><div class="hd"><span>PARA</span><span>' + esc(tj.para) + '</span><span>ASUNTO</span><span>' + esc(tj.asunto) + '</span></div><div class="bd">' + esc(tj.cuerpo) + '</div><div class="base">' + esc(tj.base || '') + '</div>' + (tj.avisos || []).map((w) => '<div class="warn">' + esc(w) + '</div>').join('') + '</div>' + chAcciones(a, tj);
     }
     if (tj.tipo === 'elegir') return '<div class="chopts">' + (tj.opciones || []).map((o, i) => '<button type="button" data-ch="elegir" data-m="' + esc(m.id) + '" data-i="' + i + '"' + (esUltimo ? '' : ' disabled') + '>' + esc(o.rotulo) + (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</button>').join('') + '</div>';
     if (tj.tipo === 'libreta') return chLibreta(tj.libreta_id);
@@ -2012,6 +2017,7 @@
     const espera = Object.keys(chat.acc).some((k) => chat.acc[k].estado === 'confirmada' || chat.acc[k].estado === 'ejecutando');
     if (espera && !chat.reloj && chAbierto()) chat.reloj = setInterval(() => { if (!chAbierto()) { clearInterval(chat.reloj); chat.reloj = null; return; } chatPintar(); }, 500);
     if (!espera && chat.reloj) { clearInterval(chat.reloj); chat.reloj = null; }
+    v9Estados(); // V9
   }
   // Respuesta en voz alta (extra «voz»): solo la frase, una vez, y solo con la conversación abierta.
   function chatDecir() {
@@ -2043,13 +2049,13 @@
     chat.acc[id] = data[0]; chStatus(''); chatPintar();
   }
   function chStopMic() { if (chat.rec) { try { chat.rec.stop(); } catch (e) {} } }
-  function openChat(dictar, ctx) {
-    $('#chatOverlay').hidden = false; chat.ctx = ctx || null; chCtx(); chStatus('');
+  function openChat(dictar, ctx, sinFoco) {
+    $('#chatOverlay').hidden = false; v9Marca(true); chat.ctx = ctx || null; chCtx(); chStatus('');
     try { const d = localStorage.getItem('dp.chat'); if (d && !$('#chTxt').value) { $('#chTxt').value = d; chAlto(); } } catch (e) {}
     chatPintar(true); chatArranque(); chatCargar();
-    if (dictar && SR && !chat.rec && !ctx) $('#chMic').click(); else setTimeout(() => { try { $('#chTxt').focus(); } catch (e) {} }, 60);
+    if (dictar && SR && !chat.rec && !ctx) $('#chMic').click(); else if (!sinFoco) setTimeout(() => { try { $('#chTxt').focus(); } catch (e) {} }, 60);
   }
-  function closeChat() { chStopMic(); try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {} $('#chatOverlay').hidden = true; if (chat.reloj) { clearInterval(chat.reloj); chat.reloj = null; } }
+  function closeChat() { chStopMic(); try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {} $('#chatOverlay').hidden = true; v9Marca(false); if (chat.reloj) { clearInterval(chat.reloj); chat.reloj = null; } }
 
   if (SR) $('#chMic').hidden = false;
   $('#chMic').addEventListener('click', () => {
@@ -2068,7 +2074,7 @@
   $('#chTxt').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); chMandar(); } });
   $('#chCerrar').addEventListener('click', closeChat);
   $('#chSolo').addEventListener('click', () => { const t = $('#chTxt').value; closeChat(); openSoltar(false); if (t && !$('#suelta').value) { $('#suelta').value = t; $('#chTxt').value = ''; } });
-  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && chAbierto()) closeChat(); });
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && chAbierto() && !v9Fijo()) closeChat(); });
   $('#chatOverlay').addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-ch]'); if (!b) return;
     const que = b.dataset.ch, id = b.dataset.id;
@@ -2089,6 +2095,109 @@
     const v = ev.target.closest('[data-tv]'); if (v) { state.turnosVista = v.dataset.tv; renderTurnos(); return; }
     const a = ev.target.closest('[data-ask]'); if (a) openChat(false, { tarjeta: 'turnos', rotulo: 'Turnos de ' + (a.dataset.dia === 'manana' ? 'mañana' : 'hoy'), dia: ymd(addDays(today(), a.dataset.dia === 'manana' ? 1 : 0)) });
   });
+
+  // ================= V9 · interfaz ejecutiva (08/12/2026 · Sr. Vela, P171) =================
+  // Solo presentación. El asistente vive en un panel lateral fijo en ordenador (≥ 1180 px), plegable y ampliable; en tablet es
+  // un cajón y en móvil, pantalla completa, como en V8. Las acciones se agrupan por su estado REAL de public.acciones
+  // (lista · confirmada/ejecutando · hecha · error) y de public.solicitudes (pendiente · error). Cuando una acción termina,
+  // se recargan asuntos, solicitudes, libreta y agenda para que los módulos cambien sin esperar. No escribe nada nuevo.
+  const V9K = 'dp9.panel';
+  const v9mq = window.matchMedia('(min-width: 1180px)');
+  function v9Pref() { try { return localStorage.getItem(V9K) || 'abierto'; } catch (e) { return 'abierto'; } }
+  function v9Guardar(v) { try { localStorage.setItem(V9K, v); } catch (e) {} }
+  function v9Fijo() { return v9mq.matches && document.documentElement.classList.contains('v9dock'); }
+  function v9Marca(abierto) {
+    const h = document.documentElement, fijo = abierto && v9mq.matches, ancho = fijo && v9Pref() === 'ancho';
+    h.classList.toggle('v9dock', fijo); h.classList.toggle('v9ancho', ancho); h.classList.toggle('v9chat', !!abierto && !fijo);
+    const o = $('#orb'); if (o) o.setAttribute('aria-pressed', String(!!abierto));
+    const w = $('#chAncho'); if (w) { w.setAttribute('aria-pressed', String(ancho)); w.setAttribute('aria-label', ancho ? 'Reducir el panel' : 'Ampliar el panel'); }
+    const c = $('#chCerrar'); if (c) c.setAttribute('aria-label', fijo ? 'Plegar el panel' : 'Cerrar');
+    if (v9mq.matches) v9Guardar(abierto ? (v9Pref() === 'ancho' ? 'ancho' : 'abierto') : 'cerrado');
+  }
+  function v9AutoAbrir() {
+    if (!v9mq.matches || !chatOn() || chAbierto() || v9Pref() === 'cerrado' || $('#appView').hidden) return;
+    openChat(false, null, true);
+  }
+  v9mq.addEventListener('change', (e) => {
+    if (e.matches) { if (chAbierto()) v9Marca(true); else v9AutoAbrir(); }
+    else { document.documentElement.classList.remove('v9dock', 'v9ancho', 'v9chat'); if (chAbierto()) { chStopMic(); $('#chatOverlay').hidden = true; $('#orb').setAttribute('aria-pressed', 'false'); } }
+  });
+  $('#chAncho').addEventListener('click', () => { v9Guardar(v9Pref() === 'ancho' ? 'abierto' : 'ancho'); v9Marca(true); });
+  $('#railPer').addEventListener('click', () => { $('#tabPer').click(); window.scrollTo(0, 0); });
+  function v9Tema() { const t = $('#railTemaT'); if (t) t.textContent = ($('#btnTema').textContent || 'Apariencia').replace(/^Apariencia:\s*/, ''); }
+  $('#railTema').addEventListener('click', () => { $('#btnTema').click(); v9Tema(); }); v9Tema();
+  $('#hAsist').addEventListener('click', () => { if (chatOn()) openChat(false); else openSoltar(false); });
+
+  // ---------- estados de las acciones ----------
+  const V9G = [
+    { k: 'propuesta', t: 'Por confirmar', d: 'Propuestas: esperan su toque' },
+    { k: 'curso', t: 'En curso', d: 'Confirmadas o ejecutándose' },
+    { k: 'hecha', t: 'Ejecutadas hoy', d: 'Hechas hoy' },
+    { k: 'fallida', t: 'Fallidas', d: 'No han salido' },
+  ];
+  const V9TIPO = { responder: 'Respuesta', correo_nuevo: 'Correo nuevo', reenviar: 'Pasar al equipo', borrador: 'Borrador pedido', reenvio: 'Reenvío pedido', recordatorio: 'Recordatorio' };
+  function v9Grupo(a) {
+    if (a.estado === 'lista') return 'propuesta';
+    if (a.estado === 'confirmada' || a.estado === 'ejecutando' || a.estado === 'pendiente') return 'curso';
+    if (a.estado === 'hecha') return a.hecha_at && localDay(a.hecha_at) === ymd(today()) ? 'hecha' : '';
+    if (a.estado === 'error') return 'fallida';
+    return '';
+  }
+  function v9Lista() {
+    const acc = Object.keys(chat.acc || {}).map((k) => Object.assign({ origen: 'acciones' }, chat.acc[k]));
+    const sol = (state.solicitudes || []).map((x) => Object.assign({ origen: 'solicitudes' }, x));
+    return acc.concat(sol).map((a) => Object.assign(a, { g: v9Grupo(a) })).filter((a) => a.g)
+      .sort((x, y) => String(y.hecha_at || y.at || y.created_at || '').localeCompare(String(x.hecha_at || x.at || x.created_at || '')));
+  }
+  function v9Pill(a) {
+    if (!a) return '';
+    const g = v9Grupo(a) || (a.estado === 'descartada' ? 'descartada' : '');
+    const txt = { propuesta: 'Por confirmar', curso: a.estado === 'ejecutando' ? 'Ejecutando' : 'Confirmada', hecha: 'Ejecutada', fallida: 'Fallida', descartada: 'Descartada' }[g] || (a.estado === 'hecha' ? 'Ejecutada' : '');
+    return txt ? '<span class="stpill st-' + (g || 'hecha') + '"><i class="sti"></i>' + esc(txt) + '</span>' : '';
+  }
+  let v9Filtro = '';
+  function v9Chips(cuenta, enInicio) {
+    return V9G.map((g) => {
+      const n = cuenta[g.k] || 0; if (enInicio && !n) return '';
+      return '<button type="button" class="stc st-' + g.k + '" data-v9g="' + g.k + '" title="' + esc(g.d) + '" aria-pressed="' + (!enInicio && v9Filtro === g.k) + '"' + (n || enInicio ? '' : ' disabled') + '><i class="sti"></i>' + esc(g.t) + ' <b>' + n + '</b></button>';
+    }).join('');
+  }
+  function v9Estados() {
+    const lista = v9Lista(); const cuenta = {}; lista.forEach((a) => { cuenta[a.g] = (cuenta[a.g] || 0) + 1; });
+    const e = $('#chEstado'); if (e) e.innerHTML = lista.length ? v9Chips(cuenta, false) : '';
+    const h = $('#hAcc'); if (h) { const html = v9Chips(cuenta, true); h.innerHTML = html; h.hidden = !html; }
+    const s = $('#hAsistS'); if (s) s.textContent = chatOn() ? 'Escriba o dicte: cerrar asuntos, correos, reuniones…' : 'Suelte lo que tenga en la cabeza: va a la Libreta';
+    const l = $('#chAcList');
+    if (l) {
+      if (!v9Filtro || !cuenta[v9Filtro]) { v9Filtro = cuenta[v9Filtro] ? v9Filtro : ''; l.hidden = true; l.innerHTML = ''; return; }
+      l.hidden = false;
+      l.innerHTML = lista.filter((a) => a.g === v9Filtro).map((a) => {
+        const d = a.datos || {}; const u = d.thread_id ? 'https://mail.google.com/mail/u/0/#all/' + encodeURIComponent(d.thread_id) : (a.enlace && /^https:\/\//.test(a.enlace) ? a.enlace : '');
+        const cuando = a.hecha_at || a.at || a.created_at; const sub = [V9TIPO[a.tipo] || a.tipo, cuando ? chHora(cuando) : '', a.g === 'fallida' && a.resultado ? a.resultado : ''].filter(Boolean).join(' · ');
+        return '<div class="chrow">' + chPunto(a.g === 'hecha' ? 'ok' : a.g === 'fallida' ? 'crit' : a.g === 'curso' ? 'aviso' : '') + '<div class="tx"><b>' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(a.resumen || a.titulo || V9TIPO[a.tipo] || 'Acción') + '</a>' : esc(a.resumen || a.titulo || V9TIPO[a.tipo] || 'Acción')) + '</b><small>' + esc(sub) + '</small></div>' + v9Pill(a) + '</div>';
+      }).join('') || '<p class="vac">Nada en este estado.</p>';
+    }
+  }
+  $('#chEstado').addEventListener('click', (ev) => { const b = ev.target.closest('[data-v9g]'); if (!b || b.disabled) return; v9Filtro = v9Filtro === b.dataset.v9g ? '' : b.dataset.v9g; v9Estados(); });
+  $('#hAcc').addEventListener('click', (ev) => { const b = ev.target.closest('[data-v9g]'); if (!b) return; v9Filtro = b.dataset.v9g; if (chatOn()) openChat(false); v9Estados(); });
+
+  // ---------- actualización de los módulos tras ejecutar ----------
+  let v9RefT = null;
+  function v9Refrescar() {
+    clearTimeout(v9RefT);
+    v9RefT = setTimeout(async () => { await Promise.all(['asuntos', 'solicitudes', 'libreta', 'agenda'].map(loadTable)); renderAll(); v9Estados(); }, 300);
+  }
+  function v9Transiciones(antes, ahora) {
+    if (!antes || !Object.keys(antes).length) return; // primera carga: nada que avisar
+    let cambio = false;
+    Object.keys(ahora).forEach((id) => {
+      const a = ahora[id], b = antes[id]; if (!b || a.estado === b.estado) return;
+      if (a.estado === 'hecha') { cambio = true; toast('Ejecutada: ' + (a.resultado || a.resumen || 'acción')); }
+      else if (a.estado === 'error') { cambio = true; toast('Ha fallado: ' + (a.resumen || 'acción') + (a.resultado ? ' · ' + a.resultado : '')); }
+    });
+    if (cambio) v9Refrescar();
+  }
+  v9Estados();
   chat.listo = true;
 
   sb.auth.onAuthStateChange((_ev, session) => { showFor(session); });
