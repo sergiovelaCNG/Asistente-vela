@@ -2212,7 +2212,7 @@
   v9Estados();
   chat.listo = true;
 
-  // ---------- Reuniones · Cleopoldo (P177 · V9.2 · 08/12/2026 · Sr. Vela) ----------
+  // ---------- Reuniones · Cleopoldo (P174 · V9.2 · 08/12/2026 · Sr. Vela) ----------
   // Módulo de la secretaría de reuniones dentro de Despacho. Solo lee `prep` y `asuntos` (lo que ya carga la app) y, al tocar,
   // escribe en sus propias filas: decisión manual sobre una reunión, ideas tratadas o movidas, confirmación del acta.
   // No envía nada, no toca el calendario y no asigna compromisos a nadie sin su toque. Sin datos aún (Cleopoldo apagado), muestra lo que hay.
