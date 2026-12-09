@@ -920,7 +920,7 @@
     html += '<li class="plain"><span class="muted" style="font-size:12px">Calculado ' + esc(hhmm(w.calculado)) + ' con tus asuntos, el buzón y el calendario.</span><span></span></li>';
     $('#semana').innerHTML = html;
   }
-  function renderAll() { /* P170: la tarjeta «libreta» de la conversación se pinta con los datos nuevos */ if (chat && chat.listo && chAbierto()) setTimeout(chatPintar, 0); header(); renderScore(); renderFresh(); renderBiz(); renderOperacion(); renderTiles(); renderTurnos(); renderSemana(); renderParte(); renderFirma(); renderAgenda(); renderDelegado(); renderEquipo(); renderRadar(); renderLibreta(); renderPerVenc(); renderFolds(); renderHecho(); renderClientes(); renderAreas(); renderIncidencias(); renderVigilar(); renderTendencia(); renderResumenes(); renderReuniones(); }
+  function renderAll() { /* P170: la tarjeta «libreta» de la conversación se pinta con los datos nuevos */ if (chat && chat.listo && chAbierto()) setTimeout(chatPintar, 0); header(); renderScore(); renderFresh(); renderBiz(); renderOperacion(); renderTiles(); renderTurnos(); renderSemana(); renderParte(); renderFirma(); renderAgenda(); renderDelegado(); renderEquipo(); renderRadar(); renderLibreta(); renderPerVenc(); renderFolds(); renderHecho(); renderClientes(); renderAreas(); renderIncidencias(); renderVigilar(); renderTendencia(); renderResumenes(); renderReuniones(); renderTorneos(); }
 
   // ---------- datos ----------
   function showBanner(msg, err) { const b = $('#banner'); b.textContent = msg; b.className = 'banner' + (err ? ' err' : ''); b.hidden = !msg; }
@@ -1254,7 +1254,7 @@
   // ---------- pestañas ----------
   function applyTab() {
     const cur = state.tab || 'pInicio';
-    ['pInicio', 'pTuyo', 'pCentro', 'pClientes', 'pReuniones'].forEach((t) => { const el = document.getElementById(t); if (el) el.hidden = t !== cur; });
+    ['pInicio', 'pTuyo', 'pCentro', 'pClientes', 'pReuniones', 'pTorneos'].forEach((t) => { const el = document.getElementById(t); if (el) el.hidden = t !== cur; });
     document.querySelectorAll('#dock [data-tab]').forEach((b) => { const on = state.view === 'cng' && b.dataset.tab === cur; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     const rp = document.getElementById('railPer'); if (rp) { rp.classList.toggle('on', state.view === 'personal'); if (state.view === 'personal') rp.setAttribute('aria-current', 'page'); else rp.removeAttribute('aria-current'); } // V9
   }
@@ -2351,6 +2351,124 @@
   });
   document.addEventListener('input', (ev) => { if (ev.target && ev.target.id === 'cleoQ') { state.cleo.q = ev.target.value; clearTimeout(state.cleo.t); state.cleo.t = setTimeout(() => { renderReuniones(); const q = document.getElementById('cleoQ'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 250); } });
   document.addEventListener('click', (ev) => { if (ev.target.closest('#dock [data-tab="pReuniones"]')) setTimeout(renderReuniones, 0); });
+
+  // ---------- Torneos · Eustaquio (P175 · V9.3 · 09/12/2026 · Sr. Vela) ----------
+  // Vista de solo lectura de Eustaquio, asistente de Dirección de Competiciones. Lee `competiciones`, `competicion_cambios` y
+  // `ajustes.eustaquio_estado` (los escribe el flujo 30 a las 06:00 desde la hoja TORNEOS). No escribe nada, no envía nada,
+  // no toca GolfDirecto ni GolfManager. Los hitos se calculan aquí con la misma tabla del núcleo de Eustaquio (V0.1.1).
+  const EUS_HITOS = [
+    { c: 'T-60', d: -60, q: 'Planificación, viabilidad y disponibilidad' },
+    { c: 'T-30', d: -30, q: 'Condiciones deportivas, económicas y documentación' },
+    { c: 'T-21', d: -21, q: 'Preparación previa a la apertura de inscripciones', ins: true },
+    { c: 'APERTURA', d: -20, q: 'Verificación de apertura de inscripciones', ins: true, campo: 'apertura_inscripciones' },
+    { c: 'T-15', d: -15, q: 'Evolución de inscripciones y necesidades' },
+    { c: 'T-7', d: -7, q: 'Preparación operativa integral' },
+    { c: 'T-3', d: -3, q: 'Pendientes y decisiones urgentes' },
+    { c: 'CIERRE', d: null, q: 'Cierre de inscripciones (hándicaps y horarios los hace una persona)', ins: true, campo: 'cierre_inscripciones' },
+    { c: 'DOSIER', d: -1, q: 'Dosier definitivo del torneo (18:00)' },
+    { c: 'DÍA', d: 0, q: 'Apoyo operativo bajo demanda' },
+    { c: 'T+1', d: 1, fin: true, q: 'Resultados, incidencias y cierre operativo' },
+    { c: 'T+7', d: 7, fin: true, q: 'Seguimiento económico y evaluación' },
+  ];
+  const EUS_INS = { P: true, A: true, AB: true, B: true, F: false, PR: false, PB: false, PO: false };
+  const EUS_COD = { P: 'Propio CNG', F: 'Federación', PO: 'Pool', PR: 'Profesional', PB: 'Pruebas RFEG', A: 'Amateur', AB: 'Abierto', B: 'Benéfico' };
+  const EUS_CAT = { TORNEO: ['Cuenta', 'ok'], SIN_CODIGO: ['Sin código', 'aviso'], POOL: ['Pool', 'neutro'], INTERCLUBES: ['Interclubes', 'neutro'], GRUPO: ['Grupo', 'neutro'], LIGA_MATCH: ['Liga Match', 'neutro'], ANULADO: ['Anulado', 'neutro'] };
+  state.eus = state.eus || { cargado: false, filas: [], cambios: [], estado: null, abierta: null, filtro: 'todas', q: '', error: null };
+  const eusDia = (s, n) => ymd(addDays(new Date(s + 'T12:00:00'), n));
+  const EUS_D = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'], EUS_M = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const eusF = (s) => { if (!s) return ''; const r = relDate(s); if (r === 'hoy' || r === 'mañana' || r === 'ayer') return r; const d = new Date(s + 'T12:00:00'); return EUS_D[d.getDay()] + ' ' + d.getDate() + ' ' + EUS_M[d.getMonth()]; };
+  function eusHitos(c) {
+    const ins = c.inscripcion_cng != null ? c.inscripcion_cng : !!EUS_INS[c.codigo];
+    const canc = c.categoria === 'ANULADO' || c.estado === 'cancelada';
+    return EUS_HITOS.map((h) => {
+      let f = h.d === null ? null : eusDia(h.fin ? (c.fecha_fin || c.fecha_inicio) : c.fecha_inicio, h.d);
+      if (h.campo && c[h.campo]) f = String(c[h.campo]).slice(0, 10);
+      let aplica = true, motivo = '';
+      if (h.ins && !ins) { aplica = false; motivo = 'inscripción del organizador o la federación'; }
+      if (c.categoria === 'POOL' && ['T-30', 'T-21', 'APERTURA', 'T-15', 'CIERRE'].includes(h.c)) { aplica = false; motivo = 'pool, sin inscripción del CNG'; }
+      if (canc) { aplica = h.c === 'T+7'; motivo = aplica ? '' : 'cancelada'; }
+      if (aplica && !f) motivo = 'fecha según la circular: no registrada';
+      return { c: h.c, q: h.q, f, aplica, motivo };
+    });
+  }
+  const eusSiguiente = (c, hoy) => eusHitos(c).find((h) => h.aplica && h.f && h.f >= hoy) || null;
+  async function eusCargar() {
+    const desde = ymd(addDays(today(), -10)); const hace30 = addDays(today(), -30).toISOString();
+    const [a, b, e] = await Promise.all([
+      sb.from('competiciones').select('id,nombre,nombre_oficial,codigo,categoria,cuenta_torneo,fecha_inicio,fecha_fin,hoyos,salida,estado,organizador,inscripcion_cng,apertura_inscripciones,cierre_inscripciones,publicacion_horarios,cupo,enlaces,avisos_dato,reprogramada_desde,updated_at').gte('fecha_fin', desde).order('fecha_inicio').limit(400),
+      sb.from('competicion_cambios').select('at,competicion_id,tipo,antes,ahora,material').gte('at', hace30).order('at', { ascending: false }).limit(60),
+      sb.from('ajustes').select('valor').eq('clave', 'eustaquio_estado').maybeSingle(),
+    ]);
+    const C = state.eus;
+    C.error = a.error ? a.error.message : null;
+    C.filas = a.data || []; C.cambios = b.data || [];
+    try { C.estado = e.data ? JSON.parse(e.data.valor) : null; } catch (x) { C.estado = null; }
+    C.cargado = true; C.at = Date.now();
+  }
+  function eusBadge() {
+    const b = document.getElementById('bTor'); if (!b) return;
+    const n = ((state.eus.estado && state.eus.estado.alertas) || []).filter((x) => x.nivel === 'decision').length;
+    b.hidden = !n; b.textContent = n;
+  }
+  function eusFicha(c) {
+    const hoy = ymd(today());
+    const hs = eusHitos(c).map((h) => '<li class="' + (h.aplica ? (h.f && h.f < hoy ? 'tr-pas' : h.f === hoy ? 'tr-hoy' : '') : 'tr-na') + '"><span class="tr-hc">' + esc(h.c) + '</span><span>' + esc(h.q) + '<span class="sub">' + (h.aplica ? (h.f ? esc(eusF(h.f)) : '') : 'No aplica') + (h.motivo ? ' · ' + esc(h.motivo) : '') + '</span></span></li>').join('');
+    const nd = (v) => (v == null || v === '' ? '<span class="muted">no disponible</span>' : esc(v));
+    const fecha = (v) => (v ? esc(String(v).slice(0, 16).replace('T', ' ')) : '<span class="muted">no disponible</span>');
+    const datos = [['Código', c.codigo ? c.codigo + ' · ' + (EUS_COD[c.codigo] || '') : null], ['Cuenta como torneo', c.cuenta_torneo ? 'Sí' : 'No'], ['Hoyos', c.hoyos], ['Salida', c.salida], ['Organiza', c.organizador], ['Cupo', c.cupo]]
+      .map((x) => '<li><span>' + esc(x[0]) + '</span><b>' + nd(x[1]) + '</b></li>').join('') +
+      [['Apertura de inscripciones', c.apertura_inscripciones], ['Cierre de inscripciones', c.cierre_inscripciones], ['Publicación de horarios', c.publicacion_horarios]].map((x) => '<li><span>' + esc(x[0]) + '</span><b>' + fecha(x[1]) + '</b></li>').join('');
+    const av = (c.avisos_dato || []).map((x) => '<li>' + esc(x) + '</li>').join('');
+    return '<div class="cl-dos">' + (c.reprogramada_desde ? '<p class="tr-aviso">Reprogramada: antes ' + esc(c.reprogramada_desde) + '</p>' : '') +
+      (av ? '<h4>Avisos del dato</h4><ul>' + av + '</ul>' : '') +
+      '<h4>Ficha</h4><ul class="tr-datos">' + datos + '</ul>' +
+      '<h4>Hitos de supervisión</h4><ul class="tr-hitos">' + hs + '</ul>' +
+      '<p class="cl-pie">Fuente: hoja TORNEOS (flujo 30, cada día a las 06:00). Lo que no está en la hoja figura como «no disponible». Eustaquio no publica, no envía ni toca hándicaps, horarios o tarjetas.</p></div>';
+  }
+  function renderTorneos() {
+    const el = document.getElementById('eusMain'); if (!el) return;
+    const C = state.eus; const tab = document.getElementById('pTorneos');
+    if ((!C.cargado || Date.now() - (C.at || 0) > 600000) && !C.cargando && (tab && !tab.hidden)) { C.cargando = true; eusCargar().then(() => { C.cargando = false; renderTorneos(); eusBadge(); }).catch((e) => { C.cargando = false; C.cargado = true; C.error = String((e && e.message) || e); renderTorneos(); }); }
+    const est = document.getElementById('eusEstado'); const E = C.estado; const hoy = ymd(today());
+    if (est) est.innerHTML = !C.cargado ? 'Cargando…' : C.error ? '<b>No se han podido leer las competiciones:</b> ' + esc(C.error)
+      : E ? 'Última revisión ' + esc(relDate(String(E.at).slice(0, 10))) + ' ' + hhmm(E.at) + ' · ' + esc((E.pestanas || []).join(' y ')) + ' · ' + (E.competiciones || 0) + ' competiciones, ' + (E.cuentan_como_torneo || 0) + ' cuentan como torneo' : 'Eustaquio aún no ha hecho ninguna revisión.';
+    if (!C.cargado) { el.innerHTML = ''; return; }
+    const F = C.filas; const porId = {}; F.forEach((c) => { porId[c.id] = c; });
+    // Hoy toca: hitos que vencen hoy (calculados con la ficha de hoy).
+    const hoyToca = [];
+    F.forEach((c) => eusHitos(c).forEach((h) => { if (h.aplica && h.f === hoy) hoyToca.push({ c, h }); }));
+    const decis = ((E && E.alertas) || []).filter((x) => x.nivel === 'decision');
+    const idDe = (clave) => String(clave || '').split(':')[1];
+    const prox = F.filter((c) => c.fecha_fin >= hoy && c.fecha_inicio <= eusDia(hoy, 60) && c.categoria !== 'ANULADO');
+    const fila = (c) => {
+      const cat = EUS_CAT[c.categoria] || [c.categoria || '—', 'neutro']; const ab = C.abierta === c.id; const sig = eusSiguiente(c, hoy);
+      const dias = esc(eusF(c.fecha_inicio)) + (c.fecha_fin && c.fecha_fin !== c.fecha_inicio ? ' → ' + esc(String(+c.fecha_fin.slice(8, 10))) : '');
+      return '<li class="cl-reu' + (ab ? ' on' : '') + '"><button type="button" class="cl-cab" data-eus="abrir" data-id="' + esc(c.id) + '" aria-expanded="' + ab + '"><span class="cl-h">' + dias + '</span><span class="cl-t">' + esc(c.nombre) + '</span><span class="cl-m">' + (c.codigo ? '<span class="kind">' + esc(c.codigo) + '</span> · ' : '') + (sig ? esc(sig.c) + ' ' + esc(eusF(sig.f)) + ' · ' + esc(sig.q) : 'Sin hitos pendientes') + ((c.avisos_dato || []).length ? ' · ⚠️' : '') + '</span><span class="cl-e ' + cat[1] + '">' + cat[0] + '</span></button>' + (ab ? eusFicha(c) : '') + '</li>';
+    };
+    // Calendario completo con filtro y búsqueda.
+    const fl = C.filtro; const q = (C.q || '').trim().toLowerCase();
+    const todo = F.filter((c) => c.fecha_fin >= hoy).filter((c) => fl === 'todas' || (fl === 'cuentan' && c.cuenta_torneo) || (fl === 'sin' && c.categoria === 'SIN_CODIGO') || (fl === 'pool' && c.categoria === 'POOL')).filter((c) => !q || (c.nombre + ' ' + (c.codigo || '')).toLowerCase().includes(q));
+    const meses = {}; todo.forEach((c) => { const k = c.fecha_inicio.slice(0, 7); (meses[k] = meses[k] || []).push(c); });
+    const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    const chip = (k, t) => '<button type="button" class="mini' + (fl === k ? ' tr-on' : '') + '" data-eus="filtro" data-f="' + k + '" aria-pressed="' + (fl === k) + '">' + t + '</button>';
+    const camb = C.cambios.filter((x) => x.tipo !== 'carga_inicial');
+    el.innerHTML =
+      '<section><div class="shead"><h2>Hoy</h2><span class="lab">' + hoyToca.length + '</span></div>' + (hoyToca.length ? '<ul class="fl">' + hoyToca.map((x) => '<li class="plain"><span><b>' + esc(x.h.c) + '</b> · ' + esc(x.c.nombre) + '<span class="sub">' + esc(x.h.q) + ' · torneo ' + esc(eusF(x.c.fecha_inicio)) + '</span></span><span class="r"><button type="button" class="mini" data-eus="ver" data-id="' + esc(x.c.id) + '">Ver</button></span></li>').join('') + '</ul>' : '<p class="empty-s">Ningún hito vence hoy.</p>') + '</section>' +
+      '<section><div class="shead"><h2>Decisiones pendientes</h2><span class="lab">' + decis.length + '</span></div>' + (decis.length ? '<ul class="fl">' + decis.map((x) => { const c = porId[idDe(x.clave)]; return '<li class="plain"><span>' + esc(x.texto) + '<span class="sub">' + (x.tipo === 'falta_codigo' ? 'Poner el código en la hoja TORNEOS (P, F, PO, PR, PB, A, AB o B). Hasta entonces no cuenta como torneo.' : x.tipo === 'discrepancia_codigo' ? 'Corregir el código en la hoja.' : esc(x.tipo || '')) + '</span></span><span class="r">' + (c ? '<button type="button" class="mini" data-eus="ver" data-id="' + esc(c.id) + '">Ver</button>' : '') + '</span></li>'; }).join('') + '</ul>' : '<p class="empty-s">Nada que decidir.</p>') + '</section>' +
+      '<section><div class="shead"><h2>Próximos 60 días</h2><span class="lab">' + prox.length + '</span></div>' + (prox.length ? '<ul class="cl-lista">' + prox.map(fila).join('') + '</ul>' : '<p class="empty-s">No hay competiciones en los próximos 60 días.</p>') + '</section>' +
+      '<section><div class="shead"><h2>Cambios en la hoja</h2><span class="lab">30 días · ' + camb.length + '</span></div>' + (camb.length ? '<ul class="fl">' + camb.slice(0, 20).map((x) => { const c = porId[x.competicion_id]; const n = (c && c.nombre) || (x.ahora && x.ahora.nombre) || (x.antes && x.antes.nombre) || x.competicion_id; return '<li class="plain"><span>' + esc(n) + '<span class="sub">' + esc(({ nueva: 'Nueva', aplazada: 'Cambio de fecha', cancelada: 'Cancelada', modificada: 'Modificada', desaparecida: 'Ya no está en la hoja' })[x.tipo] || x.tipo) + ' · ' + esc(relDate(String(x.at).slice(0, 10))) + (x.material === false ? ' · menor' : '') + '</span></span><span></span></li>'; }).join('') + '</ul>' : '<p class="empty-s">Sin cambios desde la carga inicial.</p>') + '</section>' +
+      '<section><div class="shead"><h2>Calendario</h2><span class="lab">' + todo.length + '</span></div><p class="cl-acc">' + chip('todas', 'Todas') + chip('cuentan', 'Cuentan') + chip('sin', 'Sin código') + chip('pool', 'Pools') + '</p><input type="search" class="cl-q" id="eusQ" placeholder="Buscar competición o código…" value="' + esc(C.q || '') + '">' +
+      (todo.length ? Object.keys(meses).map((k) => '<h4 class="cl-g">' + MES[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4) + '</h4><ul class="cl-lista">' + meses[k].map(fila).join('') + '</ul>').join('') : '<p class="empty-s">Nada con ese filtro.</p>') + '</section>';
+  }
+  document.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-eus]'); if (!b) return; const C = state.eus;
+    if (b.dataset.eus === 'abrir') { C.abierta = C.abierta === b.dataset.id ? null : b.dataset.id; renderTorneos(); return; }
+    if (b.dataset.eus === 'ver') { C.abierta = b.dataset.id; renderTorneos(); const li = document.querySelector('[data-eus="abrir"][data-id="' + b.dataset.id + '"]'); if (li) li.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+    if (b.dataset.eus === 'filtro') { C.filtro = b.dataset.f; renderTorneos(); }
+  });
+  document.addEventListener('input', (ev) => { if (ev.target && ev.target.id === 'eusQ') { state.eus.q = ev.target.value; clearTimeout(state.eus.t); state.eus.t = setTimeout(() => { renderTorneos(); const q = document.getElementById('eusQ'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 250); } });
+  document.addEventListener('click', (ev) => { if (ev.target.closest('#dock [data-tab="pTorneos"]')) setTimeout(renderTorneos, 0); });
+  setTimeout(async () => { try { const { data } = await sb.auth.getSession(); if (data && data.session && !state.eus.cargado) await eusCargar(); eusBadge(); } catch (e) {} }, 4000);
 
   sb.auth.onAuthStateChange((_ev, session) => { showFor(session); });
   // V6: si este dispositivo recuerda tu sesión y hay un estado guardado, se pinta al instante mientras se comprueba la sesión
