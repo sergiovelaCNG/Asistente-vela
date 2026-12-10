@@ -920,7 +920,7 @@
     html += '<li class="plain"><span class="muted" style="font-size:12px">Calculado ' + esc(hhmm(w.calculado)) + ' con tus asuntos, el buzón y el calendario.</span><span></span></li>';
     $('#semana').innerHTML = html;
   }
-  function renderAll() { /* P170: la tarjeta «libreta» de la conversación se pinta con los datos nuevos */ if (chat && chat.listo && chAbierto()) setTimeout(chatPintar, 0); header(); renderScore(); renderFresh(); renderBiz(); renderOperacion(); renderTiles(); renderTurnos(); renderSemana(); renderParte(); renderFirma(); renderAgenda(); renderDelegado(); renderEquipo(); renderRadar(); renderLibreta(); renderPerVenc(); renderFolds(); renderHecho(); renderClientes(); renderAreas(); renderIncidencias(); renderVigilar(); renderTendencia(); renderResumenes(); renderReuniones(); renderTorneos(); }
+  function renderAll() { /* P170: la tarjeta «libreta» de la conversación se pinta con los datos nuevos */ if (chat && chat.listo && chAbierto()) setTimeout(chatPintar, 0); header(); renderScore(); renderFresh(); renderBiz(); renderOperacion(); renderTiles(); renderTurnos(); renderSemana(); renderParte(); renderFirma(); renderAgenda(); renderDelegado(); renderEquipo(); renderRadar(); renderLibreta(); renderPerVenc(); renderFolds(); renderHecho(); renderClientes(); renderAreas(); renderIncidencias(); renderVigilar(); renderTendencia(); renderResumenes(); renderReuniones(); renderTorneos(); /* V10 (P190) */ try { if (window.DP10 && window.DP10.render) window.DP10.render(); } catch (e) { console.error('V10', e); } }
 
   // ---------- datos ----------
   function showBanner(msg, err) { const b = $('#banner'); b.textContent = msg; b.className = 'banner' + (err ? ' err' : ''); b.hidden = !msg; }
@@ -1254,7 +1254,7 @@
   // ---------- pestañas ----------
   function applyTab() {
     const cur = state.tab || 'pInicio';
-    ['pInicio', 'pTuyo', 'pCentro', 'pClientes', 'pReuniones', 'pTorneos'].forEach((t) => { const el = document.getElementById(t); if (el) el.hidden = t !== cur; });
+    ['pInicio', 'pTuyo', 'pCorreo', 'pCentro', 'pClientes', 'pReuniones', 'pTorneos'].forEach((t) => { const el = document.getElementById(t); if (el) el.hidden = t !== cur; });
     document.querySelectorAll('#dock [data-tab]').forEach((b) => { const on = state.view === 'cng' && b.dataset.tab === cur; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     const rp = document.getElementById('railPer'); if (rp) { rp.classList.toggle('on', state.view === 'personal'); if (state.view === 'personal') rp.setAttribute('aria-current', 'page'); else rp.removeAttribute('aria-current'); } // V9
   }
@@ -1505,7 +1505,8 @@
     const firma = firmaList(), encV = vencidosEnc(), tareas = tareasList();
     const nF = firma.length + encV.length; const vencF = firma.filter((it) => { const n = daysUntil(it.fecha_limite); return n !== null && n < 0; });
     const venc = vencF.length + encV.length; const hoyN = firma.filter((it) => daysUntil(it.fecha_limite) === 0).length;
-    if (nF > 0) {
+    // V10 (P190): con el centro de decisiones activo, «A tu firma» no se repite en Pide tu atención.
+    if (nF > 0 && !(window.DP10 && window.DP10.decOn)) {
       const viejoF = vencF.concat(encV).map((it) => it.fecha_limite).filter(Boolean).sort()[0]; const nV = viejoF ? daysUntil(viejoF) : null;
       const uno = nF === 1 ? (firma[0] || encV[0]) : null;
       att.push({ k: 'firma', tone: venc ? 'crit' : hoyN ? 'flag' : 'n', icon: 'pen', cat: 'A tu firma', pill: venc ? plural(venc, 'vencido', 'vencidos') : hoyN ? (hoyN === 1 ? 'vence hoy' : hoyN + ' vencen hoy') : String(nF),
@@ -2478,6 +2479,12 @@
     if (navigator.onLine === false) { state.loaded = true; showBanner(snapTxt(), true); renderAll(); }
   }
   sb.auth.getSession().then(({ data }) => showFor(data.session));
+  // ---------- V10 · puente de solo lectura para la capa ejecutiva (P190 · 10/12/2026 · Sr. Vela) ----------
+  // v10.js pinta Correo, el centro de decisiones, los cambios desde ayer, el buscador y el menú «Más» con estos mismos datos y acciones.
+  // No añade lecturas ni escrituras: reutiliza las funciones existentes (abrir editor, aplazar, pedir borrador, pasar al equipo, Hecho).
+  window.DP10 = Object.assign(window.DP10 || {}, { state, esc, cng, open, daysUntil, relDate, ymd, today, hhmm, localDay, isInc, setTab,
+    firmaList, vencidosEnc, misAtrasados, pendingRequest, gmStale, informeStale, buzonStale, syncHoy,
+    openEditor, openLater, openFwd, markDone, openMailAsunto: (it, tipo) => openMail(it, tipo), openChat, renderInicio, chatSw: () => (chat && chat.sw) || null, toggleTema: () => $('#btnTema').click() });
   if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
 })();
 

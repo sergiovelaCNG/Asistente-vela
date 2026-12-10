@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Despacho</title>
-<meta name="despacho-version" content="V9.3 · despacho-v37">
+<meta name="despacho-version" content="V10.0 · despacho-v38">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Despacho">
@@ -1295,6 +1295,7 @@ div.cl-cab { cursor: default; }
 .chip.fbtn.mine { font-weight: 700; border: 1px solid var(--accent-2); }
 .chip.fbtn.mine[aria-pressed="true"] { background: var(--accent-2); color: var(--on-accent); }
 </style>
+<link rel="stylesheet" href="v10.css">
 </head>
 <body>
 
@@ -1316,6 +1317,7 @@ div.cl-cab { cursor: default; }
       <span class="crest" role="img" aria-label="Centro Nacional de Golf"></span>
       <div class="hi"><h1 id="greet">Despacho</h1><span class="live"><i id="liveDot"></i><span class="lab" id="dateLine"></span></span></div>
     </div>
+    <button type="button" class="v10fresh" id="v10Fresh" hidden></button>
     <div class="seg" role="tablist" aria-label="Ámbito">
       <button role="tab" id="tabCng" aria-selected="true" aria-controls="cng"><span>CNG</span></button>
       <button role="tab" id="tabPer" aria-selected="false" aria-controls="per"><span>Personal</span></button>
@@ -1331,6 +1333,8 @@ div.cl-cab { cursor: default; }
         <button type="button" class="hasist" id="hAsist"><span class="hcrest" aria-hidden="true"></span><span class="htx"><b>Pregunte o dé una orden</b><small id="hAsistS">Escriba o dicte: cerrar asuntos, correos, reuniones…</small></span><span class="hmic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3.5" width="6" height="11" rx="3"></rect><path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v3"></path></svg></span></button>
         <div class="hacc" id="hAcc" hidden></div>
         <section class="hero" id="hClub" aria-label="El club ahora"></section>
+        <section class="v10card v10dec-w" id="v10Dec" aria-label="Mi centro de decisiones" hidden></section>
+        <section class="v10card v10chg-w" id="v10Cambios" aria-label="Desde ayer" hidden></section>
         <button type="button" class="tile" id="tTorneo" data-go="pCentro:dOp" hidden></button>
         <section class="att" aria-labelledby="attT">
           <div class="hh"><span class="lab on" id="attT">Pide tu atención</span><span class="lab" id="attN"></span></div>
@@ -1351,6 +1355,9 @@ div.cl-cab { cursor: default; }
         <p class="novleg" id="parteNov" hidden></p>
       </div>
     </section>
+
+    <!-- CORREO · V10 (P190) -->
+    <section class="tab" id="pCorreo" aria-label="Correo" hidden><div id="v10Correo"></div></section>
 
     <!-- LO TUYO -->
     <section class="tab" id="pTuyo" aria-label="Lo tuyo" hidden>
@@ -1610,5 +1617,6 @@ div.cl-cab { cursor: default; }
 
 <script src="vendor/supabase.js"></script>
 <script src="app.js"></script>
+<script src="v10.js"></script>
 </body>
 </html>
