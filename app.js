@@ -2277,7 +2277,7 @@
     const est = document.getElementById('cleoEstado');
     if (est) {
       const off = !(C.cfg && C.cfg.activo);
-      est.innerHTML = off ? '<span class="cl-nat">apagado</span> Cleopoldo está preparado pero apagado: sus ideas y consultas ya se guardan cuando lo encienda.'
+      est.innerHTML = off ? '<span class="cl-nat">apagado</span> El Agente de Reuniones está preparado pero apagado: sus ideas y consultas ya se guardan cuando lo encienda.'
         : (u ? 'Última pasada ' + esc(relDate(String(u.at).slice(0, 10))) + ' ' + hhmm(u.at) + (u.ia === false ? ' · IA apagada (dosier básico)' : '') + (u.bloqueo_ia ? ' · <b>IA en pausa hoy: ' + esc(u.bloqueo_motivo || '') + '</b>' : '') + (u.digest ? '<br>' + esc(u.digest.cuerpo) : '') : 'Aún no ha pasado ninguna preparación.');
     }
     const fila = (p) => {
@@ -2300,7 +2300,7 @@
     el.innerHTML =
       '<section><div class="shead"><h2>Próximas reuniones</h2><span class="lab">' + prox.length + '</span></div>' + (prox.length ? '<ul class="cl-lista">' + prox.map(fila).join('') + '</ul>' : '<p class="empty-s">No hay reuniones preparadas ni detectadas. Se preparan todos los días a las 18:00 para el día siguiente.</p>') +
       (u && u.excluidas && u.excluidas.length ? '<details class="fold"><summary><span>No preparadas (no parecen reuniones)</span><span class="label">' + u.excluidas.length + '</span></summary><ul class="fl">' + u.excluidas.map((x) => '<li class="plain"><span>' + esc(x.titulo) + '<span class="sub">' + esc((x.hora || '') + ' · ' + x.motivo) + '</span></span><span class="r"><button type="button" class="mini" data-cleo="forzar" data-id="' + esc(x.id) + '" data-fecha="' + esc(x.dia) + '" data-titulo="' + esc(x.titulo) + '">Preparar</button></span></li>').join('') + '</ul></details>' : '') + '</section>' +
-      '<section><div class="shead"><h2>Ideas para reuniones</h2><span class="lab">' + ideas.length + '</span></div>' + (ideas.length ? Object.keys(grupos).map((g) => '<h4 class="cl-g">' + esc(g) + '</h4><ul class="fl">' + grupos[g].map((i) => { const arr = ((i.extra.cleo || {}).vista_en || []).length; return '<li class="plain"><span>' + esc(i.titulo) + '<span class="sub">Apuntada ' + esc(relDate(String(i.created_at).slice(0, 10))) + (arr > 1 ? ' · lleva ' + arr + ' reuniones sin tratar' : '') + '</span></span><span class="r">' + sel(i) + ' <button type="button" class="mini" data-cleo="tratada" data-id="' + esc(i.id) + '">Tratada</button></span></li>'; }).join('') + '</ul>').join('') : '<p class="empty-s">Sin ideas pendientes. Dígale al asistente «Cleopoldo, para la próxima reunión con…».</p>') + '</section>' +
+      '<section><div class="shead"><h2>Ideas para reuniones</h2><span class="lab">' + ideas.length + '</span></div>' + (ideas.length ? Object.keys(grupos).map((g) => '<h4 class="cl-g">' + esc(g) + '</h4><ul class="fl">' + grupos[g].map((i) => { const arr = ((i.extra.cleo || {}).vista_en || []).length; return '<li class="plain"><span>' + esc(i.titulo) + '<span class="sub">Apuntada ' + esc(relDate(String(i.created_at).slice(0, 10))) + (arr > 1 ? ' · lleva ' + arr + ' reuniones sin tratar' : '') + '</span></span><span class="r">' + sel(i) + ' <button type="button" class="mini" data-cleo="tratada" data-id="' + esc(i.id) + '">Tratada</button></span></li>'; }).join('') + '</ul>').join('') : '<p class="empty-s">Sin ideas pendientes. Dígale al asistente «para la próxima reunión con…».</p>') + '</section>' +
       (actas.length ? '<section><div class="shead"><h2>Actas por confirmar</h2><span class="lab">' + actas.length + '</span></div><ul class="cl-lista">' + actas.map((p) => '<li class="cl-reu on" data-acta="' + esc(p.id) + '"><div class="cl-cab"><span class="cl-h">' + esc(relDate(p.fecha)) + '</span><span class="cl-t">' + esc(p.titulo || '') + '</span></div>' + cleoActaHtml(p) + '</li>').join('') + '</ul></section>' : '') +
       '<section><div class="shead"><h2>Compromisos de reuniones</h2><span class="lab">' + comp.length + '</span></div>' + (comp.length ? '<ul class="fl">' + comp.slice(0, 20).map((a) => '<li class="plain' + (a.fecha_limite && a.fecha_limite < hoy ? ' cl-venc' : '') + '"><span>' + esc(a.titulo) + '<span class="sub">' + esc([a.persona || 'sin responsable', a.fecha_limite ? 'plazo ' + relDate(a.fecha_limite) : 'sin plazo'].join(' · ')) + '</span></span><span></span></li>').join('') + '</ul>' : '<p class="empty-s">Sin compromisos abiertos.</p>') + '</section>' +
       '<section><div class="shead"><h2>Histórico</h2><span class="lab">' + (C.hist ? C.hist.length + ' actas' : '') + '</span></div><input type="search" class="cl-q" id="cleoQ" placeholder="Buscar en actas, dosieres, ideas y compromisos…" value="' + esc(C.q || '') + '">' + busc +
@@ -2320,7 +2320,7 @@
       } else if (accion === 'descartar') {
         const p = state.prep[id]; const manual = { forzar: false, at: ahora };
         const { error } = await sb.from('prep').update({ manual, estado: 'cancelada' }).eq('id', id); if (error) throw error;
-        if (p) Object.assign(p, { manual, estado: 'cancelada' }); state.cleo.abierta = null; toast('Fuera: Cleopoldo no la volverá a preparar.');
+        if (p) Object.assign(p, { manual, estado: 'cancelada' }); state.cleo.abierta = null; toast('Fuera: el Agente de Reuniones no la volverá a preparar.');
       } else if (accion === 'forzar') {
         const fila = { id, fecha: b.dataset.fecha, titulo: b.dataset.titulo, texto: '', manual: { forzar: true, tipo: 'otra', at: ahora }, estado: 'detectada' };
         const { error } = await sb.from('prep').upsert(fila, { onConflict: 'id' }); if (error) throw error;
@@ -2424,7 +2424,7 @@
       (av ? '<h4>Avisos del dato</h4><ul>' + av + '</ul>' : '') +
       '<h4>Ficha</h4><ul class="tr-datos">' + datos + '</ul>' +
       '<h4>Hitos de supervisión</h4><ul class="tr-hitos">' + hs + '</ul>' +
-      '<p class="cl-pie">Fuente: hoja TORNEOS (flujo 30, cada día a las 06:00). Lo que no está en la hoja figura como «no disponible». Eustaquio no publica, no envía ni toca hándicaps, horarios o tarjetas.</p></div>';
+      '<p class="cl-pie">Fuente: hoja TORNEOS (flujo 30, cada día a las 06:00). Lo que no está en la hoja figura como «no disponible». El Agente de Torneos no publica, no envía ni toca hándicaps, horarios o tarjetas.</p></div>';
   }
   function renderTorneos() {
     const el = document.getElementById('eusMain'); if (!el) return;
@@ -2432,7 +2432,7 @@
     if ((!C.cargado || Date.now() - (C.at || 0) > 600000) && !C.cargando && (tab && !tab.hidden)) { C.cargando = true; eusCargar().then(() => { C.cargando = false; renderTorneos(); eusBadge(); }).catch((e) => { C.cargando = false; C.cargado = true; C.error = String((e && e.message) || e); renderTorneos(); }); }
     const est = document.getElementById('eusEstado'); const E = C.estado; const hoy = ymd(today());
     if (est) est.innerHTML = !C.cargado ? 'Cargando…' : C.error ? '<b>No se han podido leer las competiciones:</b> ' + esc(C.error)
-      : E ? 'Última revisión ' + esc(relDate(String(E.at).slice(0, 10))) + ' ' + hhmm(E.at) + ' · ' + esc((E.pestanas || []).join(' y ')) + ' · ' + (E.competiciones || 0) + ' competiciones, ' + (E.cuentan_como_torneo || 0) + ' cuentan como torneo' : 'Eustaquio aún no ha hecho ninguna revisión.';
+      : E ? 'Última revisión ' + esc(relDate(String(E.at).slice(0, 10))) + ' ' + hhmm(E.at) + ' · ' + esc((E.pestanas || []).join(' y ')) + ' · ' + (E.competiciones || 0) + ' competiciones, ' + (E.cuentan_como_torneo || 0) + ' cuentan como torneo' : 'El Agente de Torneos aún no ha hecho ninguna revisión.';
     if (!C.cargado) { el.innerHTML = ''; return; }
     const F = C.filas; const porId = {}; F.forEach((c) => { porId[c.id] = c; });
     // Hoy toca: hitos que vencen hoy (calculados con la ficha de hoy).

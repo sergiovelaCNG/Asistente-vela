@@ -52,7 +52,7 @@
     if (n === null) return it.prioridad === 'urgente' || it.prioridad === 'alta' ? '<span class="v10p a">Prioridad ' + esc(it.prioridad) + '</span>' : '<span class="v10p">Sin plazo</span>';
     return '<span class="v10p ' + (n < 0 ? 'r' : n <= 1 ? 'a' : '') + '">' + (n < 0 ? 'Vencido ' : 'Plazo ') + esc(D.relDate(it.fecha_limite)) + '</span>';
   }
-  const ORIGEN = { informe: 'Informe diario', gmail: 'Correo', equipo: 'Equipo', libreta: 'Libreta', cleopoldo: 'Cleopoldo', reunion: 'Reunión', chat: 'Asistente' };
+  const ORIGEN = { informe: 'Informe diario', gmail: 'Correo', equipo: 'Equipo', libreta: 'Libreta', cleopoldo: 'Agente de Reuniones', reunion: 'Reunión', chat: 'Asistente' };
   function renderDecisiones() {
     const el = $('#v10Dec'); if (!el) return;
     const L = decisiones();
