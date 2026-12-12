@@ -600,7 +600,7 @@
       const link = p.enlace ? '<a href="' + esc(p.enlace) + '" target="_blank" rel="noopener">' + esc(eqAsunto(p)) + '</a>' : esc(eqAsunto(p));
       const extra = /pasada|cerrar/i.test(p.estado || '') ? '<span>fecha pasada: responder o cerrar</span>' : '';
       return '<li><span class="age' + (d >= 7 ? ' hot' : d >= 3 ? ' warm' : '') + '">' + age + '</span><span class="asu">' + link + '</span>' +
-        (p.enlace ? '<span class="eqbtns"><a class="mini go" href="' + esc(p.enlace) + '" target="_blank" rel="noopener">Abrir</a>' + pasar + '</span>' : '<span></span>') +
+        (p.enlace ? '<span class="eqbtns"><a class="mini go" href="' + esc(p.enlace) + '" target="_blank" rel="noopener">Gmail</a>' + pasar + '</span>' : '<span></span>') +
         '<span class="sub"><span class="st ' + st.cls + '">' + esc(st.txt) + '</span><span>' + esc(p.area ? p.area + (p.bandeja && p.bandeja !== p.area ? ' · bandeja ' + p.bandeja : '') : (p.bandeja || '')) + '</span>' + extra + '</span></li>';
     }).join('');
     const resHtml = res.length ? '<details class="res"><summary>' + res.length + (res.length === 1 ? ' resuelto' : ' resueltos') + ' desde el informe</summary><ul>' +
@@ -1236,6 +1236,8 @@
     const p = (state.eqPend || [])[Number(b.dataset.eqfwd)]; if (!p || !p.enlace) return;
     openFwd({ equipo: true, titulo: eqAsunto(p), enlace: p.enlace });
   });
+  // V12 (P198): «Pasar» desde Reclamaciones y Dinero (sin asunto propio: se trata como un correo del equipo).
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-casofwd]'); if (!b) return; openFwd({ equipo: true, titulo: b.dataset.t || 'Correo', enlace: b.dataset.casofwd }); });
   $('#fPedir').addEventListener('click', async () => {
     const it = state.fwdItem; if (!it) return;
     const sel = $('#fPara'); const otro = sel.value === 'otro';
@@ -1275,12 +1277,14 @@
 
   // ---------- pestañas ----------
   function applyTab() {
+    if (state.tab === 'pClientes') state.tab = 'pCorreo'; // V12 (P198): Clientes vive dentro de Correo («Clientes y equipo»)
     const cur = state.tab || 'pInicio';
     ['pInicio', 'pTuyo', 'pCorreo', 'pCentro', 'pClientes', 'pReuniones', 'pTorneos'].forEach((t) => { const el = document.getElementById(t); if (el) el.hidden = t !== cur; });
     document.querySelectorAll('#dock [data-tab]').forEach((b) => { const on = state.view === 'cng' && b.dataset.tab === cur; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     const rp = document.getElementById('railPer'); if (rp) { rp.classList.toggle('on', state.view === 'personal'); if (state.view === 'personal') rp.setAttribute('aria-current', 'page'); else rp.removeAttribute('aria-current'); } // V9
   }
   function setTab(t, target) {
+    if (t === 'pClientes') { t = 'pCorreo'; try { if (window.DP10 && window.DP10.v10Vista) window.DP10.v10Vista('equipo'); } catch (e) {} } // V12 (P198)
     state.tab = t;
     if (state.view !== 'cng') { state.view = 'cng'; try { localStorage.setItem('dp.view', 'cng'); } catch (e) {} applyView(); }
     applyTab();
@@ -1612,7 +1616,8 @@
     const donde = [x.area, x.bandeja].filter(Boolean).filter((v, i, l) => l.indexOf(v) === i).join(' · ');
     const meta = [donde, typeof x.importe === 'number' ? eur(x.importe) : '', ds !== null && da !== null && da !== ds ? 'abierto hace ' + (da === 0 ? 'hoy' : da + ' d') : '', x.hilos_total > 1 ? x.hilos_total + ' hilos' : '', dup ? 'también en reclamaciones' : ''].filter(Boolean).map(esc).join(' · ');
     const inner = '<span class="age">' + (d === null ? '—' : d === 0 ? 'hoy' : d + ' d') + '</span><span class="ct"><b>' + esc(x.asunto || x.titulo || 'Sin asunto') + '</b><span>' + (est ? '<em>' + esc(est) + '</em>' + (meta ? ' · ' : '') : '') + meta + '</span></span>';
-    return x.enlace && /^https:\/\//i.test(x.enlace) ? '<a class="crow' + (hot ? ' hot' : '') + '" href="' + esc(x.enlace) + '" target="_blank" rel="noopener">' + inner + '<span class="go">' + svg(I_GO, 18) + '</span></a>'
+    // V12 (P198 · Sr. Vela): Gmail, Pasar y Cerrar en cada caso con enlace (antes, la fila entera abría Gmail).
+    return x.enlace && /^https:\/\//i.test(x.enlace) ? '<div class="crow v12crow' + (hot ? ' hot' : '') + '">' + inner + '<span class="eqbtns casoacts"><a class="mini go" href="' + esc(x.enlace) + '" target="_blank" rel="noopener">Gmail</a><button type="button" class="mini" data-casofwd="' + esc(x.enlace) + '" data-t="' + esc(x.asunto || x.titulo || '') + '">Pasar</button></span></div>'
       : '<div class="crow' + (hot ? ' hot' : '') + '">' + inner + '<span></span></div>';
   }
   function cliBloque(c, k) {

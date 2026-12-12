@@ -114,7 +114,9 @@
 
   // ---------- Correo ----------
   const C = { vista: 'mio', abierto: {} }; const TOPE = 8;
-  try { const v = localStorage.getItem('dp10.correo'); if (v === 'mio' || v === 'equipo' || v === 'todo') C.vista = v; } catch (e) {}
+  D.v10Vista = (k) => { if (k !== 'mio' && k !== 'equipo') return; C.vista = k; try { localStorage.setItem('dp10.correo', k); } catch (e) {} try { D.render(); } catch (e) { renderCorreo(); } }; // V12 (P198): repinta todo (V11 y P195 añaden su parte a Correo)
+  D.v10VistaAct = () => C.vista;
+  try { const v = localStorage.getItem('dp10.correo'); if (v === 'mio' || v === 'equipo') C.vista = v; /* V12: sin «Todo» */ } catch (e) {}
   function renderCorreo() {
     const el = $('#v10Correo'); if (!el) return;
     const r = D.state.revision;
@@ -132,14 +134,14 @@
       return '<li class="v10m"><span class="v10age ' + (d >= 3 ? 'r' : d >= 2 ? 'a' : '') + '">' + (d === null ? '—' : d === 0 ? 'hoy' : d + ' d') + '</span>' +
         '<span class="v10mt">' + (p.enlace ? '<a href="' + esc(p.enlace) + '" target="_blank" rel="noopener">' + esc(p.asunto || 'Sin asunto') + '</a>' : esc(p.asunto || 'Sin asunto')) +
         '<small>' + esc([p.area, p.bandeja && p.bandeja !== p.area ? 'bandeja ' + p.bandeja : '', preg ? 'pregunta abierta' : est ? 'sin respuesta' : ''].filter(Boolean).join(' · ')) + (pasada ? ' <span class="v10p a">fecha de servicio pasada: responder o cerrar</span>' : '') + '</small></span>' +
-        '<span class="v10acts">' + (p.enlace ? '<a class="v10b" href="' + esc(p.enlace) + '" target="_blank" rel="noopener">Abrir</a><button type="button" class="v10b" data-v10fwd="' + k + '">Pasar</button>' : '') + '</span></li>';
+        '<span class="v10acts">' + (p.enlace ? '<a class="v10b" href="' + esc(p.enlace) + '" target="_blank" rel="noopener">Gmail</a><button type="button" class="v10b" data-v10fwd="' + k + '">Pasar</button>' : '') + '</span></li>';
     };
     const corta = (id, L, fn) => { const ab = C.abierto[id]; return '<ul class="v10ml">' + (ab ? L : L.slice(0, TOPE)).map(fn).join('') + '</ul>' + (L.length > TOPE ? '<button type="button" class="v10b v10mas-dec" data-v10abre="' + id + '">' + (ab ? 'Ver solo los ' + TOPE + ' primeros' : 'Ver los ' + L.length) + '</button>' : ''); };
-    const grupo = (id, t, L, vacio, nota) => '<section class="v10card"><div class="v10h"><h2>' + t + '</h2><span class="v10n">' + L.length + '</span>' + (nota ? '<span class="v10src">' + nota + '</span>' : '') + '</div>' + (L.length ? corta(id, L, fila) : '<p class="v10vacio">' + vacio + '</p>') + '</section>';
+    const grupo = (id, t, L, vacio, nota) => '<section class="v10card" data-v10g="' + id + '"><div class="v10h"><h2>' + t + '</h2><span class="v10n">' + L.length + '</span>' + (nota ? '<span class="v10src">' + nota + '</span>' : '') + '</div>' + (L.length ? corta(id, L, fila) : '<p class="v10vacio">' + vacio + '</p>') + '</section>';
     const porB = {}; (pend || []).forEach((p) => { const b = p.bandeja || 'Sin bandeja'; porB[b] = porB[b] || { n: 0, late: 0 }; porB[b].n++; if (typeof p.dias === 'number' && p.dias >= 2) porB[b].late++; });
     const maxB = Math.max(1, ...Object.values(porB).map((x) => x.n));
     el.innerHTML = '<div class="v10top"><div><h1 class="v10t1">Correo</h1><p class="v10sub">Lo que espera respuesta de verdad. Un borrador no cuenta como respondido. ' + (r && r.at ? 'Comprobado en Gmail ' + esc(cuando(r.at)) + '.' : 'Aún sin revisión del correo.') + '</p></div>' +
-      '<div class="v10seg" role="group" aria-label="Bandeja">' + [['mio', 'Mi bandeja'], ['equipo', 'Equipo'], ['todo', 'Todo']].map(([k, t]) => '<button type="button" data-v10vista="' + k + '" aria-pressed="' + (C.vista === k) + '">' + t + '</button>').join('') + '</div></div>' +
+      '<div class="v10seg" role="group" aria-label="Bandeja">' + [['mio', 'Mi correo'], ['equipo', 'Clientes y equipo']].map(([k, t]) => '<button type="button" data-v10vista="' + k + '" aria-pressed="' + (C.vista === k) + '">' + t + '</button>').join('') + '</div></div>' +
       (pend === null ? '<p class="v10vacio">Sin datos de correo todavía: el informe y las revisiones lo rellenan.</p>' :
         '<div class="v10cols"><div class="v10col">' + grupo('urg', 'Urgente', urg, 'Nada urgente en esta bandeja.', 'más de 2 días o reclamación') + grupo('pend', 'Pendiente', resto, 'Nada más pendiente.', 'última palabra del cliente') +
         '<section class="v10card"><div class="v10h"><h2>Borradores y peticiones en curso</h2><span class="v10n">' + sol.length + '</span><span class="v10src">no cuentan como respuesta</span></div>' +
@@ -165,7 +167,7 @@
 
   // ---------- menú «Más» (móvil) ----------
   function abrirMas() {
-    const it = [['pCentro', 'Campo y operación'], ['pTorneos', 'Torneos'], ['pReuniones', 'Agenda y reuniones'], ['pClientes', 'Clientes']];
+    const it = [['pCentro', 'Campo y operación'], ['pTorneos', 'Torneos'], ['pReuniones', 'Agenda y reuniones']]; // V12: Clientes está dentro de Correo
     hoja('Más', '<div class="v10menu">' + it.map(([t, n]) => '<button type="button" data-go="' + t + '">' + esc(n) + '</button>').join('') +
       '<button type="button" data-v10="personal">Personal</button><button type="button" data-v10="buscar">Buscar</button><button type="button" data-v10="fuentes">Actualización de los datos</button><button type="button" data-v10="tema">Apariencia</button></div>');
   }
@@ -208,7 +210,7 @@
   // ---------- eventos ----------
   document.addEventListener('click', (e) => {
     const r = e.target.closest('[data-v10r]'); if (r) { elegir(B.res[Number(r.dataset.v10r)]); return; }
-    const v = e.target.closest('[data-v10vista]'); if (v) { C.vista = v.dataset.v10vista; try { localStorage.setItem('dp10.correo', C.vista); } catch (er) {} renderCorreo(); return; }
+    const v = e.target.closest('[data-v10vista]'); if (v) { D.v10Vista(v.dataset.v10vista); return; }
     const ab = e.target.closest('[data-v10abre]'); if (ab) { C.abierto[ab.dataset.v10abre] = !C.abierto[ab.dataset.v10abre]; renderCorreo(); return; }
     const f = e.target.closest('[data-v10fwd]'); if (f) { const rv = D.state.revision; const p = rv && Array.isArray(rv.pendientes_equipo) ? rv.pendientes_equipo[Number(f.dataset.v10fwd)] : null; if (p && p.enlace) D.openFwd({ equipo: true, titulo: p.asunto || 'Sin asunto', enlace: p.enlace }); return; }
     const a = e.target.closest('[data-v10ask]'); if (a) { const it = D.state.items.find((x) => x.id === a.dataset.v10ask); if (it) { const t = $('#chTxt'); if (t && !t.value) t.value = 'Sobre «' + it.titulo + '»: '; D.openChat(false); } return; }

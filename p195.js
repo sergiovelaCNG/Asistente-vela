@@ -11,12 +11,12 @@
     if (!cont || cont.querySelector('[data-v11cerrar],.v11cerr')) return;
     const ped = D.cierrePedido(enlace);
     if (ped && ped.estado === 'pendiente') { const s = document.createElement('span'); s.className = 'v11cerr' + (ped.estado === 'error' ? ' err' : ''); s.textContent = ped.estado === 'error' ? 'Cierre con error' : 'Cierre pedido'; if (ped.resultado) s.title = ped.resultado; cont.appendChild(s); return; }
-    const b = document.createElement('button'); b.type = 'button'; b.className = cont.closest('#equipo') ? 'mini' : 'v10b'; b.dataset.v11cerrar = enlace; b.textContent = ped ? 'Reintentar cierre' : 'Cerrar'; if (ped && ped.resultado) b.title = 'El cierre anterior falló: ' + ped.resultado;
+    const b = document.createElement('button'); b.type = 'button'; b.className = cont.closest('#equipo, .casoacts') ? 'mini' : 'v10b'; { const tb = cont.parentElement && cont.parentElement.querySelector('b'); if (tb) b.dataset.t = tb.textContent; } b.dataset.v11cerrar = enlace; b.textContent = ped ? 'Reintentar cierre' : 'Cerrar'; if (ped && ped.resultado) b.title = 'El cierre anterior falló: ' + ped.resultado;
     b.title = 'Cerrar sin responder: pone «00 Cerrado» en el hilo y deja de contar como pendiente'; cont.appendChild(b);
   }
   function pintar() {
     document.querySelectorAll('#v10Correo .v10acts').forEach((c) => { const a = c.querySelector('a.v10b[href]'); if (a && c.querySelector('[data-v10fwd]')) boton(c, a.getAttribute('href')); });
-    document.querySelectorAll('#equipo .eqbtns').forEach((c) => { const a = c.querySelector('a[href]'); if (a) boton(c, a.getAttribute('href')); });
+    document.querySelectorAll('#equipo .eqbtns, .casoacts').forEach((c) => { const a = c.querySelector('a[href]'); if (a) boton(c, a.getAttribute('href')); });
   }
   let dlg = null, actual = null, previo = null;
   function abrir(p) {
@@ -46,7 +46,7 @@
     dlg.hidden = false; dlg.querySelector('[data-v11c="no"]').focus();
   }
   function cerrarDlg() { if (dlg) dlg.hidden = true; actual = null; if (previo && previo.focus) previo.focus(); }
-  document.addEventListener('click', (e) => { const b = e.target.closest('[data-v11cerrar]'); if (!b) return; const p = porEnlace(b.dataset.v11cerrar); if (p) abrir(p); });
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-v11cerrar]'); if (!b) return; const p = porEnlace(b.dataset.v11cerrar) || { enlace: b.dataset.v11cerrar, asunto: b.dataset.t || '' }; abrir(p); }); // V12: también Reclamaciones y Dinero
   const prev = D.render; D.render = function () { if (prev) prev.apply(this, arguments); try { pintar(); } catch (e) { console.error('V11 cerrar', e); } };
   try { pintar(); } catch (e) { /* */ }
 })();

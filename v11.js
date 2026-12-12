@@ -123,7 +123,7 @@
 
   // ---------- ampliaciones de la referencia que necesitan datos o procesos nuevos: visibles y marcadas, sin simular ----------
   const PEND = {
-    pClientes: ['Escribir, responder y reenviar desde info@cngolf.es', 'Necesita una conexión de envío con el buzón compartido y su autorización. Hoy Despacho solo pide borradores y reenvíos (aparecen en Correo como «sin enviar»).'],
+    pClientes: ['Escribir, responder y reenviar desde info@cngolf.es', 'Necesita una conexión de envío con el buzón compartido y su autorización. Hoy Despacho pide borradores (aparecen en Correo como «sin enviar») y reenvía con «Pasar».'],
     pCentro: ['Parte de campo desde el correo', 'Banderas, green y buggies necesitan leer el parte que llega por correo. Los fichajes de hoy (entrada y salida) ya salen en «Trabajan hoy» desde GolfManager, con la lectura de cada hora (P196).'],
     pTorneos: ['Notas y acuerdos editables por torneo', 'Necesita una tabla donde guardarlos. Mientras no exista, se usan los asuntos (Libreta) y las fichas del Agente de Torneos.'],
   };
