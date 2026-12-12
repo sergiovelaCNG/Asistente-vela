@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Despacho</title>
-<meta name="despacho-version" content="V11.3 · despacho-v43">
+<meta name="despacho-version" content="V11.4 · despacho-v45">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Despacho">
@@ -1591,7 +1591,7 @@ div.cl-cab { cursor: default; }
 <div class="overlay" id="fwdOverlay" hidden>
   <div class="editor" role="dialog" aria-labelledby="fTitle">
     <h3 id="fTitle">Pasar al equipo</h3>
-    <p class="muted" id="fAyuda" style="margin-bottom:10px">Reenvía el correo original completo con tu nota. Queda en tus borradores de Gmail: lo envías tú con un toque. El asunto pasa a «Delegado y en espera».</p>
+    <p class="muted" id="fAyuda" style="margin-bottom:10px">Reenvía el correo original tal cual, sin firma. Si escribes una nota, va encima; si no, se reenvía sin añadir nada. El asunto pasa a «Delegado y en espera».</p>
     <div class="f"><label for="fPara">A quién</label>
       <select id="fPara">
         <option value="__CORREO_2__" data-nombre="info@ (todo el equipo)">__CORREO_2__ · todo el equipo</option>
@@ -1602,8 +1602,8 @@ div.cl-cab { cursor: default; }
         <option value="otro">Otra dirección…</option>
       </select></div>
     <div class="f" id="fOtroWrap" hidden><label for="fOtro">Correo</label><input id="fOtro" type="email" inputmode="email" autocomplete="off" placeholder="__CORREO_7__"></div>
-    <div class="f"><label for="fNota">Qué tienen que hacer</label><textarea id="fNota" rows="3" placeholder="Por ejemplo: llamadle hoy y confirmad la reserva"></textarea></div>
-    <div class="editor-actions"><span></span><div class="acts"><button class="btn ghost" id="fCancel">Cerrar</button><button class="btn go" id="fPedir">Preparar reenvío</button></div></div>
+    <div class="f"><label for="fNota">Nota (opcional)</label><textarea id="fNota" rows="3" placeholder="Por ejemplo: llamadle hoy y confirmad la reserva"></textarea></div>
+    <div class="editor-actions"><span></span><div class="acts"><button class="btn ghost" id="fCancel">Cerrar</button><button class="btn go" id="fPedir">Reenviar</button></div></div>
     <p class="status" id="fStatus" aria-live="polite"></p>
   </div>
 </div>

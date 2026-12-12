@@ -67,8 +67,8 @@
     const r = ranking();
     if (!r.filas.length) return '<p class="v10vacio">Todavía no hay respuestas a clientes registradas en los últimos 7 días. Se empiezan a guardar con cada pasada del buzón (cada 30 min).</p>';
     return '<table class="v11tab"><thead><tr><th>Empleado</th><th title="Conversaciones con clientes respondidas">Conv.</th><th title="Parte del equipo">%</th><th title="Mediana desde el mensaje del cliente">Tarda</th></tr></thead><tbody>' +
-      r.filas.slice(0, 6).map((x) => '<tr><td>' + esc(x.q) + '</td><td>' + x.c + '</td><td>' + x.pct + ' %</td><td>' + esc(dur(x.med)) + '</td></tr>').join('') + '</tbody></table>' +
-      '<p class="v11nota">Últimos 7 días · ' + r.total + ' conversaciones con clientes respondidas. Sin correos entre empleados, proveedores, informes, avisos ni publicidad. Tiempo de respuesta = mediana desde el mensaje del cliente. Cuenta desde el 12/12/2026: los días anteriores no se registraron.' + (R.err ? ' Última lectura fallida: se muestran los datos anteriores.' : '') + '</p>';
+      r.filas.map((x) => '<tr><td>' + esc(x.q) + '</td><td>' + x.c + '</td><td>' + x.pct + ' %</td><td>' + esc(dur(x.med)) + '</td></tr>').join('') + '</tbody></table>' +
+      '<p class="v11nota">Últimos 7 días · ' + r.total + ' conversaciones con clientes respondidas. Si en un hilo contestan varios, cuenta para cada uno que respondió a un mensaje del cliente. Sin correos entre empleados, proveedores, informes, avisos ni publicidad. Tiempo de respuesta = mediana desde el mensaje del cliente. Cuenta desde el 12/12/2026: los días anteriores no se registraron.' + (R.err ? ' Última lectura fallida: se muestran los datos anteriores.' : '') + '</p>';
   }
   function html() {
     const d = datos(); cargarR(false);
@@ -85,7 +85,7 @@
         (d.otros.length ? ' (otros cierres: ' + d.otros.map(([k, v]) => v + ' ' + esc(k)).join(', ') + ')' : '') + '. Incluye internos y proveedores: no es un ranking de clientes. Un cierre no es una respuesta.</p>';
     }
     const src = vista === 'clientes' ? (R.filas && R.filas.length ? 'última respuesta ' + esc(cuando(R.filas[0].at)) : '') : (d && d.at ? 'revisión ' + esc(cuando(d.at)) : '');
-    return '<div class="v10h"><h2>Respuestas a clientes</h2><span class="v10n">hasta 6 empleados</span><span class="v10src">' + src + '</span></div>' + tabs + cuerpo;
+    return '<div class="v10h"><h2>Respuestas a clientes</h2><span class="v10n">todo el equipo · 7 días</span><span class="v10src">' + src + '</span></div>' + tabs + cuerpo;
   }
   function metricas() {
     // P197: hoy, con las respuestas a clientes guardadas. «Sin responder» sale de la revisión del buzón (pendientes reales de ahora).

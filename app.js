@@ -248,7 +248,7 @@
         (it.detalle ? '<p class="why">' + esc(it.detalle) + '</p>' : '') + '<div class="chips">' + chipsFor(it) + '</div></div>' +
         (it.novedad ? '<p class="nov"><b>Novedad</b>' + esc(it.novedad) + '</p>' : '') +
         (it.recomendacion ? '<p class="reco"><b>Recomiendo</b>' + esc(it.recomendacion) + '</p>' : '') +
-        (pr ? '<p class="pend">' + (pr.tipo === 'reenvio' ? 'Reenvío a ' + esc(pr.para_nombre || pr.para || 'info@') + ' pedido a las ' : 'Borrador pedido a las ') + hhmm(pr.at) + ': estará en tus borradores de Gmail en breve.</p>' : '') +
+        (pr ? '<p class="pend">' + (pr.tipo === 'reenvio' ? 'Reenvío a ' + esc(pr.para_nombre || pr.para || 'info@') + ' pedido a las ' : 'Borrador pedido a las ') + hhmm(pr.at) + (pr.tipo === 'reenvio' ? ': sale en breve.</p>' : ': estará en tus borradores de Gmail en breve.</p>') : '') +
         // V3: dos acciones a la vista (Hecho y Más); el resto se despliega. P108: nada se envía solo.
         '<div class="acts"><button class="btn go" data-action="done">Hecho</button><button class="btn ghost" data-action="more">' + (state.openMore && state.openMore.has(it.id) ? 'Menos' : 'Más') + '</button></div>' +
         '<div class="more">' + (pr ? '' : '<button class="mini" data-action="mail">Pedir borrador</button>' + (it.enlace ? '<button class="mini" data-action="fwd">Pasar al equipo</button>' : '')) +
@@ -1214,13 +1214,13 @@
   document.addEventListener('keydown', (ev) => { if (ev.key !== 'Escape') return; if (!$('#laterOverlay').hidden) closeLater(); else if (!$('#fwdOverlay').hidden) closeFwd(); else if (!$('#mailOverlay').hidden) closeMail(); else if (!$('#overlay').hidden) closeEditor(); });
 
   // ---------- pasar al equipo (V1 · 18/10/2026) ----------
-  // Prepara en Gmail un borrador de reenvío del correo original con tu nota; nunca se envía solo. Por defecto a __CORREO_2__.
+  // P199 (12/12/2026 · Sr. Vela): reenvía directamente, sin borrador ni firma (solo su nota si la escribe). Por defecto a __CORREO_2__.
   function openFwd(it) {
     state.fwdItem = it;
     $('#fTitle').textContent = 'Pasar al equipo · ' + (it.titulo || '');
     $('#fAyuda').textContent = it.equipo
-      ? 'Reenvía el hilo completo con tu nota. Queda en tus borradores de Gmail: lo envías tú con un toque. Lo vigilo como encargo durante 2 días laborables: si el equipo responde se cierra solo; si no, te aviso en «A tu firma».'
-      : 'Reenvía el correo original completo con tu nota. Queda en tus borradores de Gmail: lo envías tú con un toque. Pasa a «Delegado y en espera» con plazo de 2 días laborables: si el equipo responde se cierra solo; si no, te aviso en «A tu firma».';
+      ? 'Reenvía el hilo tal cual, sin firma: solo tu nota si la escribes. Se envía al momento. Lo vigilo como encargo durante 2 días laborables: si el equipo responde se cierra solo; si no, te aviso en «A tu firma».'
+      : 'Reenvía el correo original tal cual, sin firma: solo tu nota si la escribes. Se envía al momento. Pasa a «Delegado y en espera» con plazo de 2 días laborables: si el equipo responde se cierra solo; si no, te aviso en «A tu firma».';
     aplicarCorreos(document); $('#fPara').value = correo('__CORREO_2__') || '__CORREO_2__'; $('#fOtroWrap').hidden = true; $('#fOtro').value = '';
     $('#fNota').value = ''; $('#fStatus').textContent = ''; $('#fPedir').disabled = false;
     if (!$('#overlay').hidden) closeEditor();
