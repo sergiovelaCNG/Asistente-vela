@@ -706,6 +706,16 @@
   // P81 (28/10/2026): quién trabaja en Caddy Master, Gestión de Juego y Fitting (turnos de GolfManager vía D4).
   // V3 (08/11/2026 · Sr. Vela): como franja horaria, una barra por persona agrupada por departamento, con la hora actual marcada;
   // quien está dentro de su turno, en verde fuerte. Desde las 19:00, los de mañana. Ausentes al pie, sin motivo. Sin dato = «no disponible».
+  // P196 (12/12/2026 · Sr. Vela): debajo de la barra del turno, la presencia real según los fichajes de GolfManager (D4 V1.10.0):
+  // entrada y salida (o «dentro»), en ámbar si la entrada pasa de 5 min sobre el turno, y «sin fichar» si ya empezó y no hay fichaje.
+  // Sin lectura de fichajes no se pinta nada (nunca una hora inventada).
+  function p196Fichaje(p, a, nowMin, pct, toMin) {
+    const e = toMin(p.entrada), s = toMin(p.salida);
+    if (e === null) return a !== null && nowMin > a + 5 ? '<span class="fich no"><small>sin fichar</small></span>' : '';
+    const fin = s !== null ? s : Math.max(e, nowMin);
+    const tarde = a !== null && e > a + 5;
+    return '<span class="fich' + (tarde ? ' tarde' : '') + '"><span class="ftrack"><span class="fbar" style="left:' + pct(e).toFixed(1) + '%;width:' + Math.max(0.8, pct(fin) - pct(e)).toFixed(1) + '%"></span></span><small>entrada ' + esc(p.entrada) + (s !== null ? ' · salida ' + esc(p.salida) : ' · dentro') + '</small></span>';
+  }
   function renderTurnos() {
     const el = $('#turnos'); const v = state.vivo; const d = v && v.datos; const u = d && d.unidades; const t = u && u.turnos;
     const noche = new Date().getHours() >= 19;
@@ -740,10 +750,12 @@
         const dentro = nowPct !== null && a !== null && b !== null && a <= nowMin && nowMin < b;
         const rol = p.rol ? String(p.rol).toLowerCase().replace(/\s+/g, ' ').trim() : '';
         const bar = a !== null && b !== null && b > a ? '<span class="bar" style="left:' + pct(a).toFixed(1) + '%;width:' + (pct(b) - pct(a)).toFixed(1) + '%"><small>' + esc(String(p.desde).replace(/^0/, '').replace(/:00$/, '') + '–' + String(p.hasta).replace(/^0/, '').replace(/:00$/, '')) + '</small></span>' : '<span class="bar nodata"><small>sin horario</small></span>';
-        html += '<div class="row' + (dentro ? ' now' : '') + '"' + nowStyle + '><span class="n" title="' + esc(p.nombre) + '">' + esc(label(p)) + (rol ? '<em>' + esc(rol) + '</em>' : '') + '</span><span class="hrs">' + (a !== null && b !== null ? esc(p.desde + ' – ' + p.hasta) : 'sin horario') + '</span><span class="track">' + bar + '</span></div>';
+        const fz = cual === 'hoy' && t.fichajes === true ? p196Fichaje(p, a, nowMin, pct, toMin) : ''; // P196
+        html += '<div class="row' + (dentro ? ' now' : '') + (fz ? ' hasf' : '') + '"' + nowStyle + '><span class="n" title="' + esc(p.nombre) + '">' + esc(label(p)) + (rol ? '<em>' + esc(rol) + '</em>' : '') + '</span><span class="hrs">' + (a !== null && b !== null ? esc(p.desde + ' – ' + p.hasta) : 'sin horario') + '</span><span class="track">' + bar + '</span>' + fz + '</div>';
       });
     });
-    html += '<div class="aus">' + (aus.length ? 'Ausentes: ' + esc(aus.map(first).join(' · ')) + '. ' : '') + 'Cuadrante de GolfManager, no fichaje real.</div>';
+    const p196Pie = cual === 'hoy' && t.fichajes === true ? 'Cuadrante y fichajes de GolfManager' + (t.fichajes_leidos ? ' (fichajes leídos a las ' + chHora(t.fichajes_leidos) + ')' : '') + '.' : cual === 'hoy' && t.fichajes === false ? 'Cuadrante de GolfManager. Fichajes no disponibles en esta lectura.' : 'Cuadrante de GolfManager, no fichaje real.'; // P196
+    html += '<div class="aus">' + (aus.length ? 'Ausentes: ' + esc(aus.map(first).join(' · ')) + '. ' : '') + p196Pie + '</div>';
     el.innerHTML = turnosBarra(cual) + html;
   }
   // P110 (14/11/2026 · Sr. Vela): «jugadores hoy» en vivo desde GolfManager (D4, cada 30 min: reservas activas de golf de hoy,
@@ -2492,7 +2504,7 @@
   // ---------- V10 · puente de solo lectura para la capa ejecutiva (P190 · 10/12/2026 · Sr. Vela) ----------
   // v10.js pinta Correo, el centro de decisiones, los cambios desde ayer, el buscador y el menú «Más» con estos mismos datos y acciones.
   // No añade lecturas ni escrituras: reutiliza las funciones existentes (abrir editor, aplazar, pedir borrador, pasar al equipo, Hecho).
-  window.DP10 = Object.assign(window.DP10 || {}, { state, esc, cng, open, daysUntil, relDate, ymd, today, hhmm, localDay, isInc, setTab,
+  window.DP10 = Object.assign(window.DP10 || {}, { sb /* P197: lectura de respuestas_clientes */, state, esc, cng, open, daysUntil, relDate, ymd, today, hhmm, localDay, isInc, setTab,
     firmaList, vencidosEnc, misAtrasados, pendingRequest, gmStale, informeStale, buzonStale, syncHoy,
     openEditor, openLater, openFwd, markDone, pedirCierre, cierrePedido, eqAsunto, openMailAsunto: (it, tipo) => openMail(it, tipo), openChat, renderInicio, chatSw: () => (chat && chat.sw) || null, toggleTema: () => $('#btnTema').click() });
   if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });

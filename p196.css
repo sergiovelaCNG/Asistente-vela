@@ -1,0 +1,10 @@
+/* P196 (12/12/2026 · Sr. Vela): fichajes de hoy debajo de la barra de cada turno (Trabajan hoy). */
+.staff .row.hasf { grid-template-areas: "n h" "t t" "f f"; }
+.staff .fich { grid-area: f; display: grid; gap: 3px; }
+.staff .ftrack { position: relative; height: 4px; border-radius: 2px; }
+.staff .fbar { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: var(--ok); }
+.staff .fich small { font-family: var(--mono); font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.staff .fich.tarde .fbar { background: #b7791f; }
+.staff .fich.tarde small { color: #8a5a12; }
+.staff .fich.no small { color: var(--crit); }
+@media (prefers-color-scheme: dark) { .staff .fich.tarde small { color: #e0a64b; } }

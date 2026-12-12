@@ -26,7 +26,8 @@
 // ---------- V11.1 · «Respuestas a clientes» (paquete Executive Intelligence r2) ----------
 // Solo lectura sobre los datos que ya carga app.js (state.revision). No añade consultas, escrituras ni envíos.
 // · Actividad general: hilos «respondido» con persona, de la última revisión del correo (incluye internos y proveedores).
-// · Solo clientes: sin datos válidos todavía (la revisión no clasifica remitentes ni guarda la hora de respuesta): se muestra como pendiente.
+// · Solo clientes (P197, 12/12/2026): respuestas del CNG a clientes de los últimos 7 días (tabla respuestas_clientes, que llena
+//   despacho-respuestas desde n8n D2 V1.12.0: sin correos entre empleados, proveedores, informes, avisos ni publicidad).
 (function () {
   'use strict';
   const D = window.DP10; if (!D) return;
@@ -42,13 +43,39 @@
     });
     return { at: r.at, total: r.resueltos_equipo.length, n, por: Object.entries(por).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es')), otros: Object.entries(otros) };
   }
+  // P197 · respuestas a clientes: se leen como mucho cada 5 min (y al volver a la pestaña). Si falla la lectura se conserva la última.
+  const R = { filas: null, at: 0, err: null, cargando: false };
+  async function cargarR(forzar) {
+    if (!D.sb || R.cargando || (!forzar && Date.now() - R.at < 5 * 60e3)) return;
+    R.cargando = true;
+    try {
+      const { data, error } = await D.sb.from('respuestas_clientes').select('thread_id,quien,at,espera_min').gte('at', new Date(Date.now() - 7 * 86400e3).toISOString()).order('at', { ascending: false }).limit(3000);
+      if (error) R.err = error.message; else { R.filas = data || []; R.err = null; }
+    } catch (e) { R.err = String(e && e.message || e); }
+    R.at = Date.now(); R.cargando = false; try { pintar(); } catch (e) { /* */ }
+  }
+  const mediana = (a) => { const v = a.filter((x) => Number.isFinite(x)).sort((x, y) => x - y); if (!v.length) return null; const m = Math.floor(v.length / 2); return v.length % 2 ? v[m] : Math.round((v[m - 1] + v[m]) / 2); };
+  const dur = (min) => min === null ? '—' : min < 60 ? min + ' min' : min < 1440 ? Math.floor(min / 60) + ' h ' + String(min % 60).padStart(2, '0') : Math.round(min / 144) / 10 + ' d';
+  function ranking() {
+    const f = R.filas || []; const por = {}; const hilos = new Set();
+    f.forEach((x) => { const q = x.quien || '—'; const p = por[q] || (por[q] = { hilos: new Set(), esperas: [], n: 0 }); p.hilos.add(x.thread_id); p.esperas.push(x.espera_min); p.n++; hilos.add(x.thread_id); });
+    const tot = [...Object.values(por)].reduce((t, p) => t + p.hilos.size, 0);
+    return { total: hilos.size, filas: Object.entries(por).map(([q, p]) => ({ q, c: p.hilos.size, n: p.n, pct: tot ? Math.round(100 * p.hilos.size / tot) : 0, med: mediana(p.esperas) })).sort((a, b) => b.c - a.c || a.q.localeCompare(b.q, 'es')) };
+  }
+  function cuerpoClientes() {
+    if (R.filas === null) return R.err ? '<p class="v10vacio">No se pudieron leer las respuestas a clientes (' + esc(R.err) + ').</p>' : '<p class="v10vacio">Cargando respuestas a clientes…</p>';
+    const r = ranking();
+    if (!r.filas.length) return '<p class="v10vacio">Todavía no hay respuestas a clientes registradas en los últimos 7 días. Se empiezan a guardar con cada pasada del buzón (cada 30 min).</p>';
+    return '<table class="v11tab"><thead><tr><th>Empleado</th><th title="Conversaciones con clientes respondidas">Conv.</th><th title="Parte del equipo">%</th><th title="Mediana desde el mensaje del cliente">Tarda</th></tr></thead><tbody>' +
+      r.filas.slice(0, 6).map((x) => '<tr><td>' + esc(x.q) + '</td><td>' + x.c + '</td><td>' + x.pct + ' %</td><td>' + esc(dur(x.med)) + '</td></tr>').join('') + '</tbody></table>' +
+      '<p class="v11nota">Últimos 7 días · ' + r.total + ' conversaciones con clientes respondidas. Sin correos entre empleados, proveedores, informes, avisos ni publicidad. Tiempo de respuesta = mediana desde el mensaje del cliente. Cuenta desde el 12/12/2026: los días anteriores no se registraron.' + (R.err ? ' Última lectura fallida: se muestran los datos anteriores.' : '') + '</p>';
+  }
   function html() {
-    const d = datos();
+    const d = datos(); cargarR(false);
     const tabs = '<div class="v10seg v11seg" role="group" aria-label="Respuestas">' + [['clientes', 'Solo clientes'], ['general', 'Actividad general']].map(([k, t]) => '<button type="button" data-v11resp="' + k + '" aria-pressed="' + (vista === k) + '">' + t + '</button>').join('') + '</div>';
     let cuerpo;
     if (vista === 'clientes') {
-      cuerpo = '<table class="v11tab"><thead><tr><th>Empleado</th><th>Conversaciones</th><th>% del equipo</th><th>Tiempo medio</th></tr></thead><tbody><tr><td colspan="4" class="v11sd">Sin datos válidos</td></tr></tbody></table>' +
-        '<div class="v11pend"><b>Pendiente de integración</b><p>La revisión del correo no distingue clientes de compañeros, proveedores y automatismos, ni guarda la hora de la primera respuesta. Hasta que lo haga, un top 6 de clientes sería inventado. El remitente compartido info@cngolf.es tampoco identifica por sí solo al empleado.</p></div>';
+      cuerpo = cuerpoClientes();
     } else if (!d) {
       cuerpo = '<p class="v10vacio">Sin revisión del correo todavía.</p>';
     } else {
@@ -57,11 +84,19 @@
         '<p class="v11nota">' + d.n + ' hilos con respuesta atribuida a ' + d.por.length + (d.por.length === 1 ? ' persona' : ' personas') + ', dentro de ' + d.total + ' resueltos desde el informe' +
         (d.otros.length ? ' (otros cierres: ' + d.otros.map(([k, v]) => v + ' ' + esc(k)).join(', ') + ')' : '') + '. Incluye internos y proveedores: no es un ranking de clientes. Un cierre no es una respuesta.</p>';
     }
-    return '<div class="v10h"><h2>Respuestas a clientes</h2><span class="v10n">hasta 6 empleados</span><span class="v10src">' + (d && d.at ? 'revisión ' + esc(cuando(d.at)) : '') + '</span></div>' + tabs + cuerpo;
+    const src = vista === 'clientes' ? (R.filas && R.filas.length ? 'última respuesta ' + esc(cuando(R.filas[0].at)) : '') : (d && d.at ? 'revisión ' + esc(cuando(d.at)) : '');
+    return '<div class="v10h"><h2>Respuestas a clientes</h2><span class="v10n">hasta 6 empleados</span><span class="v10src">' + src + '</span></div>' + tabs + cuerpo;
   }
   function metricas() {
-    return '<div class="v10h"><h2>Respuestas y pendientes del día</h2><span class="v10src">pendiente de datos diarios</span></div><div class="v11met">' +
-      [['Tiempo medio de primera respuesta', 'falta la hora de la primera respuesta'], ['Respondidos del día', 'falta el recuento diario de recibidos'], ['Sin responder del día', 'falta el recuento diario de recibidos']].map(([t, s]) => '<div><span>' + t + '</span><b aria-label="sin dato">—</b><small>' + s + '</small></div>').join('') + '</div>';
+    // P197: hoy, con las respuestas a clientes guardadas. «Sin responder» sale de la revisión del buzón (pendientes reales de ahora).
+    const hoy = D.ymd(D.today()); const f = (R.filas || []).filter((x) => D.localDay(x.at) === hoy);
+    const med = R.filas ? mediana(f.map((x) => x.espera_min)) : null; const conv = new Set(f.map((x) => x.thread_id)).size;
+    const r = D.state.revision; const pend = r && Array.isArray(r.pendientes_equipo) ? r.pendientes_equipo.filter((p) => String(p.estado || '').startsWith('sin respuesta')).length : null;
+    const celda = (t, v, s) => '<div><span>' + t + '</span><b' + (v === '—' ? ' aria-label="sin dato"' : '') + '>' + esc(String(v)) + '</b><small>' + s + '</small></div>';
+    return '<div class="v10h"><h2>Respuestas y pendientes del día</h2><span class="v10src">' + (R.filas ? 'clientes, hoy' : 'cargando…') + '</span></div><div class="v11met">' +
+      celda('Tiempo de respuesta (mediana)', R.filas && f.length ? dur(med) : '—', R.filas ? (f.length ? f.length + ' respuestas a clientes hoy' : 'sin respuestas a clientes hoy todavía') : 'cargando') +
+      celda('Conversaciones respondidas hoy', R.filas ? conv : '—', 'clientes, sin internos ni proveedores') +
+      celda('Sin responder ahora', pend === null ? '—' : pend, pend === null ? 'sin revisión del buzón' : 'pendientes reales del buzón') + '</div>';
   }
   function pintar() {
     const c = $('#v10Correo');
@@ -84,11 +119,12 @@
   });
   const prev = D.render; D.render = function () { if (prev) prev.apply(this, arguments); try { pintar(); } catch (e) { console.error('V11', e); } };
   try { pintar(); } catch (e) { console.error('V11', e); }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) cargarR(false); }); // P197
 
   // ---------- ampliaciones de la referencia que necesitan datos o procesos nuevos: visibles y marcadas, sin simular ----------
   const PEND = {
     pClientes: ['Escribir, responder y reenviar desde info@cngolf.es', 'Necesita una conexión de envío con el buzón compartido y su autorización. Hoy Despacho solo pide borradores y reenvíos (aparecen en Correo como «sin enviar»).'],
-    pCentro: ['Parte de campo desde el correo y fichajes', 'Banderas, green y buggies necesitan leer el parte que llega por correo. Entrada, salida y puntualidad necesitan la fuente de fichajes: un turno previsto no es un fichaje.'],
+    pCentro: ['Parte de campo desde el correo', 'Banderas, green y buggies necesitan leer el parte que llega por correo. Los fichajes de hoy (entrada y salida) ya salen en «Trabajan hoy» desde GolfManager, con la lectura de cada hora (P196).'],
     pTorneos: ['Notas y acuerdos editables por torneo', 'Necesita una tabla donde guardarlos. Mientras no exista, se usan los asuntos (Libreta) y las fichas del Agente de Torneos.'],
   };
   Object.entries(PEND).forEach(([tab, [t, p]]) => {
