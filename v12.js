@@ -105,6 +105,8 @@
       '<div class="v12kpi"><small>Clientes respondidos en 24 h · 7 días</small><b class="' + (r24 ? (r24.pct >= 90 ? 'ok' : r24.pct >= 75 ? 'am' : 'rj') : '') + '">' + (r24 ? r24.pct + ' %' : '—') + '</b>' +
         (r24 ? '<span class="v12gauge"><i style="width:' + r24.pct + '%"></i><em style="left:90%"></em><em class="b" style="left:75%"></em></span><span class="v12t">Objetivo 90 % · mediana ' + esc(dur(r24.med)) + ' · ' + r24.nHoy + ' hoy · desde el 12/12/2026</span>' : '<span class="v12t">' + (R.err ? 'No se pudo leer.' : R.filas ? 'Aún sin respuestas registradas.' : 'Cargando…') + '</span>') + '</div>' +
       (al ? '<div class="v12al">' + Object.keys(AL).filter((k) => typeof al[k] === 'number').map((k) => '<span><b>' + al[k] + '</b>' + AL[k] + '</span>').join('') + '</div><p class="v12t">Alquileres vendidos hoy' + (typeof u.alquileres.importe === 'number' ? ' · ' + eur(u.alquileres.importe) : '') + '</p>' : ''), null));
+    // V12.2 (12/12/2026 · Sr. Vela): «Trabajan ahora» va debajo de «Clientes y alquileres».
+    const iT = bl.findIndex((x) => x.includes('<b>Trabajan ahora</b>')); if (iT >= 0) bl.push(bl.splice(iT, 1)[0]);
     el.innerHTML = '<div class="hh"><span class="lab on">Ahora en el club</span><span class="lab">' + esc(hora ? 'GolfManager ' + hora : '') + '</span></div><div class="v12grid">' + bl.join('') + '</div>';
   }
   function pintarAreas() {
@@ -152,12 +154,77 @@
   }
   // «Mi centro de decisiones» (recomendación, aplazar, pedir borrador, preguntar) se muda a Asuntos, arriba: no se pierde.
   function moverDec() { const d = document.getElementById('v10Dec'), t = document.getElementById('pTuyo'); if (!d || !t) return; if (d.parentNode !== t || t.firstElementChild !== d) t.prepend(d); d.classList.add('v12dec'); }
+  // ---------- Campo: bandera, buggies, green (V12.2 · 12/12/2026 · Sr. Vela) ----------
+  // Del parte del campo que trae el Informe Diario (sync.datos.campo). Lo que no venga en el parte sale como «no disponible».
+  // P203 · parte de campo del día leído por el 18A (negocio_vivo id 'campo'); manda sobre el Informe Diario
+  let campoPedido = 0;
+  function cargarParteCampo(forzar) {
+    if (!D.sb || (!forzar && Date.now() - campoPedido < 120000)) return; campoPedido = Date.now();
+    D.sb.from('negocio_vivo').select('datos,at').eq('id', 'campo').limit(1).then(({ data, error }) => {
+      if (error || !data || !data[0]) return; const prev = JSON.stringify(D.state.campoParte || null);
+      D.state.campoParte = data[0].datos || null;
+      if (JSON.stringify(D.state.campoParte) !== prev) { try { pintarCampoInicio(); pintarCampoCentro(); } catch (e) { console.error('V12 parte campo', e); } }
+    }, () => {});
+  }
+  function parteHoy() {
+    const p = D.state.campoParte; if (!p || !p.fecha) return null;
+    const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
+    return p.fecha === hoy ? p : null;
+  }
+  function campoHoy() {
+    const r = campoInforme(); const p = parteHoy(); if (!p) return r;
+    const low = (x) => { const t = String(x || '').trim(); const may = (t.match(/[A-ZÁÉÍÓÚÑ]/g) || []).length, min = (t.match(/[a-záéíóúñ]/g) || []).length; return t.length > 3 && may > 3 * min ? t.charAt(0) + t.slice(1).toLowerCase().replace(/(\d)h\b/g, '$1 h') : t; };
+    const corto = { 'Campo de golf': 'Campo', 'Putting green': 'Putting', 'Zona de approach': 'Approach', 'Campo de prácticas': 'Prácticas' };
+    const aper = (p.instalaciones || []).map((i) => (corto[i.nombre] || i.nombre) + ': ' + (i.detalle ? i.detalle.replace(/\.$/, '') : String(i.estado || '').toLowerCase())).join(' · ');
+    const hora = p.at ? new Date(p.at).toLocaleTimeString('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit' }) : '';
+    const b = r || { sem: null, puntos: null, tend: null, resumen: '' };
+    return Object.assign({}, b, { bandera: p.bandera || (r && r.bandera) || null, buggies: p.buggies ? low(p.buggies) : (r && r.buggies) || null,
+      green: p.green ? String(p.green) : (r && r.green) || null, aper: aper || (r && r.aper) || '', nota: p.otra || '', enlace: p.enlace || (r && r.enlace) || null,
+      sinParte: false, aviso: '', fuente: 'Parte de campo' + (hora ? ' de las ' + hora : '') });
+  }
+  function campoInforme() {
+    const hs = D.syncHoy ? D.syncHoy() : null; const c = hs && hs.campo; if (!c) return null;
+    const obs = String(c.observaciones || '');
+    const sinParte = /no recibido|no se localiz/i.test(obs);
+    const band = obs.match(/bandera\s*:?\s*([0-9]+|[A-Za-z]+)/i);
+    const low = (x) => { const t = String(x || '').trim(); return /^[A-ZÁÉÍÓÚÑ0-9 º·,.:()-]+$/.test(t) && t.length > 3 ? t.charAt(0) + t.slice(1).toLowerCase() : t; };
+    const nota = sinParte ? '' : obs.replace(/posici[oó]n de bandera\s*:?\s*[^·]*·?\s*/i, '').trim();
+    const aper = String(c.instalaciones || '').trim();
+    return { sem: c.semaforo || null, puntos: typeof c.puntos === 'number' ? c.puntos : null, tend: c.tendencia || null, bandera: band ? band[1] : null,
+      buggies: c.buggies ? low(c.buggies) : null, green: c.green != null && c.green !== '' ? String(c.green) : null, aper: /no las detalla/i.test(aper) ? '' : aper,
+      nota: low(nota), resumen: c.resumen || '', enlace: c.enlace || null, sinParte, aviso: sinParte ? obs : '' };
+  }
+  const nd = (v) => v ? '<b>' + esc(v) + '</b>' : '<b class="v12nd">no disponible</b>';
+  function pintarCampoCentro() {
+    const hoyD = $('#dHoy'); if (!hoyD) return;
+    let el = document.getElementById('v12Campo');
+    if (!el) { el = document.createElement('section'); el.id = 'v12Campo'; el.className = 'v12card v12campo'; el.setAttribute('aria-label', 'Campo hoy'); }
+    if (hoyD.nextElementSibling !== el) hoyD.after(el);
+    const c = campoHoy();
+    if (!c) { el.innerHTML = '<div class="hh"><span class="lab on">Campo hoy</span></div><p class="v12t">' + (D.state.loaded ? 'Pendiente del parte de campo (suele llegar entre las 8:00 y las 10:30).' : 'Cargando…') + '</p>'; return; }
+    const semC = { verde: 'vd', amarillo: 'am', ambar: 'am', 'ámbar': 'am', naranja: 'am', rojo: 'rj' }[String(c.sem || '').toLowerCase()] || '';
+    el.innerHTML = '<div class="hh"><span class="lab on">Campo hoy</span><span class="lab">' + (c.sem ? '<span class="v12sem ' + semC + '"></span> ' + esc(c.sem) + (c.puntos !== null ? ' · ' + c.puntos + '/100' : '') + (c.tend ? ' · ' + esc(c.tend) : '') : '') + '</span></div>' +
+      (c.sinParte ? '<p class="v12aviso">' + esc(c.aviso) + '</p>' : '') +
+      '<div class="v12kv"><div><span>Posición de bandera</span>' + nd(c.bandera) + '</div><div><span>Buggies</span>' + nd(c.buggies) + '</div><div><span>Velocidad de green</span>' + nd(c.green) + '</div>' +
+      (c.aper ? '<div><span>Aperturas</span><b>' + esc(c.aper) + '</b></div>' : '') + (c.nota ? '<div><span>Nota del parte</span><b>' + esc(c.nota) + '</b></div>' : '') + '</div>' +
+      (c.resumen ? '<p class="v12t">' + esc(c.resumen) + '</p>' : '') + (c.fuente ? '<p class="v12t">Fuente: ' + esc(c.fuente) + '</p>' : '') + (c.enlace ? '<p class="v12t"><a href="' + esc(c.enlace) + '" target="_blank" rel="noopener">Abrir el parte</a></p>' : '');
+  }
+  function pintarCampoInicio() {
+    const hc = $('#hClub'); if (!hc) return;
+    let el = document.getElementById('v12CampoMini');
+    if (!el) { el = document.createElement('p'); el.id = 'v12CampoMini'; el.className = 'v12mini'; el.setAttribute('data-go', 'pCentro:v12Campo'); el.setAttribute('role', 'button'); el.tabIndex = 0; }
+    if (el.parentNode !== hc) hc.appendChild(el);
+    const c = campoHoy();
+    el.innerHTML = !c ? '<span>Campo:</span> sin parte todavía' : c.sinParte ? '<span>Campo:</span> parte de hoy no recibido · bandera y buggies sin dato'
+      : '<span>Bandera</span> ' + esc(c.bandera || '—') + (/Buggies:/.test(hc.textContent.replace(el.textContent, '')) ? '' : ' · <span>Buggies</span> ' + esc(c.buggies || '—')) + ' · <span>Green</span> ' + esc(c.green || '—');
+  }
   function pintarInicio() {
     if (!$('#tablero')) return;
     asegurarFirma();
     try { pintarVeredicto(); } catch (e) { console.error('V12 veredicto', e); }
     try { pintarAhora(); } catch (e) { console.error('V12 ahora', e); }
     try { pintarAreas(); } catch (e) { console.error('V12 areas', e); }
+    try { cargarParteCampo(); pintarCampoInicio(); pintarCampoCentro(); } catch (e) { console.error('V12 campo', e); }
     // «Desde ayer» pasa al final, junto al resumen del día
     const ch = $('#v10Cambios'), tp = $('#tParte'); if (ch && tp && tp.previousElementSibling !== ch) tp.before(ch);
     cargarR();

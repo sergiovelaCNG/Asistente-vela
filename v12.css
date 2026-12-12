@@ -72,3 +72,36 @@
 .nb-list { list-style: none; padding: 0; margin: 4px 0 8px; }
 .nb-list li { display: flex; gap: 10px; justify-content: space-between; align-items: flex-start; padding: 6px 0; border-bottom: 1px solid var(--line, #e3e8ef); }
 .nb-list .sub { display: block; font-size: 12px; opacity: .7; }
+
+/* V12.2 (12/12/2026 · Sr. Vela): «Te necesita» en lista compacta (antes tarjetas grandes en carrusel) */
+#tablero .attrow { display: flex !important; grid-template-columns: none !important; flex-direction: column; overflow: visible; margin: 0; padding: 0; gap: 0; scroll-snap-type: none; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+#tablero #attDots { display: none !important; }
+#tablero .attrow > .acard { width: 100%; display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; align-items: center; padding: 10px 14px; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; background: transparent; }
+#tablero .attrow > .acard:first-child { border-top: 0; }
+#tablero .acard .at, #tablero .acard .ai { display: contents; }
+#tablero .acard .isq { grid-column: 1; grid-row: 1 / span 2; align-self: start; width: 30px; height: 30px; }
+#tablero .acard .ai .lab { grid-column: 2; grid-row: 1; font-size: 11.5px; }
+#tablero .acard .apill { grid-column: 3; grid-row: 1; justify-self: end; font-size: 11.5px; padding: 2px 8px; }
+#tablero .acard .ab { grid-column: 2; grid-row: 2; gap: 0; }
+#tablero .acard .ab b { font-family: var(--font); font-size: 15px; font-weight: 600; line-height: 1.25; -webkit-line-clamp: 2; }
+#tablero .acard .ab span { -webkit-line-clamp: 1; font-size: 12px; }
+#tablero .acard .abtn { grid-column: 3; grid-row: 2; width: auto; min-height: 34px; margin: 0; padding: 0 12px; font-size: 13px; border-radius: 10px; white-space: nowrap; }
+#tablero .acard .amine { grid-column: 2 / -1; grid-row: 3; display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0 0; padding: 0; list-style: none; border: 0; }
+#tablero .acard .amine li { border: 0; padding: 0; margin: 0; font-size: 12.5px; }
+#tablero .acard .amine li a, #tablero .acard .amine li > div { display: inline-flex; gap: 6px; padding: 0; min-height: 0; color: var(--ink); text-decoration: none; }
+#tablero .acard .amine em { font-style: normal; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tablero .acard .amine i { font-style: normal; color: var(--muted); }
+#tablero .acalm { border-radius: 12px; box-shadow: none; }
+/* Campo hoy (Campo y operación, debajo de Hoy) y señal en «El club ahora» */
+.v12campo .v12kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px 16px; margin-top: 8px; }
+.v12campo .v12kv > div { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.v12campo .v12kv span { font-size: 12px; color: var(--muted); }
+.v12campo .v12kv b { font-size: 15px; }
+.v12campo .v12kv b.v12nd { font-weight: 500; color: var(--muted); }
+.v12campo .v12aviso { margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; font-size: 13px; background: var(--flag-soft, #fff4e0); color: var(--ink); }
+.v12mini { margin: 10px 0 0; font-size: 13px; color: var(--ink); cursor: pointer; }
+.v12mini span { color: var(--muted); }
+#pCentro > #v12Campo { grid-column: 1 / -1; }
+#pCentro > #v12Campo { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+#v12Campo .hh { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+@media (max-width: 600px) { .v12campo .v12kv { grid-template-columns: 1fr 1fr; } }
