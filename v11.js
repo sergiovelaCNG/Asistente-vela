@@ -123,8 +123,6 @@
 
   // ---------- ampliaciones de la referencia que necesitan datos o procesos nuevos: visibles y marcadas, sin simular ----------
   const PEND = {
-    pClientes: ['Responder o escribir como info@cngolf.es', '«Pasar» ya reenvía el correo al momento, sin firma ni texto (solo tu nota si la escribes). Lo que falta es contestar al cliente o escribir correos nuevos firmando como info@: eso necesita una conexión con el buzón compartido y tu autorización.'],
-    pTorneos: ['Notas y acuerdos editables por torneo', 'Necesita una tabla donde guardarlos. Mientras no exista, se usan los asuntos (Libreta) y las fichas del Agente de Torneos.'],
   };
   Object.entries(PEND).forEach(([tab, [t, p]]) => {
     const el = document.getElementById(tab); if (!el || el.querySelector('.v11pendc')) return;

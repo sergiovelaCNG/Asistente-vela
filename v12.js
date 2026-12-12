@@ -180,7 +180,7 @@
     const b = r || { sem: null, puntos: null, tend: null, resumen: '' };
     return Object.assign({}, b, { bandera: p.bandera || (r && r.bandera) || null, buggies: p.buggies ? low(p.buggies) : (r && r.buggies) || null,
       green: p.green ? String(p.green) : (r && r.green) || null, aper: aper || (r && r.aper) || '', nota: p.otra || '', enlace: p.enlace || (r && r.enlace) || null,
-      sinParte: false, aviso: '', fuente: 'Parte de campo' + (hora ? ' de las ' + hora : '') });
+      inst: Array.isArray(p.instalaciones) ? p.instalaciones : null, hora: hora, sinParte: false, aviso: '', fuente: 'Parte de campo' + (hora ? ' de las ' + hora : '') });
   }
   function campoInforme() {
     const hs = D.syncHoy ? D.syncHoy() : null; const c = hs && hs.campo; if (!c) return null;
@@ -195,19 +195,40 @@
       nota: low(nota), resumen: c.resumen || '', enlace: c.enlace || null, sinParte, aviso: sinParte ? obs : '' };
   }
   const nd = (v) => v ? '<b>' + esc(v) + '</b>' : '<b class="v12nd">no disponible</b>';
+  const cap = (t) => t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
+  // P204 · «Campo hoy» rediseñada: condiciones de juego en grande, instalaciones con su estado y la nota del parte
+  const ICO = {
+    flag: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4" /><path d="M6 4h11l-2.5 4L17 12H6" /></svg>',
+    green: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M8 12c2-3 6-3 8 0" /></svg>',
+    buggy: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15h16l-2-6H9L7 4H4" /><circle cx="7.5" cy="17.5" r="2" /><circle cx="16.5" cy="17.5" r="2" /></svg>'
+  };
   function pintarCampoCentro() {
     const hoyD = $('#dHoy'); if (!hoyD) return;
     let el = document.getElementById('v12Campo');
     if (!el) { el = document.createElement('section'); el.id = 'v12Campo'; el.className = 'v12card v12campo'; el.setAttribute('aria-label', 'Campo hoy'); }
     if (hoyD.nextElementSibling !== el) hoyD.after(el);
     const c = campoHoy();
-    if (!c) { el.innerHTML = '<div class="hh"><span class="lab on">Campo hoy</span></div><p class="v12t">' + (D.state.loaded ? 'Pendiente del parte de campo (suele llegar entre las 8:00 y las 10:30).' : 'Cargando…') + '</p>'; return; }
+    const fecha = new Date().toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', weekday: 'long', day: 'numeric', month: 'long' });
+    const cab = (der) => '<div class="cf-top"><div><span class="cf-k">Campo hoy</span><span class="cf-d">' + esc(fecha) + '</span></div>' + (der || '') + '</div>';
+    if (!c) { el.innerHTML = cab('') + '<p class="cf-vacio">' + (D.state.loaded ? 'Pendiente del parte de campo. Suele llegar entre las 8:00 y las 10:30.' : 'Cargando…') + '</p>'; return; }
     const semC = { verde: 'vd', amarillo: 'am', ambar: 'am', 'ámbar': 'am', naranja: 'am', rojo: 'rj' }[String(c.sem || '').toLowerCase()] || '';
-    el.innerHTML = '<div class="hh"><span class="lab on">Campo hoy</span><span class="lab">' + (c.sem ? '<span class="v12sem ' + semC + '"></span> ' + esc(c.sem) + (c.puntos !== null ? ' · ' + c.puntos + '/100' : '') + (c.tend ? ' · ' + esc(c.tend) : '') : '') + '</span></div>' +
+    const sem = c.sem ? '<span class="cf-sem ' + semC + '"><i></i>' + esc(cap(String(c.sem).toLowerCase())) + (c.puntos !== null ? ' · ' + c.puntos + '/100' : '') + '</span>' : '';
+    const val = (v) => v ? esc(v) : '<em>sin dato</em>';
+    const bug = String(c.buggies || ''); const corte = bug.search(/\bdespu[eé]s\s*:?/i);
+    const bug1 = corte > 0 ? bug.slice(0, corte).trim().replace(/[.;,]\s*$/, '') : bug; const bug2 = corte > 0 ? bug.slice(corte).replace(/^despu[eé]s\s*:?\s*/i, '').trim() : '';
+    const corto = { 'Campo de golf': 'Campo', 'Putting green': 'Putting green', 'Zona de approach': 'Approach', 'Campo de prácticas': 'Prácticas' };
+    const inst = (c.inst || []).map((i) => { const est = String(i.estado || '').toLowerCase(); const ok = /^abiert/.test(est), ko = /^cerrad/.test(est);
+      const det = String(i.detalle || '').replace(/^(abierto|abierta|cerrado|cerrada)\s*/i, '').replace(/\.$/, '').replace(/^./, (x) => x.toLowerCase());
+      return '<li class="' + (ok ? 'ok' : ko ? 'ko' : '') + '"><i></i><b>' + esc(corto[i.nombre] || i.nombre) + '</b><span>' + esc(ok ? 'Abierto' : ko ? 'Cerrado' : (i.estado || '')) + (det ? ' · ' + esc(det) : '') + '</span></li>'; }).join('');
+    el.innerHTML = cab(sem) +
       (c.sinParte ? '<p class="v12aviso">' + esc(c.aviso) + '</p>' : '') +
-      '<div class="v12kv"><div><span>Posición de bandera</span>' + nd(c.bandera) + '</div><div><span>Buggies</span>' + nd(c.buggies) + '</div><div><span>Velocidad de green</span>' + nd(c.green) + '</div>' +
-      (c.aper ? '<div><span>Aperturas</span><b>' + esc(c.aper) + '</b></div>' : '') + (c.nota ? '<div><span>Nota del parte</span><b>' + esc(c.nota) + '</b></div>' : '') + '</div>' +
-      (c.resumen ? '<p class="v12t">' + esc(c.resumen) + '</p>' : '') + (c.fuente ? '<p class="v12t">Fuente: ' + esc(c.fuente) + '</p>' : '') + (c.enlace ? '<p class="v12t"><a href="' + esc(c.enlace) + '" target="_blank" rel="noopener">Abrir el parte</a></p>' : '');
+      '<div class="cf-cond"><div class="cf-big"><span class="cf-ic">' + ICO.flag + '</span><span class="cf-l">Posición de bandera</span><b>' + val(c.bandera) + '</b></div>' +
+      '<div class="cf-big"><span class="cf-ic">' + ICO.green + '</span><span class="cf-l">Velocidad de green</span><b>' + val(c.green) + '</b></div></div>' +
+      '<div class="cf-bug"><span class="cf-ic">' + ICO.buggy + '</span><div><span class="cf-l">Norma de buggies</span><b>' + val(bug1) + '</b>' + (bug2 ? '<small>Después: ' + esc(bug2) + '</small>' : '') + '</div></div>' +
+      (inst ? '<ul class="cf-inst">' + inst + '</ul>' : c.aper ? '<p class="cf-aper">' + esc(c.aper) + '</p>' : '') +
+      (c.nota ? '<p class="cf-nota">' + esc(c.nota) + '</p>' : '') +
+      (c.resumen ? '<p class="v12t">' + esc(c.resumen) + '</p>' : '') +
+      '<div class="cf-pie"><span>' + esc(c.fuente || 'Informe diario') + '</span>' + (c.enlace ? '<a href="' + esc(c.enlace) + '" target="_blank" rel="noopener">Abrir el parte</a>' : '') + '</div>';
   }
   function pintarCampoInicio() {
     const hc = $('#hClub'); if (!hc) return;
