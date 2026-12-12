@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Despacho</title>
-<meta name="despacho-version" content="V10.0.1 · despacho-v40">
+<meta name="despacho-version" content="V11.2 · despacho-v42">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Despacho">
@@ -1280,7 +1280,7 @@ div.cl-cab { cursor: default; }
 .tr-hitos .sub { display: block; font-size: 12.5px; color: var(--muted); }
 .tr-hitos li.tr-pas { opacity: .55; } .tr-hitos li.tr-na { opacity: .45; } .tr-hitos li.tr-hoy .tr-hc { color: var(--gold); }
 #pTorneos section { margin-bottom: 22px; }
-@media (max-width: 899px) {
+@media (max-width: 759px) { /* P194: antes 899px; tapaba el contenido con el carril a 440 px entre 760 y 899 (iPad vertical) */
   .dock:has([data-tab="pTorneos"]) { width: calc(100% - 12px); max-width: 440px; padding: 0 4px; }
   .dock:has([data-tab="pTorneos"]) [data-tab] { font-size: 10px; letter-spacing: -.02em; white-space: nowrap; }
   .dock:has([data-tab="pTorneos"]) .orb { width: 56px; height: 56px; margin: -12px 2px 0; }
@@ -1296,6 +1296,8 @@ div.cl-cab { cursor: default; }
 .chip.fbtn.mine[aria-pressed="true"] { background: var(--accent-2); color: var(--on-accent); }
 </style>
 <link rel="stylesheet" href="v10.css">
+<link rel="stylesheet" href="v11.css">
+<link rel="stylesheet" href="p195.css">
 </head>
 <body>
 
@@ -1618,5 +1620,7 @@ div.cl-cab { cursor: default; }
 <script src="vendor/supabase.js"></script>
 <script src="app.js"></script>
 <script src="v10.js"></script>
+<script src="v11.js"></script>
+<script src="p195.js"></script>
 </body>
 </html>

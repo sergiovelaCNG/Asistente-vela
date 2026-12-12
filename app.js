@@ -1236,6 +1236,16 @@
     if (error) { $('#fStatus').textContent = 'No se pudo pedir (' + error.message + ').'; $('#fPedir').disabled = false; return; }
     closeFwd(); await loadTable('solicitudes'); renderAll();
   });
+  // P195 (12/12/2026 · Sr. Vela): «Cerrar» un hilo sin contestar (ya hablado por teléfono, en persona…). Pide a despacho-procesar
+  // que ponga la etiqueta «00 Cerrado» en Gmail; no envía nada al cliente. Un cierre no cuenta como respuesta. Devuelve true si se pidió.
+  async function pedirCierre(p, motivo) {
+    if (!p || !p.enlace) return false;
+    if (state.solicitudes.some((s) => s.tipo === 'cerrar' && s.estado === 'pendiente' && s.enlace === p.enlace)) return true;
+    const { error } = await sb.from('solicitudes').insert({ tipo: 'cerrar', asunto_id: null, enlace: p.enlace, instrucciones: [eqAsunto(p), motivo].filter(Boolean).join(' · ') || null });
+    if (error) { toast('No se pudo pedir el cierre (' + error.message + ').'); return false; }
+    await loadTable('solicitudes'); renderAll(); return true;
+  }
+  function cierrePedido(enlace) { return state.solicitudes.find((s) => s.tipo === 'cerrar' && (s.estado === 'pendiente' || s.estado === 'error') && s.enlace === enlace) || null; }
 
 
   // ================= V6 (21/11/2026 · Sr. Vela) =================
@@ -2484,7 +2494,7 @@
   // No añade lecturas ni escrituras: reutiliza las funciones existentes (abrir editor, aplazar, pedir borrador, pasar al equipo, Hecho).
   window.DP10 = Object.assign(window.DP10 || {}, { state, esc, cng, open, daysUntil, relDate, ymd, today, hhmm, localDay, isInc, setTab,
     firmaList, vencidosEnc, misAtrasados, pendingRequest, gmStale, informeStale, buzonStale, syncHoy,
-    openEditor, openLater, openFwd, markDone, openMailAsunto: (it, tipo) => openMail(it, tipo), openChat, renderInicio, chatSw: () => (chat && chat.sw) || null, toggleTema: () => $('#btnTema').click() });
+    openEditor, openLater, openFwd, markDone, pedirCierre, cierrePedido, eqAsunto, openMailAsunto: (it, tipo) => openMail(it, tipo), openChat, renderInicio, chatSw: () => (chat && chat.sw) || null, toggleTema: () => $('#btnTema').click() });
   if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
 })();
 

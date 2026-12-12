@@ -1,0 +1,20 @@
+/* Despacho · P195 (12/12/2026): diálogo «Cerrar sin responder» y enlaces visibles en Clientes. Usa las variables de la app. */
+/* P195 · Cerrar sin responder */
+.v11cerr { display: inline-flex; align-items: center; font-size: 12px; font-weight: 500; padding: 3px 9px; border-radius: 30px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+.v11cerr.err { background: var(--crit-soft); color: var(--crit); }
+.v11ov { position: fixed; inset: 0; z-index: 70; background: var(--scrim); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.v11dlg { width: min(460px, 100%); background: var(--paper); color: var(--ink); border-radius: 12px; border: 1px solid var(--line); padding: 20px 22px; display: flex; flex-direction: column; gap: 10px; }
+.v11dlg h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.v11dlg p { margin: 0; font-size: 14px; }
+.v11cTx { color: var(--muted); font-size: 13px !important; }
+.v11dlg fieldset { border: 0; padding: 0; margin: 4px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.v11dlg legend, .v11lab { font-size: 12.5px; color: var(--muted); padding: 0; }
+.v11chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.v11chips button { min-height: 36px; padding: 0 12px; border-radius: 30px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); font: 500 13px var(--font); cursor: pointer; }
+.v11chips button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.v11dlg input { min-height: 40px; border-radius: 8px; border: 1px solid var(--line); padding: 0 10px; font: 16px var(--font); background: var(--paper); color: var(--ink); }
+.v11cSt { font-size: 13px; color: var(--muted); min-height: 1em; }
+.v11cBtns { display: flex; justify-content: flex-end; gap: 8px; }
+/* Clientes: el asunto se ve como enlace a Gmail */
+#equipo .eqlist .asu a, #pClientes .crow b { color: var(--accent); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+#pClientes a.crow .go { color: var(--accent); }

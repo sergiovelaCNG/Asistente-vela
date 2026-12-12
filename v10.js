@@ -125,7 +125,7 @@
     const urg = ver.filter((p) => typeof p.dias === 'number' && (p.dias >= 2 || /reclama/i.test(p.area || '')));
     const resto = ver.filter((p) => !urg.includes(p));
     const sol = (D.state.solicitudes || []).filter((s) => s.estado === 'pendiente' || s.estado === 'error');
-    const solTxt = (s) => { const it = s.asunto_id && D.state.items.find((x) => x.id === s.asunto_id); return (s.tipo === 'borrador' ? 'Borrador pedido' : s.tipo === 'recordatorio' ? 'Recordatorio pedido' : s.tipo === 'reenvio' ? 'Reenvío pedido' + (s.para_nombre ? ' a ' + s.para_nombre : '') : 'Petición') + (it ? ' · ' + it.titulo : ''); };
+    const solTxt = (s) => { const it = s.asunto_id && D.state.items.find((x) => x.id === s.asunto_id); return (s.tipo === 'borrador' ? 'Borrador pedido' : s.tipo === 'recordatorio' ? 'Recordatorio pedido' : s.tipo === 'reenvio' ? 'Reenvío pedido' + (s.para_nombre ? ' a ' + s.para_nombre : '') : s.tipo === 'cerrar' ? 'Cierre pedido (sin respuesta)' + (s.instrucciones ? ' · ' + s.instrucciones : '') : 'Petición') + (it ? ' · ' + it.titulo : ''); };
     const fila = (p) => {
       const d = typeof p.dias === 'number' ? p.dias : null; const k = r.pendientes_equipo.indexOf(p);
       const est = String(p.estado || ''); const pasada = /fecha de servicio pasada/i.test(est); const preg = /^pregunta abierta/i.test(est);
