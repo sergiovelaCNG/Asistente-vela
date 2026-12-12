@@ -1288,6 +1288,8 @@
     state.tab = t;
     if (state.view !== 'cng') { state.view = 'cng'; try { localStorage.setItem('dp.view', 'cng'); } catch (e) {} applyView(); }
     applyTab();
+    // V12.0.1: al abrir Reuniones o Torneos se leen sus datos al momento (antes esperaba al siguiente refresco y Reuniones decía «apagado»).
+    try { if (t === 'pReuniones') renderReuniones(); else if (t === 'pTorneos') renderTorneos(); } catch (e) { /* */ }
     const el = target && document.getElementById(target);
     if (el && !el.hidden) { const d = el.closest('details'); if (d && !d.open) { d.dataset.auto = '1'; d.open = true; } requestAnimationFrame(() => el.scrollIntoView({ block: 'start' })); }
     else window.scrollTo(0, 0);
@@ -2256,13 +2258,48 @@
     return cleoIdeas().filter((i) => { const d = (i.extra && i.extra.cleo && i.extra.cleo.destino) || {}; if (d.clave === p.tipo) return true; if (d.clave === 'persona' && d.persona) { const n = d.persona.toLowerCase().split(' ')[0]; return parts.some((x) => x.split(' ').includes(n)) || String(p.titulo || '').toLowerCase().includes(n); } return false; });
   }
   async function cleoCargarExtra() {
-    try { const { data } = await sb.from('ajustes').select('clave,valor').in('clave', ['cleopoldo', 'cleopoldo_ultima']); const m = {}; (data || []).forEach((r) => { try { m[r.clave] = JSON.parse(r.valor); } catch (e) {} }); state.cleo.cfg = m.cleopoldo || null; state.cleo.ultima = m.cleopoldo_ultima || null; } catch (e) {}
+    try { const { data } = await sb.from('ajustes').select('clave,valor').in('clave', ['cleopoldo', 'cleopoldo_ultima']); const m = {}; (data || []).forEach((r) => { try { m[r.clave] = JSON.parse(r.valor); } catch (e) {} }); state.cleo.cfg = m.cleopoldo || null; state.cleo.ultima = m.cleopoldo_ultima || null; } catch (e) {} state.cleo.leido = true;
   }
   async function cleoCargarHist() {
     const desde = ymd(addDays(today(), -365));
     const { data, error } = await sb.from('prep').select('id,fecha,titulo,tipo,estado,acta,acta_confirmada,participantes,inicio').gte('fecha', desde).not('acta', 'is', null).order('fecha', { ascending: false }).limit(200);
     state.cleo.hist = error ? [] : (data || []);
   }
+  // V12.1 (P200 · 12/12/2026 · Sr. Vela): libreta en cada reunión y en cada torneo. Lo anotado es un asunto («hablar» en reuniones, como las ideas dictadas; «idea» en torneos):
+  // en reuniones con origen 'cleopoldo' y destino = el tipo de la reunión (el Agente de Reuniones ya lo lleva a su dosier);
+  // en torneos con origen 'eustaquio' y extra.eus.competicion_id (lo lee el Agente de Torneos en la ficha del torneo).
+  state.notaBorr = state.notaBorr || {};
+  function notaBox(k, id, ph) {
+    const v = state.notaBorr[k + ':' + id] || '';
+    return '<div class="nb-box"><textarea class="nb-txt" rows="2" maxlength="2000" data-nb-k="' + k + '" data-nb-id="' + esc(id) + '" placeholder="' + esc(ph) + '" aria-label="' + esc(ph) + '">' + esc(v) + '</textarea>' +
+      '<button type="button" class="mini nb-go" data-nb-go="' + k + '" data-id="' + esc(id) + '">Anotar</button></div>';
+  }
+  const eusNotas = (cid) => (state.items || []).filter((a) => a.origen === 'eustaquio' && a.estado === 'pendiente' && a.extra && a.extra.eus && a.extra.eus.competicion_id === cid);
+  document.addEventListener('input', (ev) => { const t = ev.target; if (t && t.dataset && t.dataset.nbK) state.notaBorr[t.dataset.nbK + ':' + t.dataset.nbId] = t.value; });
+  document.addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-nb-go]'); if (!b) return;
+    const k = b.dataset.nbGo, id = b.dataset.id; const txt = String(state.notaBorr[k + ':' + id] || '').trim();
+    if (!txt) { toast('Escribe la nota primero.'); return; }
+    const ahora = new Date().toISOString(); const titulo = txt.length > 140 ? txt.slice(0, 137) + '…' : txt;
+    let doc;
+    if (k === 'cleo') {
+      const p = Object.values(state.prep || {}).concat(state.cleo.hist || []).find((x) => x.id === id); if (!p) return;
+      const clave = p.tipo || 'sin_clasificar';
+      doc = { ...newItem({ titulo, detalle: txt.length > 140 ? txt : null, tipo: 'hablar', origen: 'cleopoldo' }),
+        extra: { cleo: { v: 1, original: txt, dictada_at: ahora, destino: { clave, etiqueta: 'Reunión · ' + (CLEO_TIPOS[clave] || 'sin clasificar'), persona: null }, confianza: 'alta', nota_app: { reunion_id: p.id, reunion: p.titulo || null, at: ahora } } } };
+    } else {
+      const c = (state.eus.filas || []).find((x) => x.id === id); if (!c) return;
+      doc = { ...newItem({ titulo, detalle: txt.length > 140 ? txt : null, tipo: 'idea', origen: 'eustaquio', tema: 'Torneo · ' + c.nombre }),
+        extra: { eus: { competicion_id: c.id, competicion: c.nombre, fecha_inicio: c.fecha_inicio, nota_app: { at: ahora } } } };
+    }
+    b.disabled = true;
+    const { data, error } = await sb.from('asuntos').insert(doc).select('*').single();
+    b.disabled = false;
+    if (error) { toast('No se pudo guardar la nota (' + error.message + ').'); return; }
+    delete state.notaBorr[k + ':' + id]; state.items = (state.items || []).concat([data]);
+    toast(k === 'cleo' ? 'Anotado para esta reunión.' : 'Anotado para este torneo.');
+    if (k === 'cleo') renderReuniones(); else renderTorneos();
+  });
   function cleoDosierHtml(p) {
     const d = p.dosier || {}; const vivas = cleoIdeasDe(p); const ya = new Set(d.ideas_ids || []);
     const L = (t, arr, f) => (arr && arr.length ? '<h4>' + t + '</h4><ul>' + arr.map(f).join('') + '</ul>' : '');
@@ -2281,6 +2318,7 @@
       L('Resultados esperados', d.resultados_esperados, (x) => '<li>' + esc(x) + '</li>') +
       L('No disponible', d.no_disponible, (x) => '<li class="muted">' + esc(x) + '</li>') +
       '<p class="cl-pie">' + (d.sin_ia ? 'Dosier básico, sin IA.' : d.modelo ? 'Preparado con ' + esc(({ 'claude-opus-5-5': 'Claude Opus 5.5', 'claude-sonnet-5-5': 'Claude Sonnet 5.5', 'claude-haiku-5-5': 'Claude Haiku 5.5' })[d.modelo] || d.modelo) : '') + (d.generado_at ? ' · ' + esc(relDate(String(d.generado_at).slice(0, 10))) + ' ' + hhmm(d.generado_at) : '') + (d.actualizado_at ? ' · ideas actualizadas ' + hhmm(d.actualizado_at) : '') + (d.avisos && d.avisos.length ? ' · ' + esc(d.avisos.join(' · ')) : '') + '</p>' +
+      '<h4>Anotar para esta reunión</h4>' + notaBox('cleo', p.id, 'Algo que quieras tratar o preparar en esta reunión…') + '<p class="cl-pie">Va a «Sus ideas para esta reunión» y el Agente de Reuniones lo usa al preparar el dosier.</p>' +
       '<p class="cl-acc"><button type="button" class="mini" data-cleo="descartar" data-id="' + esc(p.id) + '">No es una reunión</button></p></div>';
   }
   function cleoActaHtml(p) {
@@ -2304,7 +2342,7 @@
     const est = document.getElementById('cleoEstado');
     if (est) {
       const off = !(C.cfg && C.cfg.activo);
-      est.innerHTML = off ? '<span class="cl-nat">apagado</span> El Agente de Reuniones está preparado pero apagado: sus ideas y consultas ya se guardan cuando lo encienda.'
+      est.innerHTML = !C.leido ? 'Leyendo el estado del Agente de Reuniones…' : off ? '<span class="cl-nat">apagado</span> El Agente de Reuniones está preparado pero apagado: sus ideas y consultas ya se guardan cuando lo encienda.'
         : (u ? 'Última pasada ' + esc(relDate(String(u.at).slice(0, 10))) + ' ' + hhmm(u.at) + (u.ia === false ? ' · IA apagada (dosier básico)' : '') + (u.bloqueo_ia ? ' · <b>IA en pausa hoy: ' + esc(u.bloqueo_motivo || '') + '</b>' : '') + (u.digest ? '<br>' + esc(u.digest.cuerpo) : '') : 'Aún no ha pasado ninguna preparación.');
     }
     const fila = (p) => {
@@ -2449,6 +2487,8 @@
     const av = (c.avisos_dato || []).map((x) => '<li>' + esc(x) + '</li>').join('');
     return '<div class="cl-dos">' + (c.reprogramada_desde ? '<p class="tr-aviso">Reprogramada: antes ' + esc(c.reprogramada_desde) + '</p>' : '') +
       (av ? '<h4>Avisos del dato</h4><ul>' + av + '</ul>' : '') +
+      '<h4>Tus notas para este torneo</h4>' + (eusNotas(c.id).length ? '<ul class="nb-list">' + eusNotas(c.id).map((n) => '<li data-id="' + esc(n.id) + '"><span>' + esc(n.detalle || n.titulo) + '<span class="sub">' + esc(relDate(String(n.created_at || '').slice(0, 10) || ymd(today()))) + '</span></span><button type="button" class="mini" data-action="done">Hecho</button></li>').join('') + '</ul>' : '') +
+      notaBox('eus', c.id, 'Algo que preparar, revisar o recordar para este torneo…') +
       '<h4>Ficha</h4><ul class="tr-datos">' + datos + '</ul>' +
       '<h4>Hitos de supervisión</h4><ul class="tr-hitos">' + hs + '</ul>' +
       '<p class="cl-pie">Fuente: hoja TORNEOS (flujo 30, cada día a las 06:00). Lo que no está en la hoja figura como «no disponible». El Agente de Torneos no publica, no envía ni toca hándicaps, horarios o tarjetas.</p></div>';
@@ -2471,7 +2511,7 @@
     const fila = (c) => {
       const cat = EUS_CAT[c.categoria] || [c.categoria || '—', 'neutro']; const ab = C.abierta === c.id; const sig = eusSiguiente(c, hoy);
       const dias = esc(eusF(c.fecha_inicio)) + (c.fecha_fin && c.fecha_fin !== c.fecha_inicio ? ' → ' + esc(String(+c.fecha_fin.slice(8, 10))) : '');
-      return '<li class="cl-reu' + (ab ? ' on' : '') + '"><button type="button" class="cl-cab" data-eus="abrir" data-id="' + esc(c.id) + '" aria-expanded="' + ab + '"><span class="cl-h">' + dias + '</span><span class="cl-t">' + esc(c.nombre) + '</span><span class="cl-m">' + (c.codigo ? '<span class="kind">' + esc(c.codigo) + '</span> · ' : '') + (sig ? esc(sig.c) + ' ' + esc(eusF(sig.f)) + ' · ' + esc(sig.q) : 'Sin hitos pendientes') + ((c.avisos_dato || []).length ? ' · ⚠️' : '') + '</span><span class="cl-e ' + cat[1] + '">' + cat[0] + '</span></button>' + (ab ? eusFicha(c) : '') + '</li>';
+      return '<li class="cl-reu' + (ab ? ' on' : '') + '"><button type="button" class="cl-cab" data-eus="abrir" data-id="' + esc(c.id) + '" aria-expanded="' + ab + '"><span class="cl-h">' + dias + '</span><span class="cl-t">' + esc(c.nombre) + '</span><span class="cl-m">' + (c.codigo ? '<span class="kind">' + esc(c.codigo) + '</span> · ' : '') + (sig ? esc(sig.c) + ' ' + esc(eusF(sig.f)) + ' · ' + esc(sig.q) : 'Sin hitos pendientes') + ((c.avisos_dato || []).length ? ' · ⚠️' : '') + (eusNotas(c.id).length ? ' · ' + eusNotas(c.id).length + (eusNotas(c.id).length === 1 ? ' nota' : ' notas') : '') + '</span><span class="cl-e ' + cat[1] + '">' + cat[0] + '</span></button>' + (ab ? eusFicha(c) : '') + '</li>';
     };
     // Calendario completo con filtro y búsqueda.
     const fl = C.filtro; const q = (C.q || '').trim().toLowerCase();

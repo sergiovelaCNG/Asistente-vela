@@ -64,3 +64,11 @@
 
 /* V12: el centro de decisiones vive en Asuntos */
 #pTuyo > #v10Dec.v12dec { margin: 0 0 18px; }
+
+/* V12.1 (P200): libreta en reuniones y torneos */
+.nb-box { display: flex; gap: 8px; align-items: flex-end; margin: 6px 0 4px; }
+.nb-txt { flex: 1; min-height: 44px; font: inherit; font-size: 15px; padding: 8px 10px; border: 1px solid var(--line, #d5dbe5); border-radius: 10px; background: var(--card, #fff); color: inherit; resize: vertical; }
+.nb-go { flex: none; }
+.nb-list { list-style: none; padding: 0; margin: 4px 0 8px; }
+.nb-list li { display: flex; gap: 10px; justify-content: space-between; align-items: flex-start; padding: 6px 0; border-bottom: 1px solid var(--line, #e3e8ef); }
+.nb-list .sub { display: block; font-size: 12px; opacity: .7; }
