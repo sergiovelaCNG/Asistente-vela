@@ -64,7 +64,7 @@
       const req = D.pendingRequest(it);
       return '<article class="v10dec" data-id="' + esc(it.id) + '"><div class="v10dq"><h3>' + esc(it.titulo) + '</h3>' +
         '<dl>' + (porque ? '<dt>Por qué</dt><dd>' + esc(porque) + '</dd>' : '') + '<dt>Cuándo</dt><dd>' + plazo(it) + '</dd>' +
-        '<dt>Sustento</dt><dd>' + esc(fuente) + (it.enlace ? ' · <a href="' + esc(it.enlace) + '" target="_blank" rel="noopener">abrir el original</a>' : '') + (req ? ' · <span class="v10p">' + (req.tipo === 'borrador' ? 'borrador pedido, sin enviar' : 'petición en curso') + '</span>' : '') + '</dd></dl>' + rec + '</div>' +
+        '<dt>Sustento</dt><dd>' + esc(fuente) + (it.enlace ? ' · <a href="' + esc(D.urlOk(it.enlace)) + '" target="_blank" rel="noopener">abrir el original</a>' : '') + (req ? ' · <span class="v10p">' + (req.tipo === 'borrador' ? 'borrador pedido, sin enviar' : 'petición en curso') + '</span>' : '') + '</dd></dl>' + rec + '</div>' +
         '<div class="v10acts"><button type="button" class="v10b pr" data-action="done">Hecho</button><button type="button" class="v10b" data-action="edit">Ficha</button>' +
         '<button type="button" class="v10b" data-action="later">Aplazar</button>' + (it.enlace ? '<button type="button" class="v10b" data-action="mail">Pedir borrador</button>' : '') +
         '<button type="button" class="v10b" data-v10ask="' + esc(it.id) + '">Preguntar</button></div></article>';
@@ -132,9 +132,9 @@
       const d = typeof p.dias === 'number' ? p.dias : null; const k = r.pendientes_equipo.indexOf(p);
       const est = String(p.estado || ''); const pasada = /fecha de servicio pasada/i.test(est); const preg = /^pregunta abierta/i.test(est);
       return '<li class="v10m"><span class="v10age ' + (d >= 3 ? 'r' : d >= 2 ? 'a' : '') + '">' + (d === null ? '—' : d === 0 ? 'hoy' : d + ' d') + '</span>' +
-        '<span class="v10mt">' + (p.enlace ? '<a href="' + esc(p.enlace) + '" target="_blank" rel="noopener">' + esc(p.asunto || 'Sin asunto') + '</a>' : esc(p.asunto || 'Sin asunto')) +
+        '<span class="v10mt">' + (p.enlace ? '<a href="' + esc(D.urlOk(p.enlace)) + '" target="_blank" rel="noopener">' + esc(p.asunto || 'Sin asunto') + '</a>' : esc(p.asunto || 'Sin asunto')) +
         '<small>' + esc([p.area, p.bandeja && p.bandeja !== p.area ? 'bandeja ' + p.bandeja : '', preg ? 'pregunta abierta' : est ? 'sin respuesta' : ''].filter(Boolean).join(' · ')) + (pasada ? ' <span class="v10p a">fecha de servicio pasada: responder o cerrar</span>' : '') + '</small></span>' +
-        '<span class="v10acts">' + (p.enlace ? '<a class="v10b" href="' + esc(p.enlace) + '" target="_blank" rel="noopener">Gmail</a><button type="button" class="v10b" data-v10fwd="' + k + '">Pasar</button>' : '') + '</span></li>';
+        '<span class="v10acts">' + (p.enlace ? '<a class="v10b" href="' + esc(D.urlOk(p.enlace)) + '" target="_blank" rel="noopener">Gmail</a><button type="button" class="v10b" data-v10fwd="' + k + '">Pasar</button>' : '') + '</span></li>';
     };
     const corta = (id, L, fn) => { const ab = C.abierto[id]; return '<ul class="v10ml">' + (ab ? L : L.slice(0, TOPE)).map(fn).join('') + '</ul>' + (L.length > TOPE ? '<button type="button" class="v10b v10mas-dec" data-v10abre="' + id + '">' + (ab ? 'Ver solo los ' + TOPE + ' primeros' : 'Ver los ' + L.length) + '</button>' : ''); };
     const grupo = (id, t, L, vacio, nota) => '<section class="v10card" data-v10g="' + id + '"><div class="v10h"><h2>' + t + '</h2><span class="v10n">' + L.length + '</span>' + (nota ? '<span class="v10src">' + nota + '</span>' : '') + '</div>' + (L.length ? corta(id, L, fila) : '<p class="v10vacio">' + vacio + '</p>') + '</section>';
@@ -147,7 +147,7 @@
         '<section class="v10card"><div class="v10h"><h2>Borradores y peticiones en curso</h2><span class="v10n">' + sol.length + '</span><span class="v10src">no cuentan como respuesta</span></div>' +
         (sol.length ? '<ul class="v10ml">' + sol.map((s) => '<li class="v10m"><span class="v10age ' + (s.estado === 'error' ? 'r' : 'a') + '">' + (s.estado === 'error' ? 'error' : 'sin enviar') + '</span><span class="v10mt">' + esc(solTxt(s)) + '<small>' + esc(cuando(s.at)) + '</small></span><span></span></li>').join('') + '</ul>' : '<p class="v10vacio">Ningún borrador ni reenvío pendiente.</p>') + '</section>' +
         '<section class="v10card"><div class="v10h"><h2>Resuelto</h2><span class="v10n">' + res.length + '</span><span class="v10src">desde el informe</span></div>' +
-        (res.length ? corta('res', res, (x) => '<li class="v10m"><span class="v10age ok">✓</span><span class="v10mt">' + (x.enlace ? '<a href="' + esc(x.enlace) + '" target="_blank" rel="noopener">' + esc(x.asunto || '') + '</a>' : esc(x.asunto || '')) + '<small>' + esc([x.quien, x.como].filter(Boolean).join(' · ')) + '</small></span><span></span></li>') : '<p class="v10vacio">Nada resuelto desde el informe.</p>') + '</section></div>' +
+        (res.length ? corta('res', res, (x) => '<li class="v10m"><span class="v10age ok">✓</span><span class="v10mt">' + (x.enlace ? '<a href="' + esc(D.urlOk(x.enlace)) + '" target="_blank" rel="noopener">' + esc(x.asunto || '') + '</a>' : esc(x.asunto || '')) + '<small>' + esc([x.quien, x.como].filter(Boolean).join(' · ')) + '</small></span><span></span></li>') : '<p class="v10vacio">Nada resuelto desde el informe.</p>') + '</section></div>' +
         '<div class="v10col"><section class="v10card"><div class="v10h"><h2>Por bandeja</h2><span class="v10src">pendientes · en negrita, más de 2 días</span></div><div class="v10bars">' +
         (Object.keys(porB).length ? Object.entries(porB).sort((a, b) => b[1].n - a[1].n).map(([b, x]) => '<div class="v10bar"><span>' + esc(b) + '</span><span class="v10bt"><i style="width:' + Math.round(100 * x.n / maxB) + '%"></i></span><span class="n">' + x.n + (x.late ? ' · <b>' + x.late + '</b>' : '') + '</span></div>').join('') : '<p class="v10vacio">El equipo está al día.</p>') +
         '</div></section><section class="v10card"><div class="v10h"><h2>Informativo</h2></div><p class="v10vacio">Los avisos automáticos (meteorología, RFEG, auditoría de Caddy Master) no cuentan como pendientes: se leen en el informe del día.</p></section></div></div>');
@@ -169,7 +169,7 @@
   function abrirMas() {
     const it = [['pCentro', 'Campo y operación'], ['pTorneos', 'Torneos'], ['pReuniones', 'Agenda y reuniones'], ['pAuditoria', 'Auditoría Caddy Master']]; // P211 // V12: Clientes está dentro de Correo
     hoja('Más', '<div class="v10menu">' + it.map(([t, n]) => '<button type="button" data-go="' + t + '">' + esc(n) + '</button>').join('') +
-      '<button type="button" data-v10="personal">Personal</button><button type="button" data-v10="buscar">Buscar</button><button type="button" data-v10="fuentes">Actualización de los datos</button><button type="button" data-v10="tema">Apariencia</button></div>');
+      '<button type="button" data-v10="personal">Personal</button><button type="button" data-v10="buscar">Buscar</button><button type="button" data-v10="fuentes">Actualización de los datos</button><button type="button" data-v10="tema">Apariencia</button><button type="button" data-v10="dospasos">Verificación en dos pasos</button></div>');
   }
 
   // ---------- buscador global ----------
@@ -203,7 +203,7 @@
   function elegir(x) {
     if (!x) return; cerrarHoja(); const o = $('#v10Hoja'); if (o) o.classList.remove('busca');
     if (x.it) { if ((x.it.ambito || 'cng') === 'personal') $('#tabPer').click(); D.openEditor(x.it); return; }
-    if (x.url) { window.open(x.url, '_blank', 'noopener'); return; }
+    if (x.url) { const u = D.urlOk(x.url); if (u !== '#') window.open(u, '_blank', 'noopener'); return; }
     if (x.go) D.setTab(x.go);
   }
 
@@ -214,7 +214,7 @@
     const ab = e.target.closest('[data-v10abre]'); if (ab) { C.abierto[ab.dataset.v10abre] = !C.abierto[ab.dataset.v10abre]; renderCorreo(); return; }
     const f = e.target.closest('[data-v10fwd]'); if (f) { const rv = D.state.revision; const p = rv && Array.isArray(rv.pendientes_equipo) ? rv.pendientes_equipo[Number(f.dataset.v10fwd)] : null; if (p && p.enlace) D.openFwd({ equipo: true, titulo: p.asunto || 'Sin asunto', enlace: p.enlace }); return; }
     const a = e.target.closest('[data-v10ask]'); if (a) { const it = D.state.items.find((x) => x.id === a.dataset.v10ask); if (it) { const t = $('#chTxt'); if (t && !t.value) t.value = 'Sobre «' + it.titulo + '»: '; D.openChat(false); } return; }
-    const m = e.target.closest('[data-v10]'); if (m) { const k = m.dataset.v10; cerrarHoja(); if (k === 'buscar') abrirBuscador(); else if (k === 'fuentes') verFuentes(); else if (k === 'tema') D.toggleTema(); else if (k === 'personal') $('#tabPer').click(); return; }
+    const m = e.target.closest('[data-v10]'); if (m) { const k = m.dataset.v10; cerrarHoja(); if (k === 'buscar') abrirBuscador(); else if (k === 'fuentes') verFuentes(); else if (k === 'tema') D.toggleTema(); else if (k === 'dospasos') { const b = document.getElementById('btnDosPasos'); if (b) b.click(); } else if (k === 'personal') $('#tabPer').click(); return; }
     if (e.target.closest('#v10Fresh')) { verFuentes(); return; }
     if (e.target.closest('#v10Hoja [data-go]')) cerrarHoja();
   });

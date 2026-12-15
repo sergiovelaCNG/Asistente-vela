@@ -110,6 +110,8 @@
     return ymd(d);
   }
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // P218 (V12.8): los enlaces que vienen de datos solo se pintan si empiezan por https:// o mailto:. Lo demás queda en «#».
+  const urlOk = (u) => { const s = String(u == null ? '' : u).trim(); return /^(https:\/\/|mailto:)/i.test(s) ? s : '#'; };
   const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
   // ---------- acceso ----------
@@ -119,16 +121,9 @@
     if (!email || !password) { lgStatus('Escribe tu correo y tu contraseña.', true); return; }
     lgStatus('Entrando…');
     const { error } = await sb.auth.signInWithPassword({ email, password });
-    if (error) lgStatus(/confirm/i.test(error.message) ? 'Antes tienes que confirmar el correo que te enviamos al crear el acceso.' : 'No se pudo entrar: revisa el correo y la contraseña.', true);
+    if (error) lgStatus('No se pudo entrar: revisa el correo y la contraseña.', true);
   });
-  ($('#lgUp') || document.createElement('button')).addEventListener('click', async () => {
-    const email = $('#lgEmail').value.trim(), password = $('#lgPass').value;
-    if (!email || password.length < 8) { lgStatus('La contraseña necesita al menos 8 caracteres.', true); return; }
-    lgStatus('Creando acceso…');
-    const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.href.split('#')[0] } });
-    if (error) { lgStatus('No se pudo crear el acceso (' + error.message + ').', true); return; }
-    lgStatus(data.session ? 'Acceso creado.' : 'Te hemos enviado un correo. Ábrelo, confirma y vuelve aquí a entrar.');
-  });
+  // P218 (V12.8): retirado el código de «crear acceso». El alta de usuarios se cierra en Supabase.
   $('#btnSalir').addEventListener('click', async () => { await sb.auth.signOut(); });
 
   // ---------- cabecera y pestañas ----------
@@ -233,7 +228,7 @@
       (pr ? '<p class="pend">Recordatorio pedido a las ' + hhmm(pr.at) + ': estará en tus borradores de Gmail en breve.</p>' : '') +
       '<div class="acts">' + (pr ? '<button class="btn go" data-action="done">Hecho</button>' : '<button class="btn go" data-action="nudge">Recordar</button><button class="btn" data-action="done">Hecho</button>') +
       '<button class="btn ghost" data-action="more">' + (state.openMore && state.openMore.has(it.id) ? 'Menos' : 'Más') + '</button></div>' +
-      '<div class="more">' + (it.enlace ? '<a class="mini" href="' + esc(it.enlace) + '" target="_blank" rel="noopener">Abrir hilo</a>' : '') +
+      '<div class="more">' + (it.enlace ? '<a class="mini" href="' + esc(urlOk(it.enlace)) + '" target="_blank" rel="noopener">Abrir hilo</a>' : '') +
       '<button class="mini" data-action="later">Aplazar</button><button class="mini" data-action="edit">Editar</button></div></article>';
   }
   function renderFirma() {
@@ -252,7 +247,7 @@
         // V3: dos acciones a la vista (Hecho y Más); el resto se despliega. P108: nada se envía solo.
         '<div class="acts"><button class="btn go" data-action="done">Hecho</button><button class="btn ghost" data-action="more">' + (state.openMore && state.openMore.has(it.id) ? 'Menos' : 'Más') + '</button></div>' +
         '<div class="more">' + (pr ? '' : '<button class="mini" data-action="mail">Pedir borrador</button>' + (it.enlace ? '<button class="mini" data-action="fwd">Pasar al equipo</button>' : '')) +
-        (it.enlace ? '<a class="mini" href="' + esc(it.enlace) + '" target="_blank" rel="noopener">Abrir hilo</a>' : '') +
+        (it.enlace ? '<a class="mini" href="' + esc(urlOk(it.enlace)) + '" target="_blank" rel="noopener">Abrir hilo</a>' : '') +
         '<button class="mini" data-action="later">Aplazar</button><button class="mini" data-action="edit">Editar</button></div></article>';
     }).join('') : '') + encHtml || '<p class="empty-s">Nada urgente que firmar. Lo demás está en «Tus tareas».</p>';
     const fallos = state.solicitudes.filter((s) => s.estado === 'error');
@@ -324,7 +319,7 @@
         const past = !e.todo_el_dia && fin && fin <= now; const cur = !e.todo_el_dia && ini && fin && ini <= now && now < fin;
         const att = (e.asistentes || []).filter((a) => a.email !== correo('__CORREO_1__')).map((a) => (a.nombre || String(a.email || '').split('@')[0]).split(' ')[0]).filter(Boolean);
         const name = evName(e);
-        const link = e.enlace ? '<a href="' + esc(e.enlace) + '" target="_blank" rel="noopener">' + esc(name) + '</a>' : esc(name);
+        const link = e.enlace ? '<a href="' + esc(urlOk(e.enlace)) + '" target="_blank" rel="noopener">' + esc(name) + '</a>' : esc(name);
         const lines = [];
         if (cl.has(e.id)) lines.push('<p class="p warn"><b>Choque</b>se pisa con otra reunión</p>');
         if (e.mi_respuesta === 'needsAction') lines.push('<p class="p warn"><b>Sin responder</b>no has contestado a la convocatoria</p>');
@@ -396,7 +391,7 @@
       '<div><span class="who">' + esc(delPara(it)) + (e.area ? ' · ' + esc(e.area) : '') + '</span><p class="what">' + esc(it.titulo) + '</p>' +
       (ac.motivo ? '<p class="note">' + esc(ac.motivo.charAt(0).toUpperCase() + ac.motivo.slice(1)) + '.</p>' : '') + '</div>' +
       '<span class="state done">' + esc(st) + ' · ' + esc(ago(it.hecho_at || it.updated_at)) + '</span>' +
-      '<div class="acts">' + (it.enlace ? '<a class="mini" href="' + esc(it.enlace) + '" target="_blank" rel="noopener">Correo</a>' : '') +
+      '<div class="acts">' + (it.enlace ? '<a class="mini" href="' + esc(urlOk(it.enlace)) + '" target="_blank" rel="noopener">Correo</a>' : '') +
       '<button class="mini" data-action="reopen">Reabrir</button></div></div>';
   }
   function renderDelegado() {
@@ -431,8 +426,8 @@
         (pr ? '<p class="pend">Recordatorio pedido: estará en tus borradores de Gmail en breve.</p>' : '') + '</div>' +
         '<span class="state' + (it.pedido_estado === 'entregado' ? ' done' : it.tipo !== 'pedido' && nd !== null && nd <= 0 ? ' late' : '') + '">' + esc(st) + '</span>' +
         '<div class="acts">' + (it.tipo !== 'pedido' && !pr ? '<button class="mini" data-action="nudge">Recordar</button>' : '') +
-          (it.tracking ? '<a class="mini" href="' + esc(it.tracking) + '" target="_blank" rel="noopener">Seguimiento</a>' : '') +
-          (it.enlace ? '<a class="mini" href="' + esc(it.enlace) + '" target="_blank" rel="noopener">Correo</a>' : '') +
+          (it.tracking ? '<a class="mini" href="' + esc(urlOk(it.tracking)) + '" target="_blank" rel="noopener">Seguimiento</a>' : '') +
+          (it.enlace ? '<a class="mini" href="' + esc(urlOk(it.enlace)) + '" target="_blank" rel="noopener">Correo</a>' : '') +
           '<button class="mini" data-action="edit">Editar</button></div></div>';
     }).join('') : conFx ? '<p class="empty-s">Nada abierto con este filtro.</p>' : '<p class="empty-s">No esperas nada de nadie. Si sueltas «encargar a…» o reenvías un correo al equipo, aparecerá aquí.</p>');
   }
@@ -479,11 +474,11 @@
       (Array.isArray(o.invitados) && o.invitados.length ? '<br><span class="muted">Invitación enviada a: ' + esc(o.invitados.map((e) => e.split('@')[0].split('.').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')).join(', ')) + '</span>' : '') +
       (Array.isArray(o.sin_invitar) && o.sin_invitar.length ? '<br><span class="pend">Sin invitar: ' + esc(o.sin_invitar.join(' · ')) + '</span>' : '') +
       (Array.isArray(o.choca) && o.choca.length ? '<br><span class="pend">Coincide con: ' + esc(o.choca.join(' · ')) + '</span>' : '') + '</span>' +
-      '<span class="r">' + esc(relDate(o.fecha_limite) + ' · ' + (o.hora || '')) + (o.enlace ? ' <a class="mini" href="' + esc(o.enlace) + '" target="_blank" rel="noopener">Calendar</a>' : '') + '</span></li>').join('');
+      '<span class="r">' + esc(relDate(o.fecha_limite) + ' · ' + (o.hora || '')) + (o.enlace ? ' <a class="mini" href="' + esc(urlOk(o.enlace)) + '" target="_blank" rel="noopener">Calendar</a>' : '') + '</span></li>').join('');
     recordatorios.sort((x, y) => (x.fecha_limite + (x.hora || '')).localeCompare(y.fecha_limite + (y.hora || '')));
     const htmlRec = recordatorios.map((o) => '<li class="plain"><span><span class="kind">Recordatorio</span> ' + esc(o.titulo) +
       ' <span class="link">· aviso en tu calendario</span><br><span class="muted">La tarea sigue en tu lista hasta que la marques hecha.</span></span>' +
-      '<span class="r">' + esc(relDate(o.fecha_limite) + ' · ' + (o.hora || '')) + (o.enlace ? ' <a class="mini" href="' + esc(o.enlace) + '" target="_blank" rel="noopener">Calendar</a>' : '') + '</span></li>').join('');
+      '<span class="r">' + esc(relDate(o.fecha_limite) + ' · ' + (o.hora || '')) + (o.enlace ? ' <a class="mini" href="' + esc(urlOk(o.enlace)) + '" target="_blank" rel="noopener">Calendar</a>' : '') + '</span></li>').join('');
     $('#libreta').innerHTML = (htmlOrd ? '<ul class="outs">' + htmlOrd + '</ul>' : '') + (htmlReu || htmlRec ? '<ul class="fl">' + htmlReu + htmlRec + '</ul>' : '');
     const ideas = cng().filter((it) => open(it) && it.tipo === 'idea');
     const ls = $('#libS'); if (ls) ls.textContent = [ideas.length ? ideas.length + (ideas.length === 1 ? ' idea' : ' ideas') : 'sin ideas apuntadas', ordenando.length ? ordenando.length + ' ordenando' : '', recordatorios.length ? recordatorios.length + (recordatorios.length === 1 ? ' aviso puesto' : ' avisos puestos') : ''].filter(Boolean).join(' · ');
@@ -597,14 +592,14 @@
       const pasar = !p.enlace ? '' : pr ? '<span class="eqfwd-ok">Reenvío a ' + esc(pr.para_nombre || pr.para || '') + ' pedido</span>'
         : '<button class="mini" data-eqfwd="' + i + '">Pasar</button>';
       const age = d === null ? '—' : d === 0 ? 'hoy' : d + '<small>d</small>';
-      const link = p.enlace ? '<a href="' + esc(p.enlace) + '" target="_blank" rel="noopener">' + esc(eqAsunto(p)) + '</a>' : esc(eqAsunto(p));
+      const link = p.enlace ? '<a href="' + esc(urlOk(p.enlace)) + '" target="_blank" rel="noopener">' + esc(eqAsunto(p)) + '</a>' : esc(eqAsunto(p));
       const extra = /pasada|cerrar/i.test(p.estado || '') ? '<span>fecha pasada: responder o cerrar</span>' : '';
       return '<li><span class="age' + (d >= 7 ? ' hot' : d >= 3 ? ' warm' : '') + '">' + age + '</span><span class="asu">' + link + '</span>' +
-        (p.enlace ? '<span class="eqbtns"><a class="mini go" href="' + esc(p.enlace) + '" target="_blank" rel="noopener">Gmail</a>' + pasar + '</span>' : '<span></span>') +
+        (p.enlace ? '<span class="eqbtns"><a class="mini go" href="' + esc(urlOk(p.enlace)) + '" target="_blank" rel="noopener">Gmail</a>' + pasar + '</span>' : '<span></span>') +
         '<span class="sub"><span class="st ' + st.cls + '">' + esc(st.txt) + '</span><span>' + esc(p.area ? p.area + (p.bandeja && p.bandeja !== p.area ? ' · bandeja ' + p.bandeja : '') : (p.bandeja || '')) + '</span>' + extra + '</span></li>';
     }).join('');
     const resHtml = res.length ? '<details class="res"><summary>' + res.length + (res.length === 1 ? ' resuelto' : ' resueltos') + ' desde el informe</summary><ul>' +
-      res.map((x) => '<li><span class="t">' + (x.enlace ? '<a href="' + esc(x.enlace) + '" target="_blank" rel="noopener" style="color:inherit">' + esc(x.asunto || '') + '</a>' : esc(x.asunto || '')) + '</span><span class="r">' + esc(x.quien || '') + '</span></li>').join('') + '</ul></details>' : '';
+      res.map((x) => '<li><span class="t">' + (x.enlace ? '<a href="' + esc(urlOk(x.enlace)) + '" target="_blank" rel="noopener" style="color:inherit">' + esc(x.asunto || '') + '</a>' : esc(x.asunto || '')) + '</span><span class="r">' + esc(x.quien || '') + '</span></li>').join('') + '</ul></details>' : '';
     // V3: al día = una línea; los resueltos en texto corrido (quién y qué), sin desplegable.
     const resTxt = res.length ? '<p class="res"><b>' + res.length + (res.length === 1 ? ' resuelto' : ' resueltos') + '</b> desde el informe · ' + esc(res.slice(0, 4).map((x) => (x.quien && x.quien !== '—' ? String(x.quien).split(' ')[0] + ' (' + String(x.asunto || '').slice(0, 40) + ')' : String(x.asunto || '').slice(0, 40))).join(' · ')) + (res.length > 4 ? ' · y ' + (res.length - 4) + ' más' : '') + '</p>' : '';
     el.innerHTML = (pend.length
@@ -777,7 +772,7 @@
     const tile = (val, txt, cls) => '<div><b class="' + (cls || '') + '">' + val + '</b><span>' + esc(txt) + '</span></div>';
     const rec = cl ? cl.reclamaciones_sin_respuesta : null;
     const jv = jugadoresVivo(); const infH = hoyS && hoyS.informe_hora ? ' · informe ' + hoyS.informe_hora : '';
-    el.innerHTML = tile(sem ? '<span class="dot ' + semCls + '"></span>' + esc(sem.charAt(0) + sem.slice(1).toLowerCase()) : '—', 'campo' + (c && typeof c.puntos === 'number' ? ' · ' + c.puntos + '/100' : '') + (c && c.tendencia ? ' · ' + c.tendencia : ''), semCls) +
+    el.innerHTML = tile(sem ? '<span class="dot ' + semCls + '"></span>' + esc(sem.charAt(0) + sem.slice(1).toLowerCase()) : '—', 'campo' + (c && typeof c.puntos === 'number' ? ' · ' + c.puntos + '/100' : '') + (c && c.tendencia ? ' · ' + esc(c.tendencia) : ''), semCls) +
       (jv ? tile(esc(String(jv.n)), 'jugadores' + (jv.hora ? ' · ' + jv.hora : '')) : tile(n.jugadores_hoy != null ? esc(String(n.jugadores_hoy)) : '—', 'jugadores' + (n.jugadores_hoy != null ? infH : ''))) +
       tile(n.ocupacion_hoy != null ? esc(n.ocupacion_hoy + ' %') : '—', 'ocupación' + (n.ocupacion_hoy != null ? infH : '')) +
       tile(rec == null ? '—' : esc(String(rec)), rec === 1 ? 'reclamación sin respuesta' : 'reclamaciones sin respuesta', rec > 0 ? 'bad' : rec === 0 ? 'ok' : '');
@@ -835,7 +830,7 @@
       const det = (filas.length ? '<div class="crows">' + filas.map(([k, v]) => '<div><span>' + k + '</span><b>' + v + '</b></div>').join('') + '</div>' : '') +
         (aper ? '<ul class="aper">' + aper + '</ul>' : '') +
         (c.resumen ? '<p class="muted" style="font-size:13px">' + esc(c.resumen) + '</p>' : '');
-      cards.push(cardOp('Campo' + (noche ? ' · parte de hoy' : ''), cab + det, c.enlace ? '<a href="' + esc(c.enlace) + '" target="_blank" rel="noopener">Abrir el parte</a>' : '', SEMCLS[sem] || ''));
+      cards.push(cardOp('Campo' + (noche ? ' · parte de hoy' : ''), cab + det, c.enlace ? '<a href="' + esc(urlOk(c.enlace)) + '" target="_blank" rel="noopener">Abrir el parte</a>' : '', SEMCLS[sem] || ''));
     } else cards.push(cardOp('Campo', '<p class="muted">' + (state.loaded ? 'Pendiente del Informe Diario (llega hacia las 09:00).' : 'Cargando…') + '</p>'));
     // Torneo del día: calendario + informe + GolfManager
     const tors = state.events.filter((e) => isTorneo(e) && e.dia <= dia && dia <= (e.dia_fin || e.dia));
@@ -1577,8 +1572,8 @@
         const id = 'att:' + a.k; novNow[id] = String(a.sig); const nov = novOk && novBase.sigs[id] !== String(a.sig);
         return '<article class="acard ' + a.tone + (nov ? ' nw' : '') + (att.length === 1 ? ' solo' : '') + '"><div class="at"><span class="ai"><span class="isq">' + svg(I7[a.icon], 17) + '</span>' + lab(a.cat) + '</span><span class="apill">' + esc(a.pill) + '</span></div>' +
           '<div class="ab"><b>' + esc(a.title) + '</b><span>' + esc(a.meta) + '</span></div>' +
-          (a.list ? '<ul class="amine">' + a.list.map((x) => { const in_ = '<em>' + esc(x.t) + '</em><i>' + esc(x.d) + '</i>'; return '<li>' + (x.href ? '<a href="' + esc(x.href) + '" target="_blank" rel="noopener">' + in_ + '</a>' : '<div>' + in_ + '</div>') + '</li>'; }).join('') + '</ul>' : '') +
-          (a.href ? '<a class="abtn" href="' + esc(a.href) + '" target="_blank" rel="noopener">' + esc(a.act) + '</a>' : '<button type="button" class="abtn" data-go="' + a.go + '"' + (a.eqf ? ' data-eqf="' + esc(a.eqf) + '" data-ir="1"' : '') + '>' + esc(a.act) + '</button>') + '</article>'; }).join('')
+          (a.list ? '<ul class="amine">' + a.list.map((x) => { const in_ = '<em>' + esc(x.t) + '</em><i>' + esc(x.d) + '</i>'; return '<li>' + (x.href ? '<a href="' + esc(urlOk(x.href)) + '" target="_blank" rel="noopener">' + in_ + '</a>' : '<div>' + in_ + '</div>') + '</li>'; }).join('') + '</ul>' : '') +
+          (a.href ? '<a class="abtn" href="' + esc(urlOk(a.href)) + '" target="_blank" rel="noopener">' + esc(a.act) + '</a>' : '<button type="button" class="abtn" data-go="' + a.go + '"' + (a.eqf ? ' data-eqf="' + esc(a.eqf) + '" data-ir="1"' : '') + '>' + esc(a.act) + '</button>') + '</article>'; }).join('')
         : '<div class="acalm"><span class="isq">' + svg(I7.ok, 17) + '</span><span class="ct2"><b>' + (L ? 'Nada pide tu atención' : 'Cargando…') + '</b><span>' +
           esc(L ? ([rec === null ? (stI || 'sin dato de reclamaciones') : '', pend === null ? (stB || 'sin revisión del buzón') : ''].filter(Boolean).join(' · ') || 'Sin reclamaciones, vencidos ni incidencias') : '') + '</span></span></div>';
       row.scrollLeft = sl;
@@ -1619,7 +1614,7 @@
     const meta = [donde, typeof x.importe === 'number' ? eur(x.importe) : '', ds !== null && da !== null && da !== ds ? 'abierto hace ' + (da === 0 ? 'hoy' : da + ' d') : '', x.hilos_total > 1 ? x.hilos_total + ' hilos' : '', dup ? 'también en reclamaciones' : ''].filter(Boolean).map(esc).join(' · ');
     const inner = '<span class="age">' + (d === null ? '—' : d === 0 ? 'hoy' : d + ' d') + '</span><span class="ct"><b>' + esc(x.asunto || x.titulo || 'Sin asunto') + '</b><span>' + (est ? '<em>' + esc(est) + '</em>' + (meta ? ' · ' : '') : '') + meta + '</span></span>';
     // V12 (P198 · Sr. Vela): Gmail, Pasar y Cerrar en cada caso con enlace (antes, la fila entera abría Gmail).
-    return x.enlace && /^https:\/\//i.test(x.enlace) ? '<div class="crow v12crow' + (hot ? ' hot' : '') + '">' + inner + '<span class="eqbtns casoacts"><a class="mini go" href="' + esc(x.enlace) + '" target="_blank" rel="noopener">Gmail</a><button type="button" class="mini" data-casofwd="' + esc(x.enlace) + '" data-t="' + esc(x.asunto || x.titulo || '') + '">Pasar</button></span></div>'
+    return x.enlace && /^https:\/\//i.test(x.enlace) ? '<div class="crow v12crow' + (hot ? ' hot' : '') + '">' + inner + '<span class="eqbtns casoacts"><a class="mini go" href="' + esc(urlOk(x.enlace)) + '" target="_blank" rel="noopener">Gmail</a><button type="button" class="mini" data-casofwd="' + esc(x.enlace) + '" data-t="' + esc(x.asunto || x.titulo || '') + '">Pasar</button></span></div>'
       : '<div class="crow' + (hot ? ' hot' : '') + '">' + inner + '<span></span></div>';
   }
   function cliBloque(c, k) {
@@ -1715,12 +1710,16 @@
   }
 
   // ---------- último estado guardado (abre al instante y sin cobertura) ----------
+  // P218 (V12.8): la copia guardada caduca a los 7 días; al cerrar sesión (o si Supabase la cierra) se borra todo lo guardado.
+  const SNAP_TTL = 7 * 86400000;
+  const LOCAL_DATOS = ['dp6.snap', 'dp6.nov', 'dp6.novNext', 'dp6.correos', 'dp.chat', 'dp.suelta'];
+  function borrarLocal() { try { LOCAL_DATOS.forEach((k) => localStorage.removeItem(k)); } catch (e) {} try { sessionStorage.clear(); } catch (e) {} CORREOS = {}; }
   const SNAP = 'dp6.snap'; const SNAPK = ['items', 'events', 'prep', 'briefing', 'briefingPrev', 'revision', 'libreta', 'solicitudes', 'sync', 'vivoRaw', 'semana', 'hist', 'vig', 'metricas', 'avisos', 'areas', 'resp'];
   function saveSnap() { try { const o = { at: Date.now() }; SNAPK.forEach((k) => { o[k] = state[k]; }); localStorage.setItem(SNAP, JSON.stringify(o)); } catch (e) {} }
-  function loadSnap() { try { const s = JSON.parse(localStorage.getItem(SNAP) || 'null'); if (!s || !Array.isArray(s.items)) return false; SNAPK.forEach((k) => { if (s[k] !== undefined && s[k] !== null) state[k] = s[k]; }); state.snapAt = s.at; return true; } catch (e) { return false; } }
+  function loadSnap() { try { const s = JSON.parse(localStorage.getItem(SNAP) || 'null'); if (!s || !Array.isArray(s.items)) return false; if (!(s.at > 0) || Date.now() - s.at > SNAP_TTL) { localStorage.removeItem(SNAP); return false; } SNAPK.forEach((k) => { if (s[k] !== undefined && s[k] !== null) state[k] = s[k]; }); state.snapAt = s.at; return true; } catch (e) { return false; } }
   function storedUserOk() { try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^sb-.*-auth-token$/.test(k)) { const v = JSON.parse(localStorage.getItem(k)); const u = v && (v.user || (v.currentSession && v.currentSession.user)); if (u && u.email && u.email === correo('__CORREO_1__')) return true; } } } catch (e) {} return false; }
   function snapTxt() { const iso = new Date(state.snapAt).toISOString(); return 'Sin conexión: ves los datos de ' + (localDay(iso) === ymd(today()) ? 'las ' : 'el ' + fmtShort(localDay(iso)) + ', ') + hhmm(iso) + '.'; }
-  $('#btnSalir').addEventListener('click', () => { try { localStorage.removeItem(SNAP); localStorage.removeItem('dp6.nov'); localStorage.removeItem('dp6.novNext'); } catch (e) {} });
+  $('#btnSalir').addEventListener('click', () => { borrarLocal(); });
 
   // ---------- apariencia: automática, noche o día ----------
   const TEMAS = ['auto', 'dark', 'light']; const TEMAN = { auto: 'Automática', dark: 'Noche', light: 'Día' };
@@ -1893,7 +1892,7 @@
       const sub2 = [a.resp ? a.resp.responsable : '', a.en.filter((x) => norm(x) !== norm(a.nombre)).length ? 'asignados a ' + a.en.filter((x) => norm(x) !== norm(a.nombre)).join(', ') : ''].filter(Boolean).join(' · ');
       return '<button type="button" class="arow' + (hot ? ' hot' : '') + (a.clave && state.eqFilter === a.clave ? ' sel' : '') + '" data-eqf="' + esc(a.clave) + '" data-ir="1"' + (a.ahora ? '' : ' disabled') + '>' +
         '<span class="an"><b>' + esc(a.nombre) + '</b>' + (sub2 ? '<span>' + esc(sub2) + '</span>' : '') + '</span>' + bars +
-        '<span class="ast">' + (a.sinDato ? '<b class="nd">sin dato</b><span>por área, aún</span>' : a.ahora ? '<b>' + a.ahora + '</b><span>' + (a.max_dias === null ? 'esperando' : a.max_dias === 0 ? 'de hoy' : 'hasta ' + a.max_dias + ' d') + '</span>' : '<b class="ok">al día</b><span>nada esperando</span>') + '</span>' +
+        '<span class="ast">' + (a.sinDato ? '<b class="nd">sin dato</b><span>por área, aún</span>' : a.ahora ? '<b>' + esc(a.ahora) + '</b><span>' + (a.max_dias === null ? 'esperando' : a.max_dias === 0 ? 'de hoy' : 'hasta ' + a.max_dias + ' d') + '</span>' : '<b class="ok">al día</b><span>nada esperando</span>') + '</span>' +
         (a.sinDato ? '<span class="aft">La revisión del buzón guardada todavía no trae el área de cada correo. Llega con la próxima pasada (cada 30 minutos).</span>' : '') +
         (a.salieron !== null && !(a.salieron === 0 && desde === ymd(today())) ? '<span class="aft">' + (a.salieron === 1 ? '1 hilo ha salido' : a.salieron + ' hilos han salido') + ' de pendientes ' + periodo + '</span>' : '') + '</button>'; }).join('');
   }
@@ -1923,6 +1922,9 @@
 
   // ---------- arranque ----------
   async function showFor(session) {
+    // P218 (V12.8): con la verificación en dos pasos activada, sin el código no se carga nada.
+    if (session && session.user && await mfaPendiente()) { mfaPedir(); return; }
+    mfaOcultar();
     let ok = !!(session && session.user) && await esSergio(session);
     if (ok) await cargarCorreos();
     // V6: sin red y con tu sesión guardada en este dispositivo, se abre con el último estado guardado.
@@ -2548,18 +2550,99 @@
   document.addEventListener('click', (ev) => { if (ev.target.closest('#dock [data-tab="pTorneos"]')) setTimeout(renderTorneos, 0); });
   setTimeout(async () => { try { const { data } = await sb.auth.getSession(); if (data && data.session && !state.eus.cargado) await eusCargar(); eusBadge(); } catch (e) {} }, 4000);
 
-  sb.auth.onAuthStateChange((_ev, session) => { showFor(session); });
+  sb.auth.onAuthStateChange((ev, session) => { if (ev === 'SIGNED_OUT') borrarLocal(); showFor(session); });
   // V6: si este dispositivo recuerda tu sesión y hay un estado guardado, se pinta al instante mientras se comprueba la sesión
   // (sin cobertura, comprobarla puede tardar; no hace falta esperar para ver lo último que cargaste).
-  if (storedUserOk() && loadSnap()) {
+  if (storedUserOk() && storedAalOk() && loadSnap()) {
     $('#loginView').hidden = true; $('#appView').hidden = false; $('#dock').hidden = false; header(); applyTab(); renderAll();
     if (navigator.onLine === false) { state.loaded = true; showBanner(snapTxt(), true); renderAll(); }
   }
   sb.auth.getSession().then(({ data }) => showFor(data.session));
+  // ---------- P218 fase a (V12.8) · verificación en dos pasos (código de una aplicación, TOTP) ----------
+  // La app sabe pedir el código y dar de alta o quitar aplicaciones. Mientras no haya ninguna dada de alta, se entra como siempre.
+  // Exigirlo en el servidor (políticas «solo con verificación» en Supabase) es un paso aparte, con su autorización.
+  // Supabase no da códigos de recuperación: la vía de recuperación son dos aplicaciones (móvil y respaldo en otro dispositivo).
+  function jwtAal(tok) { try { const p = String(tok || '').split('.')[1]; const j = JSON.parse(atob(p.replace(/-/g, '+').replace(/_/g, '/'))); return j && j.aal || 'aal1'; } catch (e) { return 'aal1'; } }
+  function storedAalOk() {
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!/^sb-.*-auth-token$/.test(k)) continue;
+      const v = JSON.parse(localStorage.getItem(k)); const u = v && v.user; const fs = (u && Array.isArray(u.factors)) ? u.factors : [];
+      if (fs.some((f) => f && f.status === 'verified') && jwtAal(v.access_token) !== 'aal2') return false; } } catch (e) { return false; }
+    return true;
+  }
+  async function mfaPendiente() {
+    try { const { data, error } = await sb.auth.mfa.getAuthenticatorAssuranceLevel(); return !error && !!data && data.nextLevel === 'aal2' && data.currentLevel !== 'aal2'; } catch (e) { return false; }
+  }
+  function mfaVista(pedir) {
+    ['#lgEmail', '#lgPass'].forEach((s) => { const f = $(s) && $(s).closest('.f'); if (f) f.hidden = pedir; });
+    $('#lgIn').hidden = pedir; $('#lgMfa').hidden = !pedir; $('#lgCodeOk').hidden = !pedir; $('#lgOtra').hidden = !pedir;
+  }
+  function mfaPedir() {
+    $('#loginView').hidden = false; $('#appView').hidden = true; $('#dock').hidden = true;
+    mfaVista(true); $('#lgCode').value = ''; lgStatus('Escribe el código de 6 cifras de tu aplicación de verificación.');
+    try { $('#lgCode').focus(); } catch (e) {}
+  }
+  function mfaOcultar() { if (!$('#lgMfa').hidden) { mfaVista(false); lgStatus(''); } }
+  async function mfaVerificados() { const { data, error } = await sb.auth.mfa.listFactors(); if (error || !data) return []; return (data.all || data.totp || []).filter((f) => f.factor_type === 'totp' && f.status === 'verified'); }
+  async function mfaComprobar() {
+    const code = $('#lgCode').value.replace(/\s+/g, '');
+    if (!/^\d{6}$/.test(code)) { lgStatus('El código tiene 6 cifras.', true); return; }
+    lgStatus('Comprobando…');
+    const fs = await mfaVerificados();
+    for (const f of fs) { const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: f.id, code }); if (!error) { lgStatus(''); return; } }
+    lgStatus('Código incorrecto o caducado. Prueba con el siguiente que muestre la aplicación.', true);
+  }
+  $('#lgCodeOk').addEventListener('click', mfaComprobar);
+  $('#lgCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); mfaComprobar(); } });
+  $('#lgOtra').addEventListener('click', async () => { await sb.auth.signOut(); mfaVista(false); lgStatus(''); });
+  // Alta y baja de aplicaciones (Más › Verificación en dos pasos).
+  const mfa = { pendiente: null };
+  function mfaMsg(m, err) { const s = $('#mfaStatus'); s.textContent = m || ''; s.classList.toggle('err', !!err); }
+  async function mfaEtiqueta() {
+    const b = $('#btnDosPasos'); if (!b) return;
+    try { const n = (await mfaVerificados()).length; b.textContent = 'Verificación en dos pasos: ' + (n ? 'activada (' + n + ')' : 'desactivada'); } catch (e) {}
+  }
+  async function mfaPintar() {
+    const { data } = await sb.auth.mfa.listFactors(); const todos = (data && data.all) || [];
+    for (const f of todos) { if (f.status !== 'verified' && f.id !== mfa.pendiente) { try { await sb.auth.mfa.unenroll({ factorId: f.id }); } catch (e) {} } }
+    const ver = todos.filter((f) => f.factor_type === 'totp' && f.status === 'verified');
+    $('#mfaLista').innerHTML = ver.length ? ver.map((f) => '<li><span>' + esc(f.friendly_name || 'Aplicación') + ' <span class="muted">· desde ' + esc(localDay(f.created_at) || '') + '</span></span> <button type="button" class="btn ghost" data-quitar="' + esc(f.id) + '">Quitar</button></li>').join('') : '<li class="muted">Ninguna aplicación dada de alta.</li>';
+    $('#mfaEstado').textContent = ver.length === 0 ? 'Desactivada: se entra solo con la contraseña.' : ver.length === 1 ? 'Activada con una aplicación. Añade una segunda en otro dispositivo como respaldo: Supabase no da códigos de recuperación.' : 'Activada con ' + ver.length + ' aplicaciones.';
+    mfaEtiqueta();
+  }
+  function mfaAbrir() { mfa.pendiente = null; $('#mfaAlta').hidden = true; mfaMsg(''); $('#mfaOverlay').hidden = false; mfaPintar(); }
+  function mfaCerrarHoja() { $('#mfaOverlay').hidden = true; mfa.pendiente = null; $('#mfaQr').removeAttribute('src'); $('#mfaSecreto').textContent = ''; }
+  $('#btnDosPasos').addEventListener('click', mfaAbrir);
+  $('#mfaCerrar').addEventListener('click', mfaCerrarHoja);
+  $('#mfaAnadir').addEventListener('click', async () => {
+    mfaMsg('Preparando…');
+    const t = new Date(); const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Despacho ' + ymd(t) + ' ' + hhmm(t.toISOString()) });
+    if (error || !data || !data.totp) { mfaMsg('No se pudo preparar el alta (' + ((error && error.message) || 'sin respuesta') + ').', true); return; }
+    mfa.pendiente = data.id; const qr = String(data.totp.qr_code || '');
+    $('#mfaQr').src = qr.indexOf('data:') === 0 ? qr : 'data:image/svg+xml;utf-8,' + encodeURIComponent(qr);
+    $('#mfaSecreto').textContent = data.totp.secret || ''; $('#mfaCode').value = ''; $('#mfaAlta').hidden = false;
+    mfaMsg('Escanea el código con la aplicación (o escribe la clave) y pon aquí el código de 6 cifras.');
+  });
+  $('#mfaVerificar').addEventListener('click', async () => {
+    const code = $('#mfaCode').value.replace(/\s+/g, ''); if (!mfa.pendiente) return;
+    if (!/^\d{6}$/.test(code)) { mfaMsg('El código tiene 6 cifras.', true); return; }
+    const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: mfa.pendiente, code });
+    if (error) { mfaMsg('Código incorrecto o caducado. Prueba con el siguiente.', true); return; }
+    mfa.pendiente = null; $('#mfaAlta').hidden = true; $('#mfaQr').removeAttribute('src'); $('#mfaSecreto').textContent = '';
+    mfaMsg('Aplicación dada de alta. Desde ahora, al entrar se pedirá el código.'); mfaPintar();
+  });
+  $('#mfaLista').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-quitar]'); if (!b) return;
+    if (!window.confirm('¿Quitar esta aplicación de verificación? Si es la única, se volverá a entrar solo con la contraseña.')) return;
+    const { error } = await sb.auth.mfa.unenroll({ factorId: b.dataset.quitar });
+    if (error) { mfaMsg('No se pudo quitar: para hacerlo hay que haber entrado con el código (' + error.message + ').', true); return; }
+    try { await sb.auth.refreshSession(); } catch (err) {}
+    mfaMsg('Aplicación quitada.'); mfaPintar();
+  });
+  sb.auth.getSession().then(({ data }) => { if (data && data.session) mfaEtiqueta(); }).catch(() => {});
   // ---------- V10 · puente de solo lectura para la capa ejecutiva (P190 · 10/12/2026 · Sr. Vela) ----------
   // v10.js pinta Correo, el centro de decisiones, los cambios desde ayer, el buscador y el menú «Más» con estos mismos datos y acciones.
   // No añade lecturas ni escrituras: reutiliza las funciones existentes (abrir editor, aplazar, pedir borrador, pasar al equipo, Hecho).
-  window.DP10 = Object.assign(window.DP10 || {}, { sb /* P197: lectura de respuestas_clientes */, state, esc, cng, open, daysUntil, relDate, ymd, today, hhmm, localDay, isInc, setTab,
+  window.DP10 = Object.assign(window.DP10 || {}, { sb /* P197: lectura de respuestas_clientes */, state, esc, urlOk, cng, open, daysUntil, relDate, ymd, today, hhmm, localDay, isInc, setTab,
     firmaList, vencidosEnc, misAtrasados, pendingRequest, gmStale, informeStale, buzonStale, syncHoy,
     openEditor, openLater, openFwd, markDone, pedirCierre, cierrePedido, eqAsunto, openMailAsunto: (it, tipo) => openMail(it, tipo), openChat, renderInicio, chatSw: () => (chat && chat.sw) || null, toggleTema: () => $('#btnTema').click() });
   if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });

@@ -2,9 +2,10 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-fSf1GifPOK9TZUNsroa6QJ5DyO7j5xRlBKJZNsqSUxY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://ykflueekyeqprolrblap.supabase.co wss://ykflueekyeqprolrblap.supabase.co https://api.open-meteo.com; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Despacho</title>
-<meta name="despacho-version" content="V12.7 · despacho-v55">
+<meta name="despacho-version" content="V12.8 · despacho-v56">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Despacho">
@@ -730,6 +731,10 @@ details.neg .fact { background: var(--rise); }
 .dock [data-tab] i.crit { background: var(--crit); }
 .dock .orb { flex: none; width: 64px; height: 64px; margin: -14px 6px 0; border-radius: 50%; border: 1.5px solid var(--gold); background: var(--bg); color: var(--gold); display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 24px rgba(0, 0, 0, .28); }
 
+/* P218 · verificación en dos pasos */
+.mfa-lista { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.mfa-lista li { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+#mfaQr { display: block; background: #fff; border-radius: 8px; padding: 8px; margin: 4px 0; }
 /* Hoja de dictado */
 .sheet { background: var(--paper); border-radius: 24px 24px 0 0; width: min(560px, 100%); padding: 16px 18px calc(18px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 12px; }
 @media (min-width: 700px) { .sheet { border-radius: 24px; } }
@@ -1312,6 +1317,9 @@ div.cl-cab { cursor: default; }
     <div class="f"><label for="lgEmail">Correo</label><input id="lgEmail" type="email" autocomplete="username" value="__CORREO_1__"></div>
     <div class="f"><label for="lgPass">Contraseña</label><input id="lgPass" type="password" autocomplete="current-password" minlength="8"></div>
     <button class="btn go" id="lgIn">Entrar</button>
+    <div class="f" id="lgMfa" hidden><label for="lgCode">Código de tu aplicación de verificación</label><input id="lgCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}"></div>
+    <button class="btn go" id="lgCodeOk" hidden>Verificar</button>
+    <button class="btn ghost" id="lgOtra" hidden>Usar otra cuenta</button>
     <p class="status" id="lgStatus" aria-live="polite"></p>
   </div>
 </div>
@@ -1485,7 +1493,7 @@ div.cl-cab { cursor: default; }
     <details class="fold"><summary><span>Hecho · últimos 14 días</span><span class="label" id="nPerHecho"></span></summary><ul class="fl" id="perHecho"></ul></details>
   </div>
 
-  <p class="foot"><button type="button" id="btnTema">Apariencia: Automática</button><button type="button" class="salir" id="btnSalir">Cerrar sesión</button></p>
+  <p class="foot"><button type="button" id="btnTema">Apariencia: Automática</button><button type="button" id="btnDosPasos">Verificación en dos pasos</button><button type="button" class="salir" id="btnSalir">Cerrar sesión</button></p>
 </div>
 
 <nav class="dock" id="dock" aria-label="Secciones" hidden>
@@ -1531,6 +1539,24 @@ div.cl-cab { cursor: default; }
 
 <div class="toast" id="toast" role="status" hidden></div>
 
+<div class="overlay" id="mfaOverlay" hidden>
+  <div class="editor" role="dialog" aria-labelledby="mfaTitle">
+    <h3 id="mfaTitle">Verificación en dos pasos</h3>
+    <p id="mfaEstado" class="muted"></p>
+    <ul id="mfaLista" class="mfa-lista"></ul>
+    <div id="mfaAlta" hidden>
+      <img id="mfaQr" alt="Código QR para la aplicación de verificación" width="180" height="180">
+      <p class="muted">Clave para escribirla a mano: <code id="mfaSecreto"></code></p>
+      <div class="f"><label for="mfaCode">Código de 6 cifras</label><input id="mfaCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div>
+      <div class="acts"><button type="button" class="btn go" id="mfaVerificar">Activar</button></div>
+    </div>
+    <div class="editor-actions">
+      <div class="acts"><button type="button" class="btn" id="mfaAnadir">Añadir aplicación</button></div>
+      <div class="acts"><button type="button" class="btn ghost" id="mfaCerrar">Cerrar</button></div>
+    </div>
+    <p class="status" id="mfaStatus" aria-live="polite"></p>
+  </div>
+</div>
 <div class="overlay" id="vigOverlay" hidden>
   <div class="editor" role="dialog" aria-labelledby="vgTitle">
     <h3 id="vgTitle">Regla</h3>

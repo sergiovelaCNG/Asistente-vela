@@ -228,7 +228,7 @@
       (inst ? '<ul class="cf-inst">' + inst + '</ul>' : c.aper ? '<p class="cf-aper">' + esc(c.aper) + '</p>' : '') +
       (c.nota ? '<p class="cf-nota">' + esc(c.nota) + '</p>' : '') +
       (c.resumen ? '<p class="v12t">' + esc(c.resumen) + '</p>' : '') +
-      '<div class="cf-pie"><span>' + esc(c.fuente || 'Informe diario') + '</span>' + (c.enlace ? '<a href="' + esc(c.enlace) + '" target="_blank" rel="noopener">Abrir el parte</a>' : '') + '</div>';
+      '<div class="cf-pie"><span>' + esc(c.fuente || 'Informe diario') + '</span>' + (c.enlace ? '<a href="' + esc(D.urlOk(c.enlace)) + '" target="_blank" rel="noopener">Abrir el parte</a>' : '') + '</div>';
   }
   function pintarCampoInicio() {
     const hc = $('#hClub'); if (!hc) return;
