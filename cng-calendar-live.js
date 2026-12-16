@@ -1,4 +1,4 @@
-/* CAL-SYNC-20261216 · Calendario conectado del Despacho · 1.1.0 (V12.9).
+/* CAL-SYNC-20261216 · Calendario conectado del Despacho · 1.1.1 (V12.9.1: enlace directo #calendario).
    Lee las fichas compartidas (competiciones, controles, notas y cambios) con la misma sesión y las mismas políticas de Despacho.
    Escribe solo a través de las acciones que Despacho ya tenía (editor de asuntos y «Hecho»). Sin modelos de IA, sin servicios
    externos y sin datos reales embebidos: todo lo que pinta llega de Supabase después de iniciar sesión. */
@@ -8,7 +8,7 @@
   if (global && global.document) { global.CNGCalendarSync = api; api.mount(global); }
 })(typeof window !== 'undefined' ? window : null, function () {
   'use strict';
-  const VERSION = '1.1.0', PAGE_SIZE = 500, REFRESH_MS = 60000, STALE_MS = 3 * 60000, TZ = 'Europe/Madrid';
+  const VERSION = '1.1.1', PAGE_SIZE = 500, REFRESH_MS = 60000, STALE_MS = 3 * 60000, TZ = 'Europe/Madrid';
   const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
   const CONTROL = { C01: 'Tipología', C02: 'Disponibilidad de campo', C04: 'Condiciones aprobadas', C05: 'Condiciones aprobadas', C06: 'Circular', C08: 'Cartel', C09: 'GolfDirecto', C10: 'Inscripciones', C12: 'Microsite y documentación', C19: 'Comité', C20: 'Cierre y hándicaps', C21: 'Horarios', C23: 'Publicación', C24: 'Reservas', C26: 'Preparación del campo' };
   const KINDS = [['torneo', 'Torneos'], ['pool', 'Pools'], ['interclubes', 'Interclubes'], ['otra', 'Otras actividades']];
@@ -311,6 +311,18 @@
     const observer = new win.MutationObserver(wake);
     ['pTorneos', 'appView', 'cng'].forEach((id) => { const el = doc.getElementById(id); if (el) observer.observe(el, { attributes: true, attributeFilter: ['hidden'] }); });
     bridge.sb.auth.onAuthStateChange((event) => { win.setTimeout(() => { if (event === 'SIGNED_OUT') clear(); else wake(); }, 0); });
+    /* 1.1.1: enlace directo …/Asistente-vela/#calendario → abre Torneos con el calendario en cuanto la sesión está dentro. */
+    if (/^#calendario$/i.test((win.location && win.location.hash) || '')) {
+      let shown = false;
+      const goCal = () => {
+        const app = doc.getElementById('appView');
+        if (shown || !app || app.hidden || !bridge || typeof bridge.setTab !== 'function') return;
+        shown = true; deepObs.disconnect(); bridge.setTab('pTorneos');
+      };
+      const deepObs = new win.MutationObserver(goCal);
+      const appEl = doc.getElementById('appView'); if (appEl) deepObs.observe(appEl, { attributes: true, attributeFilter: ['hidden'] });
+      win.setTimeout(goCal, 0);
+    }
     render(); wake();
     return { refresh, render, getSnapshot: () => ui.snapshot, getState: () => ui, stop: () => { clear(); observer.disconnect(); }, version: VERSION };
   }
