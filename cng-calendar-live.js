@@ -1,4 +1,4 @@
-/* CAL-SYNC-20261216 · Calendario conectado del Despacho · 1.1.1 (V12.9.1: enlace directo #calendario).
+/* CAL-SYNC-20261216 · Calendario conectado del Despacho · 1.2.0 (V12.9.2: enlace directo #calendario y página compartible calendario.html, solo lectura).
    Lee las fichas compartidas (competiciones, controles, notas y cambios) con la misma sesión y las mismas políticas de Despacho.
    Escribe solo a través de las acciones que Despacho ya tenía (editor de asuntos y «Hecho»). Sin modelos de IA, sin servicios
    externos y sin datos reales embebidos: todo lo que pinta llega de Supabase después de iniciar sesión. */
@@ -8,7 +8,7 @@
   if (global && global.document) { global.CNGCalendarSync = api; api.mount(global); }
 })(typeof window !== 'undefined' ? window : null, function () {
   'use strict';
-  const VERSION = '1.1.1', PAGE_SIZE = 500, REFRESH_MS = 60000, STALE_MS = 3 * 60000, TZ = 'Europe/Madrid';
+  const VERSION = '1.2.0', PAGE_SIZE = 500, REFRESH_MS = 60000, STALE_MS = 3 * 60000, TZ = 'Europe/Madrid';
   const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
   const CONTROL = { C01: 'Tipología', C02: 'Disponibilidad de campo', C04: 'Condiciones aprobadas', C05: 'Condiciones aprobadas', C06: 'Circular', C08: 'Cartel', C09: 'GolfDirecto', C10: 'Inscripciones', C12: 'Microsite y documentación', C19: 'Comité', C20: 'Cierre y hándicaps', C21: 'Horarios', C23: 'Publicación', C24: 'Reservas', C26: 'Preparación del campo' };
   const KINDS = [['torneo', 'Torneos'], ['pool', 'Pools'], ['interclubes', 'Interclubes'], ['otra', 'Otras actividades']];
@@ -105,6 +105,21 @@
     ]);
     return buildSnapshot(...values);
   }
+  /* Modo compartido (calendario.html): una sola lectura por función de Supabase que decide qué ve cada invitado.
+     Sin notas ni tareas internas; la economía solo llega a quien tiene permiso. Recuentos comprobados: nada se muestra como completo si no cuadra. */
+  async function fetchShared(sb, signal) {
+    let q = sb.rpc('cal_compartido');
+    if (signal && q.abortSignal) q = q.abortSignal(signal);
+    const r = await q;
+    if (r.error) throw Error(r.error.code === '42501' ? 'Tu usuario no está autorizado para ver el calendario. Pide acceso a Dirección Deportiva.' : 'Calendario: ' + (r.error.message || 'error de lectura'));
+    const d = r.data;
+    if (!d || !Array.isArray(d.fichas) || !Array.isArray(d.controles) || !Array.isArray(d.cambios) || !d.recuento) throw Error('Lectura incompleta del calendario.');
+    if (d.recuento.fichas !== d.fichas.length || d.recuento.controles !== d.controles.length || d.recuento.cambios !== d.cambios.length) throw Error('Recuento incoherente: no se muestra como completo.');
+    const snap = buildSnapshot(d.fichas, d.controles, [], d.cambios, null);
+    snap.role = typeof d.rol === 'string' ? d.rol : 'lectura';
+    snap.rows.forEach((c) => { c.notesHidden = true; });
+    return snap;
+  }
   function recordedCash(c) {
     const v = c.economico?.golfdirecto_captura_parcial;
     if (!v || v.currency !== 'EUR' || !Number.isSafeInteger(v.paid_amount_cents) || v.paid_amount_cents < 0) return null;
@@ -134,7 +149,7 @@
   function chip(c) { return '<span class="lc-chip ' + kind(c) + (cancelled(c) ? ' cancelled' : '') + '">' + esc(title(c)) + '</span>'; }
   function eventCard(c) {
     const p = pending(c).length;
-    return '<button class="lc-event ' + kind(c) + (cancelled(c) ? ' cancelled' : '') + '" type="button" data-lc-open="' + esc(c.id) + '"><small>' + esc(fmtDate(c.fecha_inicio)) + (endOf(c) !== c.fecha_inicio ? ' → ' + esc(fmtDate(endOf(c))) : '') + (c.salida ? ' · ' + esc(c.salida) : '') + ' · ' + esc(KIND_NAME[kind(c)]) + (c.codigo ? ' · ' + esc(c.codigo) : '') + '</small><strong>' + esc(title(c)) + '</strong><span>' + (cancelled(c) ? 'Cancelada · ' : '') + (p ? p + (p === 1 ? ' pendiente' : ' pendientes') : 'Sin pendientes registrados') + '</span></button>';
+    return '<button class="lc-event ' + kind(c) + (cancelled(c) ? ' cancelled' : '') + '" type="button" data-lc-open="' + esc(c.id) + '"><small>' + esc(fmtDate(c.fecha_inicio)) + (endOf(c) !== c.fecha_inicio ? ' → ' + esc(fmtDate(endOf(c))) : '') + (c.salida ? ' · ' + esc(c.salida) : '') + ' · ' + esc(KIND_NAME[kind(c)]) + (c.codigo ? ' · ' + esc(c.codigo) : '') + '</small><strong>' + esc(title(c)) + '</strong><span>' + (cancelled(c) ? 'Cancelada · ' : '') + (c.notesHidden ? esc(statusLabel(c.estado)) + (c.responsable ? ' · ' + esc(c.responsable) : '') : p ? p + (p === 1 ? ' pendiente' : ' pendientes') : 'Sin pendientes registrados') + '</span></button>';
   }
   function miniMonth(rows, y, m, todayKey) {
     const first = (new Date(Date.UTC(y, m, 1)).getUTCDay() + 6) % 7, days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
@@ -178,9 +193,9 @@
       preparation(c) +
       '<div class="lc-meta">' + shown.map(([k, v]) => '<span><small>' + esc(k) + '</small>' + esc(v) + '</span>').join('') + '</div>' +
       (missing.length ? '<p class="lc-muted">No registrado en la ficha: ' + esc(missing.join(', ')) + '.</p>' : '') +
-      '<div class="lc-section-head"><h4>Pendientes · ' + tasks.length + '</h4>' + (o.canNote ? '<button type="button" class="lc-btn" data-lc-note="' + esc(c.id) + '">+ Nota o tarea</button>' : '') + '</div>' +
+      (o.shared ? '' : '<div class="lc-section-head"><h4>Pendientes · ' + tasks.length + '</h4>' + (o.canNote ? '<button type="button" class="lc-btn" data-lc-note="' + esc(c.id) + '">+ Nota o tarea</button>' : '') + '</div>' +
       (tasks.length ? tasks.map((a) => '<article class="lc-task"><strong>' + esc(a.titulo) + '</strong>' + (a.detalle ? '<p>' + esc(a.detalle) + '</p>' : '') + '<small>' + esc(a.fecha_limite ? 'Vence ' + fmtDate(a.fecha_limite) : 'Sin fecha límite registrada') + ' · ' + esc(a.origen || 'origen no documentado') + '</small><div class="lc-actions"><button type="button" class="lc-btn" data-lc-task="' + esc(a.id) + '">Abrir en Despacho</button><button type="button" class="lc-btn" data-lc-done="' + esc(a.id) + '">Hecho</button></div></article>').join('') : '<p class="lc-muted">Sin tareas pendientes registradas. Esto no acredita que la actividad esté preparada.</p>') +
-      (c.notes.some((a) => a.tipo === 'idea' || a.estado !== 'pendiente') ? '<details><summary>Notas y tareas completadas</summary>' + c.notes.filter((a) => a.tipo === 'idea' || a.estado !== 'pendiente').map((a) => '<p><strong>' + esc(a.titulo) + '</strong> · ' + esc(a.tipo === 'idea' && a.estado === 'pendiente' ? 'Nota' : statusLabel(a.estado)) + (a.detalle ? '<br>' + esc(a.detalle) : '') + '</p>').join('') + '</details>' : '') +
+      (c.notes.some((a) => a.tipo === 'idea' || a.estado !== 'pendiente') ? '<details><summary>Notas y tareas completadas</summary>' + c.notes.filter((a) => a.tipo === 'idea' || a.estado !== 'pendiente').map((a) => '<p><strong>' + esc(a.titulo) + '</strong> · ' + esc(a.tipo === 'idea' && a.estado === 'pendiente' ? 'Nota' : statusLabel(a.estado)) + (a.detalle ? '<br>' + esc(a.detalle) : '') + '</p>').join('') + '</details>' : '')) +
       '<h4>Controles de preparación · ' + c.controls.length + ' registrados</h4>' + (c.controls.length ? '<div class="lc-controls">' + c.controls.map((k) => '<article><div><strong>' + esc(CONTROL[k.control_id] || 'Control ' + k.control_id) + '</strong><small>' + esc(k.control_id) + (k.critico ? ' · Crítico' : '') + (k.vence ? ' · vence ' + esc(fmtDate(k.vence)) : '') + '</small></div><span class="lc-pill ' + (k.estado === 'hecho' ? 'done' : '') + '">' + esc(statusLabel(k.estado)) + '</span><p>' + esc(k.evidencia || 'Sin evidencia registrada') + '</p><small>Revisado ' + esc(fmtStamp(k.actualizado_at)) + '</small></article>').join('') + '</div>' : '<p class="lc-muted">No hay controles registrados para esta actividad.</p>') +
       '<h4>Documentación</h4>' + (links.length ? '<div class="lc-links">' + links.map(({ name, url: u }) => '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(name) + ' ↗</a>').join('') + '</div>' : '<p class="lc-muted">Sin enlaces documentales registrados; no implica que los documentos no existan.</p>') + documentsState(c) +
       (o.finance === false ? '' : '<h4>Economía de la actividad</h4>' + (cash ? '<div class="lc-callout"><small>Cobros registrados · Fuente ' + esc(cash.source || 'GolfDirecto') + '</small><div class="lc-money">' + money(cash.paid_amount_cents) + '</div><p>' + esc(cash.paid_operations ?? 'No disponible') + ' operaciones · ' + (cash.coverage === 'complete' ? 'Cobertura declarada completa' : 'Cobertura PARCIAL') + ' · IVA ' + esc(cash.vat === 'unknown' ? 'sin desglosar' : cash.vat || 'no documentado') + '</p><small>Captura ' + esc(cash.captured ? fmtDate(cash.captured) : 'sin fecha') + '. No representa ingreso neto ni balance final' + (cash.finance_validated === true ? '' : ' y no está validado por Finanzas') + '.</small></div>' : '<p class="lc-muted">Economía no disponible en la ficha. No se interpreta como cero.</p>')) +
@@ -189,11 +204,15 @@
   }
 
   function mount(win) {
-    const doc = win.document, host = doc.getElementById('cngLiveCalendar'), bridge = win.DP10;
-    if (!host || !bridge || !bridge.sb) return null;
+    const doc = win.document, host = doc.getElementById('cngLiveCalendar');
+    if (!host) return null;
+    /* 1.2.0: calendario.html monta el mismo calendario en modo compartido, con su propia sesión y sin nada de Despacho. */
+    const shared = host.dataset && host.dataset.lcModo === 'compartido';
+    const bridge = shared ? win.CNGCalendarioCompartido : win.DP10;
+    if (!bridge || !bridge.sb) return null;
     const t0 = today();
     const ui = { snapshot: null, error: '', loading: false, view: 'year', year: Number(t0.slice(0, 4)), month: Number(t0.slice(5, 7)) - 1, date: t0, range: 7, selected: null, q: '', kind: '', showEmpty: false, timer: null, generation: 0, inflight: null, controller: null, retry: 0 };
-    const active = () => doc.visibilityState !== 'hidden' && !doc.getElementById('pTorneos')?.hidden && !doc.getElementById('appView')?.hidden && bridge.state && bridge.state.view === 'cng';
+    const active = () => shared ? doc.visibilityState !== 'hidden' && typeof bridge.signedIn === 'function' && bridge.signedIn() : doc.visibilityState !== 'hidden' && !doc.getElementById('pTorneos')?.hidden && !doc.getElementById('appView')?.hidden && bridge.state && bridge.state.view === 'cng';
     function matches(c) {
       if (ui.kind && kind(c) !== ui.kind) return false;
       if (!ui.q) return true;
@@ -202,9 +221,10 @@
     }
     function syncLine(snap, fr) {
       if (snap && fr.stale) return '<p class="lc-sync is-stale" role="status"><strong>Datos desactualizados.</strong> ' + (ui.error ? esc(ui.error) + ' ' : win.navigator.onLine === false ? 'Sin conexión. ' : '') + 'Última lectura correcta: ' + esc(fmtStamp(snap.loadedAt)) + ' (' + esc(ageText(fr.age)) + ').</p>';
+      if (snap && shared) return '<p class="lc-sync" role="status">Actualizado ' + esc(fmtStamp(snap.loadedAt)) + ' · ' + snap.counts.competiciones + ' fichas y ' + snap.counts.controles + ' controles leídos completos · se refresca cada minuto mientras la página esté abierta.</p>';
       if (snap) return '<p class="lc-sync" role="status">Actualizado ' + esc(fmtStamp(snap.loadedAt)) + ' · ' + snap.counts.competiciones + ' fichas, ' + snap.counts.controles + ' controles y ' + snap.counts.notas + ' notas leídas completas · se refresca cada minuto mientras Torneos esté abierto.</p>';
       if (ui.error) return '<p class="lc-sync is-stale" role="status"><strong>No se ha podido leer el calendario.</strong> ' + esc(ui.error) + '</p>';
-      return '<p class="lc-sync" role="status">' + (ui.loading ? 'Leyendo las fichas compartidas…' : 'Inicia sesión en Despacho para consultar el calendario.') + '</p>';
+      return '<p class="lc-sync" role="status">' + (ui.loading ? 'Leyendo las fichas compartidas…' : shared ? 'Inicia sesión para consultar el calendario.' : 'Inicia sesión en Despacho para consultar el calendario.') + '</p>';
     }
     function render() {
       const snap = ui.snapshot, tk = today(), rows = snap ? yearRows(snap, ui.year) : [], filtered = rows.filter(matches), tot = aggregate(rows);
@@ -229,17 +249,17 @@
             '<div class="lc-agenda-days">' + (byDay.length ? byDay.map(([d, es]) => '<section><h4>' + esc(weekday(d)) + ' ' + esc(fmtDate(d)) + (d === tk ? ' · hoy' : '') + '</h4><div class="lc-agenda">' + es.map(eventCard).join('') + '</div></section>').join('') : '<p class="lc-muted">Sin actividades registradas en ese rango. Un día vacío no acredita que el campo esté disponible.</p>') + '</div>';
         }
       }
-      host.innerHTML = '<header class="lc-header"><div><small>CENTRO NACIONAL DE GOLF · CALENDARIO CONECTADO</small><h2>El año, bajo control.</h2><p>La misma ficha de Despacho y del Agente de Torneos.</p></div><button type="button" class="lc-btn" data-lc-refresh ' + (ui.loading ? 'disabled' : '') + '>' + (ui.loading ? 'Actualizando…' : 'Actualizar ahora') + '</button></header>' +
+      host.innerHTML = '<header class="lc-header"><div><small>CENTRO NACIONAL DE GOLF · ' + (shared ? 'CALENDARIO DE COMPETICIONES' : 'CALENDARIO CONECTADO') + '</small><h2>El año, bajo control.</h2><p>' + (shared ? 'Consulta en vivo, solo lectura.' : 'La misma ficha de Despacho y del Agente de Torneos.') + '</p></div><button type="button" class="lc-btn" data-lc-refresh ' + (ui.loading ? 'disabled' : '') + '>' + (ui.loading ? 'Actualizando…' : 'Actualizar ahora') + '</button></header>' +
         syncLine(snap, fr) +
         '<details class="lc-source"><summary>Procedencia y cobertura</summary>' +
-        '<p>Agente de Torneos: ' + (st && st.at ? 'última revisión ' + esc(fmtStamp(st.at)) + (Date.now() - Date.parse(st.at) > 36 * 3600000 ? ' · <strong>tiene más de 36 horas; comprueba el agente.</strong>' : '') : 'estado no disponible con los permisos actuales de la app (no se interpreta como fallo ni como revisión correcta).') + '</p>' +
+        (shared ? '' : '<p>Agente de Torneos: ' + (st && st.at ? 'última revisión ' + esc(fmtStamp(st.at)) + (Date.now() - Date.parse(st.at) > 36 * 3600000 ? ' · <strong>tiene más de 36 horas; comprueba el agente.</strong>' : '') : 'estado no disponible con los permisos actuales de la app (no se interpreta como fallo ni como revisión correcta).') + '</p>') +
         (snap ? '<p>Última modificación de una ficha: ' + esc(fmtStamp(snap.lastRecordUpdate)) + ' · último cambio registrado desde la hoja: ' + esc(fmtStamp(snap.lastChange)) + '.' + (snap.counts.notasSinFicha ? ' ' + snap.counts.notasSinFicha + ' notas apuntan a fichas que ya no existen.' : '') + '</p>' : '') +
-        '<p>Se muestran todas las fichas registradas en Despacho, con años y ediciones separados. Este refresco no consulta GolfDirecto ni la hoja: lee lo que el Agente de Torneos y Despacho han guardado. Son consultas a la base de datos, sin llamadas a modelos de IA.</p><p>Un día vacío no acredita disponibilidad del campo. Las cantidades parciales conservan esa condición.</p></details>' +
+        (shared ? '<p>Se muestran todas las fichas del calendario de competiciones del CNG, con años y ediciones separados. Página de solo lectura: los cambios se hacen en Dirección Deportiva. Son consultas a la base de datos, sin llamadas a modelos de IA.</p>' : '<p>Se muestran todas las fichas registradas en Despacho, con años y ediciones separados. Este refresco no consulta GolfDirecto ni la hoja: lee lo que el Agente de Torneos y Despacho han guardado. Son consultas a la base de datos, sin llamadas a modelos de IA.</p>') + '<p>Un día vacío no acredita disponibilidad del campo. Las cantidades parciales conservan esa condición.</p></details>' +
         '<div class="lc-toolbar"><label>Año <select id="lcYear">' + yearList.map((y) => '<option value="' + y + '" ' + (y === ui.year ? 'selected' : '') + '>' + y + '</option>').join('') + '</select></label><nav class="lc-seg" aria-label="Vistas del calendario">' + [['year', 'Año completo'], ['month', 'Calendario mensual'], ['agenda', 'Hoy y próximos días']].map(([key, label]) => '<button type="button" data-lc-view="' + key + '" aria-pressed="' + (ui.view === key) + '">' + label + '</button>').join('') + '</nav><button type="button" class="lc-btn" data-lc-today>Hoy</button></div>' +
         '<div class="lc-filter"><label>Buscar <input id="lcSearch" type="search" value="' + esc(ui.q) + '" placeholder="Nombre, código o responsable"></label><label>Tipo <select id="lcKind"><option value="">Todos</option>' + KINDS.map(([v, n]) => '<option value="' + v + '" ' + (v === ui.kind ? 'selected' : '') + '>' + n + '</option>').join('') + '</select></label><span>' + filtered.length + ' de ' + rows.length + ' fichas en ' + ui.year + '</span></div>' +
         '<div class="lc-legend">' + KINDS.map(([k, n]) => '<span><i class="' + k + '"></i>' + n + '</span>').join('') + '<span><i class="cancelled"></i>Cancelada</span></div>' + content +
-        (snap ? '<details class="lc-economy"><summary>Economía del año · datos registrados</summary><div class="lc-meta">' + KINDS.map(([k, n]) => '<span><small>' + n + '</small>' + tot.byKind[k] + '</span>').join('') + '<span><small>Cobros parciales conocidos</small>' + (tot.withCash ? money(tot.paid) : 'No disponible') + '</span></div><p>' + tot.withCash + ' de ' + rows.length + ' fichas de ' + ui.year + ' tienen cobros estructurados en EUR. IVA y resultado final pendientes de conciliación. El total no depende de los filtros visuales.</p></details>' : '') +
-        '<section class="lc-detail" aria-live="polite">' + detail(detailRow, { canNote: !!doc.getElementById('eusMain') }) + '</section>';
+        (snap && (!shared || snap.role === 'finanzas' || snap.role === 'direccion') ? '<details class="lc-economy"><summary>Economía del año · datos registrados</summary><div class="lc-meta">' + KINDS.map(([k, n]) => '<span><small>' + n + '</small>' + tot.byKind[k] + '</span>').join('') + '<span><small>Cobros parciales conocidos</small>' + (tot.withCash ? money(tot.paid) : 'No disponible') + '</span></div><p>' + tot.withCash + ' de ' + rows.length + ' fichas de ' + ui.year + ' tienen cobros estructurados en EUR. IVA y resultado final pendientes de conciliación. El total no depende de los filtros visuales.</p></details>' : '') +
+        '<section class="lc-detail" aria-live="polite">' + detail(detailRow, shared ? { shared: true, finance: snap?.role === 'finanzas' || snap?.role === 'direccion' } : { canNote: !!doc.getElementById('eusMain') }) + '</section>';
       const search = doc.getElementById('lcSearch');
       search.oninput = () => { ui.q = search.value; const cur = search.selectionStart; render(); const next = doc.getElementById('lcSearch'); next.focus(); if (cur !== null) next.setSelectionRange(cur, cur); };
       doc.getElementById('lcYear').onchange = (e) => { ui.year = Number(e.target.value); render(); };
@@ -262,7 +282,7 @@
           const session = await bridge.sb.auth.getSession();
           if (generation !== ui.generation) return;
           if (session.error || !session.data || !session.data.session) { clear(); return; }
-          const snap = await fetchSnapshot(bridge.sb, controller.signal);
+          const snap = shared ? await fetchShared(bridge.sb, controller.signal) : await fetchSnapshot(bridge.sb, controller.signal);
           if (generation !== ui.generation) return;
           ui.snapshot = snap; ui.error = ''; ui.retry = 0;
         } catch (e) {
@@ -326,5 +346,5 @@
     render(); wake();
     return { refresh, render, getSnapshot: () => ui.snapshot, getState: () => ui, stop: () => { clear(); observer.disconnect(); }, version: VERSION };
   }
-  return { VERSION, PAGE_SIZE, REFRESH_MS, STALE_MS, esc, https, title, kind, cancelled, noteCompetition, covers, today, addDays, buildSnapshot, readAll, fetchSnapshot, yearRows, aggregate, recordedCash, upcoming, freshness, detail, miniMonth, monthGrid, mount };
+  return { VERSION, PAGE_SIZE, REFRESH_MS, STALE_MS, esc, https, title, kind, cancelled, noteCompetition, covers, today, addDays, buildSnapshot, readAll, fetchSnapshot, fetchShared, eventCard, yearRows, aggregate, recordedCash, upcoming, freshness, detail, miniMonth, monthGrid, mount };
 });

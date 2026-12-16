@@ -1,0 +1,34 @@
+/* Calendario de competiciones compartible del CNG · calendario 1.0.0 (V12.9.2). */
+@font-face { font-family: "Newsreader"; font-weight: 400; font-display: swap; src: url(fonts/newsreader-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Schibsted Grotesk"; font-weight: 400; font-display: swap; src: url(fonts/schibsted-grotesk-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Schibsted Grotesk"; font-weight: 600; font-display: swap; src: url(fonts/schibsted-grotesk-latin-600-normal.woff2) format("woff2"); }
+:root { --cc-ink: #0f1b2d; --cc-muted: #556273; --cc-line: #dce2ea; --cc-bg: #f2f4f7; --cc-paper: #fff; --cc-accent: #15375d; --cc-crit: #b23a30; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: "Schibsted Grotesk", -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; background: var(--cc-bg); color: var(--cc-ink); -webkit-text-size-adjust: 100%; }
+[hidden] { display: none !important; }
+.cc-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 10px max(16px, env(safe-area-inset-left)); background: var(--cc-accent); color: #f5f8fc; }
+.cc-logo { width: 34px; height: 34px; object-fit: contain; }
+.cc-title { display: flex; flex-direction: column; line-height: 1.2; flex: 1; min-width: 0; }
+.cc-title strong { font-size: 14px; }
+.cc-title span { font-size: 12px; opacity: .8; }
+.cc-user { display: flex; align-items: center; gap: 12px; font-size: 12px; flex-wrap: wrap; justify-content: flex-end; }
+.cc-user span { opacity: .85; overflow-wrap: anywhere; }
+.cc-link { background: none; border: 0; color: inherit; text-decoration: underline; font: inherit; cursor: pointer; padding: 8px 0; min-height: 40px; }
+.cc-main { max-width: 1200px; margin: 0 auto; padding: 20px 16px 40px; }
+.cc-login, .cc-pwd { max-width: 420px; margin: 8vh auto 0; background: var(--cc-paper); border: 1px solid var(--cc-line); border-radius: 16px; padding: 28px; }
+.cc-pwd { margin: 0 auto 20px; }
+.cc-login h1, .cc-pwd h2 { font: 400 28px/1.2 Newsreader, Georgia, serif; margin: 0 0 10px; }
+.cc-login p { color: var(--cc-muted); font-size: 14px; line-height: 1.6; }
+form label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; margin: 14px 0; }
+form input { font: inherit; font-size: 16px; padding: 12px; border: 1px solid var(--cc-line); border-radius: 10px; background: #fff; color: var(--cc-ink); }
+.cc-btn { font: inherit; font-weight: 600; background: var(--cc-accent); color: #fff; border: 0; border-radius: 10px; padding: 12px 18px; min-height: 44px; cursor: pointer; }
+.cc-btn:disabled { opacity: .6; cursor: default; }
+.cc-row { display: flex; gap: 16px; align-items: center; }
+.cc-pwd .cc-link { color: var(--cc-accent); }
+.cc-msg { min-height: 1.4em; font-size: 13px; color: var(--cc-crit); }
+.cc-pwd .cc-msg { color: var(--cc-muted); }
+#cngLiveCalendar { background: var(--cc-paper); border-radius: 16px; padding: clamp(14px, 3vw, 28px); }
+.cc-foot { text-align: center; font-size: 11px; color: var(--cc-muted); padding: 0 16px 28px; }
+@media (max-width: 560px) { .cc-user span { display: none; } }
+@media print { .cc-bar, .cc-foot, .cc-login, .cc-pwd { display: none !important; } body { background: #fff; } #cngLiveCalendar { padding: 0; } }

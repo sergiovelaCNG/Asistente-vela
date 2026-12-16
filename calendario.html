@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src https://ykflueekyeqprolrblap.supabase.co wss://ykflueekyeqprolrblap.supabase.co; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>Calendario de competiciones · Centro Nacional de Golf</title>
+<meta name="calendario-version" content="V12.9.2 · calendario 1.0.0">
+<meta name="theme-color" content="#15375d">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="calendario.css">
+<link rel="stylesheet" href="cng-calendar-live.css">
+</head>
+<body>
+<header class="cc-bar">
+  <img src="escudo-blanco.png" alt="" class="cc-logo" width="34" height="34">
+  <div class="cc-title"><strong>Centro Nacional de Golf</strong><span>Calendario de competiciones</span></div>
+  <div class="cc-user" id="ccUserBox" hidden>
+    <span id="ccUser"></span>
+    <button type="button" class="cc-link" id="ccPwdOpen">Cambiar contraseña</button>
+    <button type="button" class="cc-link" id="ccOut">Salir</button>
+  </div>
+</header>
+<main class="cc-main">
+  <section class="cc-login" id="ccLogin" hidden>
+    <h1>Acceso al calendario</h1>
+    <p>Entra con el correo y la contraseña que te ha facilitado Dirección Deportiva. El acceso es personal y de solo lectura.</p>
+    <form id="ccLoginForm" novalidate>
+      <label>Correo <input id="ccEmail" type="email" autocomplete="username" required></label>
+      <label>Contraseña <input id="ccPass" type="password" autocomplete="current-password" required></label>
+      <button type="submit" class="cc-btn" id="ccLoginBtn">Entrar</button>
+      <p class="cc-msg" id="ccLoginMsg" role="alert"></p>
+    </form>
+  </section>
+  <section class="cc-pwd" id="ccPwd" hidden>
+    <h2>Cambiar contraseña</h2>
+    <form id="ccPwdForm" novalidate>
+      <label>Nueva contraseña <input id="ccNew1" type="password" autocomplete="new-password" minlength="10" required></label>
+      <label>Repítela <input id="ccNew2" type="password" autocomplete="new-password" minlength="10" required></label>
+      <div class="cc-row"><button type="submit" class="cc-btn">Guardar</button><button type="button" class="cc-link" id="ccPwdClose">Cancelar</button></div>
+      <p class="cc-msg" id="ccPwdMsg" role="status"></p>
+    </form>
+  </section>
+  <div id="cngLiveCalendar" data-lc-modo="compartido" aria-label="Calendario de competiciones"></div>
+</main>
+<footer class="cc-foot">Información interna del Centro Nacional de Golf. No reenvíes este acceso: es personal.</footer>
+<script src="vendor/supabase.js"></script>
+<script src="calendario.js"></script>
+<script src="cng-calendar-live.js"></script>
+</body>
+</html>
