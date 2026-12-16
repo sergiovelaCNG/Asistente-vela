@@ -1,4 +1,4 @@
-/* Calendario de competiciones compartible del CNG · calendario 1.0.0 (V12.9.2, 16/12/2026).
+/* Calendario de competiciones compartible del CNG · calendario 1.1.0 (V12.10, 17/12/2026; 1.0.0 en V12.9.2).
    Página aparte de Despacho, solo lectura. Sesión propia (no comparte la de Despacho en este navegador).
    Lo que ve cada persona lo decide Supabase con la función cal_compartido: aquí no hay datos embebidos ni claves secretas
    (la clave publicable es pública por diseño; sin cuenta autorizada no devuelve nada). Sin modelos de IA. */
@@ -7,7 +7,16 @@
   const CONFIG = { url: 'https://ykflueekyeqprolrblap.supabase.co', key: 'sb_publishable_6EfiKCg6WZHftOYPKt24zA_wCpRDjBZ' };
   const $ = (id) => document.getElementById(id);
   if (!window.supabase || !window.supabase.createClient) { const m = $('ccLoginMsg'); if (m) m.textContent = 'No se ha podido cargar la página. Recarga.'; $('ccLogin').hidden = false; return; }
-  const sb = window.supabase.createClient(CONFIG.url, CONFIG.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'cng-calendario-sesion' } });
+  /* 1.1.0 (V12.10): con ?en=despacho y dentro del propio Despacho (mismo origen) usa la sesión de Despacho, sin volver a entrar.
+     Si lo enmarca cualquier otra web, no se muestra (protección frente a páginas que lo incrustan). */
+  let framed = false, sameTop = false;
+  try { framed = window.top !== window.self; sameTop = framed && window.top.location.origin === window.location.origin; } catch (e) { sameTop = false; }
+  if (framed && !sameTop) { document.body.textContent = 'Abre el calendario en su propia página.'; return; }
+  const enDespacho = sameTop && new URLSearchParams(window.location.search).get('en') === 'despacho';
+  if (enDespacho) document.body.classList.add('en-despacho');
+  const auth = { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false };
+  if (!enDespacho) auth.storageKey = 'cng-calendario-sesion';
+  const sb = window.supabase.createClient(CONFIG.url, CONFIG.key, { auth });
   let session = null;
   window.CNGCalendarioCompartido = { sb, signedIn: () => !!session };
   function show() {
@@ -16,6 +25,7 @@
     $('ccUserBox').hidden = !inside;
     $('cngLiveCalendar').hidden = !inside;
     if (!inside) $('ccPwd').hidden = true;
+    if (enDespacho && !inside) $('ccLoginMsg').textContent = 'Tu sesión de Despacho ha caducado. Vuelve a entrar en Despacho.';
     $('ccUser').textContent = inside ? (session.user && session.user.email) || '' : '';
   }
   sb.auth.onAuthStateChange((event, s) => { session = s || null; show(); });

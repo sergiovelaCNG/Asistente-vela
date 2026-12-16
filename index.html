@@ -2,10 +2,10 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-fSf1GifPOK9TZUNsroa6QJ5DyO7j5xRlBKJZNsqSUxY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://ykflueekyeqprolrblap.supabase.co wss://ykflueekyeqprolrblap.supabase.co https://api.open-meteo.com; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-fSf1GifPOK9TZUNsroa6QJ5DyO7j5xRlBKJZNsqSUxY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://ykflueekyeqprolrblap.supabase.co wss://ykflueekyeqprolrblap.supabase.co https://api.open-meteo.com; manifest-src 'self'; worker-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Despacho</title>
-<meta name="despacho-version" content="V12.9.2 · despacho-v59">
+<meta name="despacho-version" content="V12.10 · despacho-v60">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Despacho">
@@ -1306,7 +1306,7 @@ div.cl-cab { cursor: default; }
 <link rel="stylesheet" href="p196.css">
 <link rel="stylesheet" href="v12.css">
 <link rel="stylesheet" href="p211.css">
-<link rel="stylesheet" href="cng-calendar-live.css">
+<link rel="stylesheet" href="despacho-eventos.css">
 </head>
 <body>
 
@@ -1473,7 +1473,8 @@ div.cl-cab { cursor: default; }
     <!-- TORNEOS · Eustaquio (P175 · V9.3) -->
     <section class="tab" id="pTorneos" aria-label="Torneos" hidden>
       <div class="shead"><h2>Torneos</h2><span class="lab">Agente de Torneos · Dirección de Competiciones</span></div>
-      <div id="cngLiveCalendar" aria-label="Calendario conectado"></div>
+      <div class="ev-bar"><button type="button" id="cngEventosRecargar">Recargar</button><a href="calendario.html" target="_blank" rel="noopener">Abrir en pantalla completa ↗</a></div>
+      <iframe id="cngEventosFrame" title="Calendario de eventos del CNG" loading="lazy" referrerpolicy="same-origin"></iframe>
       <details class="fold" id="eusFold"><summary><span>Supervisión del Agente de Torneos, libreta y cambios de la hoja</span><span class="label"></span></summary><p class="cl-estado" id="eusEstado" aria-live="polite"></p><div id="eusMain"></div></details>
     </section>
 
@@ -1654,6 +1655,6 @@ div.cl-cab { cursor: default; }
 <script src="p195.js"></script>
 <script src="v12.js"></script>
 <script src="p211.js"></script>
-<script src="cng-calendar-live.js"></script>
+<script src="despacho-eventos.js"></script>
 </body>
 </html>

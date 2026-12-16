@@ -1,0 +1,6 @@
+/* despacho-eventos 1.0.0 (V12.10): marco del calendario de eventos en Torneos. */
+.ev-bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: flex-end; margin: 0 0 10px; font-size: 13px; }
+.ev-bar a, .ev-bar button { color: inherit; background: none; border: 1px solid currentColor; border-radius: 999px; padding: 5px 12px; font: inherit; cursor: pointer; text-decoration: none; opacity: .85; }
+.ev-bar a:hover, .ev-bar button:hover { opacity: 1; }
+#cngEventosFrame { display: block; width: 100%; height: calc(100vh - 170px); height: calc(100dvh - 170px); min-height: 560px; border: 0; border-radius: 16px; background: #fff; margin-bottom: 18px; }
+@media (max-width: 760px) { #cngEventosFrame { height: calc(100dvh - 150px); min-height: 480px; border-radius: 12px; } }

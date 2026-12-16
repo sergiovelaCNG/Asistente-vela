@@ -32,3 +32,5 @@ form input { font: inherit; font-size: 16px; padding: 12px; border: 1px solid va
 .cc-foot { text-align: center; font-size: 11px; color: var(--cc-muted); padding: 0 16px 28px; }
 @media (max-width: 560px) { .cc-user span { display: none; } }
 @media print { .cc-bar, .cc-foot, .cc-login, .cc-pwd { display: none !important; } body { background: #fff; } #cngLiveCalendar { padding: 0; } }
+/* 1.1.0 (V12.10): dentro de Despacho (calendario.html?en=despacho) la sesión es la de Despacho: sin usuario, salida, formulario de acceso ni pie. */
+body.en-despacho .cc-user, body.en-despacho .cc-foot, body.en-despacho #ccLoginForm, body.en-despacho header.top img { display: none !important; }
