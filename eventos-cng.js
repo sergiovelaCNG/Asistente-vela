@@ -1,4 +1,4 @@
-/* Calendario de eventos del CNG · eventos-cng 1.0.0 (16/12/2026).
+/* Calendario de eventos del CNG · eventos-cng 1.0.1 (16/12/2026).
    Torneos (hoja TORNEOS vía cal_compartido) + grupos de extranjeros, restaurante, cultura y ocio y otros eventos (cal_eventos).
    Lo que ve cada persona lo decide Supabase (cal_rol): Dirección todo y edita; Finanzas ve la economía; invitados solo lo público, sin importes.
    Sin datos embebidos, sin claves secretas, sin estilos ni scripts en línea (CSP) y sin modelos de IA.
@@ -104,12 +104,13 @@ function eco(e){if(e.eco.hidden)return '';if(e.eco.none)return '<section class="
 const CONC=['Inscripciones','Green fees','Patrocinio','Servicios contratados','Compensación de la federación','Cierre de campo','Entradas','Alquiler de espacios','Premios y trofeos','Catering','Árbitro','Personal de apoyo','Preparación del campo','Cartelería y comunicación','Comisión de agencia','Obsequios','Músicos','Sonido','Licencia de proyección','Material'];
 function det(){const D=$('det');
  if(st.form){const e=st.form.id?E.find(x=>x.id===st.form.id):null;D.innerHTML=st.form.kind==='ges'&&e?formGestion(e):formEvento(e);return}
+ if(st.day&&!st.sel){const es=on(st.day);D.innerHTML='<div class="det"><button class="x" data-close aria-label="Cerrar">✕</button><p class="lbl">'+es.length+' eventos</p><h2>'+esc(wd(st.day))+'</h2><div class="dia">'+es.map(e=>'<button type="button" class="it" data-o="'+esc(e.id)+'" data-st="--c:'+T[e.t].c+'"><time>'+esc(e.h||'')+'</time><i class="bar"></i><div><strong>'+esc(e.n)+'</strong><span>'+esc(T[e.t].n)+(e.t==='torneo'?' · '+esc(e.sub):'')+(e.a!==e.b?' · del '+esc(sd(e.a))+' al '+esc(sd(e.b)):'')+'</span></div></button>').join('')+'</div></div>';return}
  const e=E.find(x=>x.id===st.sel);
  if(!e){D.innerHTML='<div class="det"><h2>Selecciona un evento</h2><p class="when">'+(ECO?'Su ficha y su cuenta aparecerán aquí.':'Su ficha aparecerá aquí.')+'</p>'+TK0.map(k=>'<div class="row"><span class="kind" data-st="--c:'+T[k].c+'"><i></i>'+T[k].n+'</span><b>'+E.filter(x=>x.t===k&&x.b>=TK&&!x.can).length+' próximos</b></div>').join('')+'</div>';return}
  const row=(k,v)=>v===undefined||v===null||v===''?'':'<div class="row"><span>'+k+'</span><b>'+esc(v)+'</b></div>';
  const links=e.t==='torneo'?Object.entries(e.enlaces||{}).filter(([,u])=>typeof u==='string'&&/^https:\/\/[^\s<>"']+$/.test(u)).slice(0,4):e.enlace?[['Más información',e.enlace]]:[];
  const LN={circular:'Circular',inscripcion:'Inscripción',inscripciones:'Inscripción',resultados:'Resultados',horarios:'Horarios',golfdirecto:'GolfDirecto'};
- D.innerHTML='<div class="det"><button class="x" data-close aria-label="Cerrar">✕</button>'+kind(e)+'<h2>'+esc(e.n)+'</h2><p class="when">'+esc(e.a===e.b?wd(e.a):'Del '+wd(e.a)+' al '+wd(e.b))+(e.h?' · '+esc(e.h):'')+'</p>'+
+ D.innerHTML='<div class="det"><button class="x" data-close aria-label="Cerrar">✕</button>'+(st.day?'<button type="button" class="volver" data-dia>‹ '+esc(sd(st.day))+'</button>':'')+kind(e)+'<h2>'+esc(e.n)+'</h2><p class="when">'+esc(e.a===e.b?wd(e.a):'Del '+wd(e.a)+' al '+wd(e.b))+(e.h?' · '+esc(e.h):'')+'</p>'+
   '<div class="group">'+row('Lugar',e.l)+row('Estado',e.can?'Cancelado':e.b<TK&&e.src==='competicion'?'Fecha pasada':e.est)+row('Lleva',e.resp)+
   (e.t==='torneo'?row('Modalidad',e.sub+(e.modProv&&e.sub!==SC?' (provisional)':''))+row('Código en la hoja',e.codigo):'')+row('País',e.pais)+
   (e.jug!==undefined?row(e.t==='grupo'?'Jugadores':'Jugadores',e.jug+(e.cap?' de '+e.cap:'')):row('Cupo',e.cupo))+row('Comensales',e.pax)+row('Asistentes',e.asis)+
@@ -241,7 +242,7 @@ function inf(){const ty=TK0,y=st.ry,m=st.rm;let body='',title='',copy='',kick=''
 /* pintar */
 function draw(){const B=document.body;B.dataset.tab=st.tab;const W=$('aviso');if(W){W.hidden=!LOADERR&&!st.toast;W.className='aviso'+(LOADERR?' err':'');W.innerHTML=LOADERR?esc(LOADERR)+' <button type="button" id="recargar">Reintentar</button>':esc(st.toast||'');if(st.toast){const t=st.toast;setTimeout(()=>{if(st.toast===t){st.toast='';const w=$('aviso');if(w&&!LOADERR)w.hidden=true}},3500)}}
  if(!LOADED){$('view').innerHTML='<p class="empty">'+(LOADERR?'No se ha podido cargar el calendario.':'Cargando el calendario…')+'</p>';$('det').innerHTML='';return}
- const float=st.tab!=='cal'||innerWidth<=980;B.classList.toggle('sheet',!!(st.sheet&&st.sel&&float));
+ const float=st.tab!=='cal'||innerWidth<=980;B.classList.toggle('sheet',!!(st.sheet&&(st.sel||st.day)&&float));
  document.querySelectorAll('[data-tab]').forEach(b=>{if(b.tagName==='BUTTON')b.setAttribute('aria-pressed',b.dataset.tab===st.tab)});
  ['vAno','vMes','vAg'].forEach(i=>$(i).setAttribute('aria-pressed',$(i).dataset.v===st.v));
  $('vseg').hidden=st.tab!=='cal';$('find').hidden=st.tab!=='cal';$('hoy').hidden=st.tab!=='cal';$('prev').hidden=$('nxt').hidden=st.tab==='inf';$('chips').hidden=st.tab==='inf';
@@ -255,7 +256,7 @@ document.addEventListener('click',ev=>{const t=ev.target;
  if(t.classList.contains('shade')){st.sheet=false;return draw()}
  const tr=t.closest('tr[data-o]');if(tr)return open(tr.dataset.o);
  const b=t.closest('button');if(!b)return;
- if(b.hasAttribute('data-close')){const wasForm=!!st.form;st.form=null;if(wasForm&&st.sel&&!st.form){if(!(st.tab==='cal'&&innerWidth>980)){st.sheet=false}return draw()}st.sheet=false;if(!(st.tab==='cal'&&innerWidth>980))return draw();st.sel=null;return draw()}
+ if(b.hasAttribute('data-close')){if(st.day&&!st.form){st.day=null;st.sel=null;st.sheet=false;return draw()}st.day=null;const wasForm=!!st.form;st.form=null;if(wasForm&&st.sel&&!st.form){if(!(st.tab==='cal'&&innerWidth>980)){st.sheet=false}return draw()}st.sheet=false;if(!(st.tab==='cal'&&innerWidth>980))return draw();st.sel=null;return draw()}
  if(b.dataset.tab){st.sheet=false;return go(b.dataset.tab==='cal'?st.v:b.dataset.tab==='fin'?'finanzas':'informes')}
  if(b.dataset.rt){st.rt=b.dataset.rt;return draw()}
  if(b.dataset.io){st.io=b.dataset.io;return draw()}
@@ -269,8 +270,10 @@ document.addEventListener('click',ev=>{const t=ev.target;
  if(b.id==='recargar')return load();
  if(b.dataset.v)return go(b.dataset.v);
  if(b.dataset.t){st.on[b.dataset.t]=!st.on[b.dataset.t];return draw()}
- if(b.dataset.o){const e=E.find(x=>x.id===b.dataset.o);if(b.closest('.next')&&st.tab==='cal'){const d=fd(e.a<TK&&e.b>=TK?TK:e.a);st.y=d.getFullYear();st.m=d.getMonth()}return open(e.id)}
- if(b.dataset.day){const d=fd(b.dataset.day);st.y=d.getFullYear();st.m=d.getMonth();go('agenda');const h=document.getElementById('d'+b.dataset.day);if(h)h.scrollIntoView({block:'center'});return}
+ if(b.dataset.o){if(!b.closest('#det'))st.day=null;const e=E.find(x=>x.id===b.dataset.o);if(b.closest('.next')&&st.tab==='cal'){const d=fd(e.a<TK&&e.b>=TK?TK:e.a);st.y=d.getFullYear();st.m=d.getMonth()}return open(e.id)}
+ if(b.dataset.day&&(st.v==='ano'||b.classList.contains('more'))&&st.tab==='cal'){const es=on(b.dataset.day);if(!es.length)return;st.form=null;if(es.length===1){st.day=null;return open(es[0].id)}st.day=b.dataset.day;st.sel=null;st.sheet=true;draw();const a=$('det');if(a)a.scrollTop=0;return}
+ if(b.hasAttribute('data-dia')){st.sel=null;return draw()}
+ if(b.dataset.day){st.day=null;const d=fd(b.dataset.day);st.y=d.getFullYear();st.m=d.getMonth();go('agenda');const h=document.getElementById('d'+b.dataset.day);if(h)h.scrollIntoView({block:'center'});return}
  if(b.dataset.m){st.m=+b.dataset.m;return go('mes')}
  if(b.id==='prev')return shift(-1);if(b.id==='nxt')return shift(1);
  if(b.id==='hoy'){st.y=now.getFullYear();st.m=now.getMonth();return draw()}
@@ -278,7 +281,7 @@ document.addEventListener('click',ev=>{const t=ev.target;
 document.addEventListener('submit',ev=>{const id=ev.target.id;if(!['gF','fEv','fGe'].includes(id))return;ev.preventDefault();if(!EDIT)return;if(id==='gF')addApunte();if(id==='fEv')saveEvento();if(id==='fGe')saveGestion()});
 document.addEventListener('change',ev=>{const i=ev.target.id;if(i==='rM'){st.rm=+ev.target.value;draw()}if(i==='rTM'){st.rtm=ev.target.value;draw()}if(i==='rY'){st.ry=+ev.target.value;draw()}if(i==='pub'){st.pub=ev.target.value;draw()}if(i==='mod'){st.mod=ev.target.value;draw()}});
 document.addEventListener('input',ev=>{if(ev.target.id==='q'){st.q=ev.target.value.trim().toLowerCase();draw()}if(ev.target.id==='iq'){st.iq=ev.target.value.trim().toLowerCase();const p=ev.target.selectionStart;draw();const n=$('iq');n.focus();n.setSelectionRange(p,p)}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(st.sheet||st.form)){st.sheet=false;st.form=null;return draw()}if(e.target.matches('input,select')||st.tab==='inf')return;if(e.key==='ArrowLeft')shift(-1);if(e.key==='ArrowRight')shift(1)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(st.sheet||st.form||st.day)){st.sheet=false;st.form=null;if(st.day){st.day=null;st.sel=null}return draw()}if(e.target.matches('input,select')||st.tab==='inf')return;if(e.key==='ArrowLeft')shift(-1);if(e.key==='ArrowRight')shift(1)});
 addEventListener('hashchange',()=>{route();draw()});
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(draw,150)});
 function fixSt(){document.querySelectorAll('[data-st]').forEach(n=>{n.getAttribute('data-st').split(';').forEach(d=>{const k=d.indexOf(':');if(k>0)n.style.setProperty(d.slice(0,k).trim(),d.slice(k+1).trim())});n.removeAttribute('data-st')})}

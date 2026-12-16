@@ -1,4 +1,4 @@
-/* Calendario de eventos del CNG · eventos-cng 1.0.0 (16/12/2026). Diseño aprobado por Dirección (maqueta V0.8). Sin recursos externos. */
+/* Calendario de eventos del CNG · eventos-cng 1.0.1 (16/12/2026). Diseño aprobado por Dirección (maqueta V0.8). Sin recursos externos. */
 :root{color-scheme:light dark;
 --bg:light-dark(#f2f4f8,#0a1220);--paper:light-dark(#fff,#121c2e);--ink:light-dark(#0d1a2c,#eaf0f8);--mut:light-dark(#5f6b7c,#9aabc2);--line:light-dark(#e3e7ee,#1f2c42);--soft:light-dark(#f6f8fb,#0f1828);
 --navy:#0e2a52;--blue:light-dark(#1d4f9c,#7fa8e6);--gold:light-dark(#9a7a3c,#d4b575);--pos:light-dark(#1d6b45,#7fd6a4);--neg:light-dark(#b23a30,#ff8a80);
@@ -327,3 +327,6 @@ body:not([data-tab=cal]) .frm,body.sheet .frm{max-height:none}
 .top .in>div:nth-child(2) b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(min-width:701px){body.eco.in .top .cc-user{margin-left:14px}}
 @media(max-width:560px){.top .cc-user{gap:10px}.top .cc-link{font-size:12px;min-height:32px;padding:4px 0}}
+.det .volver{border:0;background:none;color:var(--blue);font-weight:600;font-size:15px;padding:4px 0;margin:0 0 6px;cursor:pointer}
+.det .dia{display:grid;gap:2px;margin-top:8px}
+.det .dia .it{grid-template-columns:48px 4px minmax(0,1fr);padding:10px 4px}
