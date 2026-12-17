@@ -211,7 +211,7 @@
   document.addEventListener('click', (e) => {
     const r = e.target.closest('[data-v10r]'); if (r) { elegir(B.res[Number(r.dataset.v10r)]); return; }
     const v = e.target.closest('[data-v10vista]'); if (v) { D.v10Vista(v.dataset.v10vista); return; }
-    const ab = e.target.closest('[data-v10abre]'); if (ab) { C.abierto[ab.dataset.v10abre] = !C.abierto[ab.dataset.v10abre]; renderCorreo(); return; }
+    const ab = e.target.closest('[data-v10abre]'); if (ab) { C.abierto[ab.dataset.v10abre] = !C.abierto[ab.dataset.v10abre]; try { D.render(); } catch (er) { renderCorreo(); } return; } // V12.10.1 (17/12/2026): «Ver los N» repinta todo, para que no se pierdan «Cerrar» (P195) ni las secciones de V11
     const f = e.target.closest('[data-v10fwd]'); if (f) { const rv = D.state.revision; const p = rv && Array.isArray(rv.pendientes_equipo) ? rv.pendientes_equipo[Number(f.dataset.v10fwd)] : null; if (p && p.enlace) D.openFwd({ equipo: true, titulo: p.asunto || 'Sin asunto', enlace: p.enlace }); return; }
     const a = e.target.closest('[data-v10ask]'); if (a) { const it = D.state.items.find((x) => x.id === a.dataset.v10ask); if (it) { const t = $('#chTxt'); if (t && !t.value) t.value = 'Sobre «' + it.titulo + '»: '; D.openChat(false); } return; }
     const m = e.target.closest('[data-v10]'); if (m) { const k = m.dataset.v10; cerrarHoja(); if (k === 'buscar') abrirBuscador(); else if (k === 'fuentes') verFuentes(); else if (k === 'tema') D.toggleTema(); else if (k === 'dospasos') { const b = document.getElementById('btnDosPasos'); if (b) b.click(); } else if (k === 'personal') $('#tabPer').click(); return; }
