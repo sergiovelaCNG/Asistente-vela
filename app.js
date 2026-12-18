@@ -2644,7 +2644,8 @@
   // No añade lecturas ni escrituras: reutiliza las funciones existentes (abrir editor, aplazar, pedir borrador, pasar al equipo, Hecho).
   window.DP10 = Object.assign(window.DP10 || {}, { sb /* P197: lectura de respuestas_clientes */, state, esc, urlOk, cng, open, daysUntil, relDate, ymd, today, hhmm, localDay, isInc, setTab,
     firmaList, vencidosEnc, misAtrasados, pendingRequest, gmStale, informeStale, buzonStale, syncHoy,
-    openEditor, openLater, openFwd, markDone, pedirCierre, cierrePedido, eqAsunto, openMailAsunto: (it, tipo) => openMail(it, tipo), openChat, renderInicio, chatSw: () => (chat && chat.sw) || null, toggleTema: () => $('#btnTema').click() });
+    openEditor, openLater, openFwd, markDone, pedirCierre, cierrePedido, eqAsunto, openMailAsunto: (it, tipo) => openMail(it, tipo), openChat, renderInicio, chatSw: () => (chat && chat.sw) || null, toggleTema: () => $('#btnTema').click(),
+    /* V13 (P224): solo lectura, para pintar el diseño V6 con las mismas reglas */ blocker, snoozed, urgency, isTorneo, isReserva, isReunion, isRecordatorio, evName, eventsOn, tareasList, encargosList, chatOn: () => chatOn(), chAbierto: () => chAbierto() });
   if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
 })();
 
