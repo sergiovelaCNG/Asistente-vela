@@ -104,7 +104,7 @@
   // ---------- tema ----------
   const mqDark = window.matchMedia('(prefers-color-scheme: dark)');
   function isDark() { const t = H.getAttribute('data-theme'); return t === 'dark' || ((!t || t === 'auto') && mqDark.matches); }
-  function syncTheme() { H.classList.toggle('v13dark', isDark()); const m = $('meta[name="theme-color"]'); if (m) m.setAttribute('content', isDark() ? '#101819' : '#f4f6f7'); }
+  function syncTheme() { H.classList.toggle('v13dark', isDark()); const m = $('meta[name="theme-color"]'); if (m) m.setAttribute('content', isDark() ? '#0d1522' : '#f3f5f9'); }
   function toggleTheme() { const next = isDark() ? 'light' : 'dark'; try { localStorage.setItem('dp6.theme', next); } catch (e) { /* */ } H.setAttribute('data-theme', next); syncTheme(); render(true); toast(next === 'dark' ? 'Modo oscuro' : 'Modo claro'); }
   new MutationObserver(syncTheme).observe(H, { attributes: true, attributeFilter: ['data-theme'] });
   mqDark.addEventListener('change', () => { syncTheme(); render(true); });
@@ -357,7 +357,7 @@
       staff = { icon: 'staff', label: 'Equipo', title: z.alerts ? cantidad(z.alerts, 'fichaje por revisar', 'fichajes por revisar') : z.inside + ' en el centro', note: (al || 'Sin avisos') + ' · ' + m.clock, a: z.alerts ? 'staffissue' : 'go:staff', attention: !!z.alerts }; }
     const c = correo();
     const mail = !c.ok ? { icon: 'mail', label: 'Correo', title: caido() ? 'No disponible' : 'Sin revisión del correo', note: caido() ? 'Sin conexión' : 'Aún sin datos de hoy', a: 'go:mail', attention: true }
-      : { icon: 'mail', label: 'Correo', title: cantidad(c.mios, 'mensaje pendiente', 'mensajes pendientes'), note: (c.borr ? cantidad(c.borr, 'borrador por revisar', 'borradores por revisar') : 'Sin borradores por revisar') + (c.viejos ? ' · ' + c.viejos + ' con más de 2 días' : ''), a: 'go:mail', attention: c.viejos > 0 };
+      : { icon: 'mail', label: 'Correo', title: cantidad(c.mios, 'mensaje pendiente', 'mensajes pendientes'), note: (c.borr ? cantidad(c.borr, 'borrador', 'borradores') : 'Sin borradores') + (c.viejos ? ' · ' + c.viejos + ' con más de 2 días' : '') + (c.equipo ? ' · ' + c.equipo + ' del equipo' : ''), a: 'go:mail', attention: c.viejos > 0 };
     const a = auditoria();
     const audit = !a.ok ? { icon: 'audit', label: 'Auditoría', title: a.error ? 'No disponible' : 'Sin leer todavía', note: 'Caddy Master · control interno', a: 'go:audit' }
       : { icon: 'audit', label: 'Auditoría', title: a.pend ? cantidad(a.pend, 'caso por revisar', 'casos por revisar') : a.casos ? 'Todos con anotación' : 'Sin casos abiertos', note: (a.evaluado === false ? 'NO EVALUADA · ' : '') + (a.fecha ? 'Control del ' + a.fecha : 'Caddy Master'), a: 'go:audit', attention: a.pend > 0 || a.evaluado === false };
@@ -369,17 +369,23 @@
   function bloqueArea(k, x) {
     return btn(x.a, '<span class="top5">' + icon(x.icon, 17) + '<span>' + esc(x.label) + '</span>' + icon('right', 15, 'go5') + '</span><strong>' + esc(x.title) + '</strong><small>' + esc(x.note) + '</small>', 'area5' + (x.attention ? ' needs5' : '') + ' unit5-' + k);
   }
+  // Acciones del asistente por estado (en curso, para confirmar…): las mismas pastillas del Inicio anterior (#hAcc de app.js).
+  function accAsistente() {
+    const h = $('#hAcc'); if (!h || h.hidden) return '';
+    const b = [...h.querySelectorAll('[data-v9g]')]; if (!b.length) return '';
+    return '<div class="v13acc"><span>Asistente</span>' + b.map((x) => '<button type="button" data-v6a="acc:' + esc(x.dataset.v9g) + '">' + esc(x.textContent.trim()) + '</button>').join('') + '</div>';
+  }
   function pageHome() {
     const P5 = prioridades(), C5 = citas(), res = estadoInicio(), vis = portada();
     const primera = C5[0]; const agLink = 'go:agenda';
-    return '<div class="arView desk5">' + hero(false) +
+    return '<div class="arView desk5">' + hero(false) + accAsistente() +
       '<section class="card status5"><div class="line heading5"><h2>El centro de un vistazo</h2>' + btn('layout5', icon('tune5', 16) + 'Personalizar', 'textbtn edit5') + '</div>' +
       '<div class="areas5 size5-' + vis.length + '">' + vis.map((k) => bloqueArea(k, res[k])).join('') + '</div></section>' +
       '<div class="topRow5"><section class="card focus5"><div class="line heading5"><h2>Tus prioridades</h2>' + navLink('go:tasks', P5.length > 3 ? 'Ver los ' + P5.length : 'Ver asuntos') + '</div>' +
       '<div class="rows5">' + (P5.slice(0, 3).map(lineaAsunto).join('') || '<div class="nothing5">' + icon(caido() ? 'info' : 'check', 24) + '<strong>' + (caido() ? 'Asuntos no disponibles · sin conexión' : S.loaded ? 'Sin asuntos pendientes' : 'Cargando…') + '</strong>' + navLink('newtask', 'Crear asunto') + '</div>') + '</div></section>' +
       '<section class="card timing5"><div class="line heading5"><h2>Próximas citas</h2>' + navLink(agLink, 'Ver agenda') + '</div>' +
       '<div class="rows5 next5">' + (C5.slice(0, 3).map(lineaCita).join('') || '<div class="nothing5">' + icon('agenda', 22) + '<strong>' + (caido() ? 'Agenda no disponible · sin conexión' : S.loaded ? 'Sin próximas citas' : 'Cargando…') + '</strong>' + navLink('go:agenda', 'Ver agenda') + '</div>') + '</div></section></div>' +
-      '<div class="end5">' + btn('sources', icon('info', 15) + '<span>Datos de ' + esc(new Date().toLocaleDateString('es-ES', { timeZone: TZ, day: 'numeric', month: 'short' })) + ' · <b>Fuentes y horas</b></span>', 'row sm') + btn('daily', icon('agenda', 15) + ' Resumen de la jornada', 'row sm') + '</div>' + (primera ? '' : '') + '</div>';
+      '<div class="end5">' + btn('sources', icon('info', 15) + '<span>Datos de ' + esc(new Date().toLocaleDateString('es-ES', { timeZone: TZ, day: 'numeric', month: 'short' })) + ' · <b>Fuentes y horas</b></span>', 'row sm') + btn('cambios', icon('alert', 15) + ' Desde ayer', 'row sm') + btn('daily', icon('agenda', 15) + ' Resumen de la jornada', 'row sm') + '</div>' + (primera ? '' : '') + '</div>';
   }
   function ajustesInicio(accion) {
     const res = estadoInicio();
@@ -718,6 +724,7 @@
       case 'sources': return fuentesPanel();
       case 'daily': return dailyPanel();
       case 'cambios': return cambiosPanel();
+      case 'acc': { const x = $('#hAcc [data-v9g="' + CSS.escape(b) + '"]'); if (x) x.click(); return; }
       case 'report4': return report4();
       case 'clients4': return clients4();
       case 'mailteam': close(); go('mail'); try { if (D.v10Vista) D.v10Vista('equipo'); } catch (e) { /* */ } return;
@@ -776,7 +783,7 @@
   setInterval(() => {
     if (!cont || document.hidden) return;
     const A = window.DP211 || {}, E = S.eus || {};
-    const f = [A.leido, A.at, (A.anot || []).length, A.error, E.cargado, E.at, (E.filas || []).length, E.error, JSON.stringify(S.campoParte || null).length, S.loaded].join('|');
+    const f = [A.leido, A.at, (A.anot || []).length, A.error, E.cargado, E.at, (E.filas || []).length, E.error, JSON.stringify(S.campoParte || null).length, S.loaded, ($('#hAcc') || {}).textContent].join('|');
     if (f !== firma) { firma = f; if (!layer.firstChild) { pintado = ''; render(true); } }
   }, 1500);
   window.DP13 = { V, render, go, act, prioridades, estadoInicio, teamModel, ventasHoy };

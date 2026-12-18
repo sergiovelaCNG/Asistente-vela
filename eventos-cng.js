@@ -65,9 +65,12 @@ async function load(){const api=window.CNGCalendarioCompartido;if(!api||!api.sb|
 const ym=e=>e.a.slice(0,7);
 let st={tab:'cal',v:'mes',y:now.getFullYear(),m:now.getMonth(),on:Object.fromEntries(TK0.map(k=>[k,true])),q:'',pub:'',mod:'',sel:null,sheet:false,rt:'torneos',rtm:'',rm:now.getMonth(),ry:now.getFullYear(),iq:'',io:'fecha'};
 try{const s=JSON.parse(localStorage.getItem('cng-eventos')||'{}');if(s.on)st.on={...st.on,...s.on};if(s.v)st.v=s.v}catch(e){}
+/* V13 (P224): en el móvil la vista por defecto es Agenda (lista legible); se recuerda aparte la elegida en el móvil. */
+const MOVIL=window.matchMedia&&matchMedia('(max-width:600px)').matches;
+if(MOVIL){try{const m=localStorage.getItem('cng-eventos-movil');st.v=m==='mes'||m==='ano'||m==='agenda'?m:'agenda'}catch(e){st.v='agenda'}}
 const routes={ano:['cal','ano'],mes:['cal','mes'],agenda:['cal','agenda'],finanzas:['fin'],informes:['inf']};
 function route(){const h=routes[location.hash.slice(1)];if(h){st.tab=h[0];if(h[1])st.v=h[1]}}route();
-const save=()=>{try{localStorage.setItem('cng-eventos',JSON.stringify({on:st.on,v:st.v}))}catch(e){}};
+const save=()=>{try{const prev=JSON.parse(localStorage.getItem('cng-eventos')||'{}');localStorage.setItem('cng-eventos',JSON.stringify({on:st.on,v:MOVIL?(prev.v||'mes'):st.v}));if(MOVIL)localStorage.setItem('cng-eventos-movil',st.v)}catch(e){}};
 const vis=e=>st.on[e.t]&&(!st.q||(e.n+' '+e.l+' '+(e.sub||'')).toLowerCase().includes(st.q))&&(!st.pub||(st.pub==='pub'?e.pub:!e.pub))&&(!st.mod||e.t!=='torneo'||e.sub===st.mod||(st.mod==='ab'&&(e.sub===AP||e.sub===AE)));
 const on=k=>E.filter(e=>vis(e)&&e.a<=k&&e.b>=k).sort((x,y)=>(y.b>y.a)-(x.b>x.a)||TK0.indexOf(x.t)-TK0.indexOf(y.t)||x.h.localeCompare(y.h));
 const kind=e=>'<span class="kind" data-st="--c:'+T[e.t].c+'"><i></i>'+esc(T[e.t].n)+(e.t==='torneo'?' · '+esc(e.sub):'')+'</span>';

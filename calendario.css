@@ -34,9 +34,16 @@ form input { font: inherit; font-size: 16px; padding: 12px; border: 1px solid va
 @media print { .cc-bar, .cc-foot, .cc-login, .cc-pwd { display: none !important; } body { background: #fff; } #cngLiveCalendar { padding: 0; } }
 /* 1.1.0 (V12.10): dentro de Despacho (calendario.html?en=despacho) la sesión es la de Despacho: sin usuario, salida, formulario de acceso ni pie. */
 body.en-despacho .cc-user, body.en-despacho .cc-foot, body.en-despacho #ccLoginForm, body.en-despacho header.top img { display: none !important; }
-/* V13 (P224, 18/12/2026): dentro de Despacho, el calendario adopta la paleta y la letra de la maqueta V6. La página compartible no cambia. */
+/* V13 (P224, 18/12/2026): dentro de Despacho, el calendario usa la letra de Despacho (azul CNG de siempre). La página compartible no cambia. */
 @font-face { font-family: Inter; src: url(fonts/inter-100-500.woff) format("woff"); font-weight: 100 500; font-display: swap; }
 @font-face { font-family: Inter; src: url(fonts/inter-501-900.woff) format("woff"); font-weight: 501 900; font-display: swap; }
-body.en-despacho { --navy: #104e43; --blue: light-dark(#126556, #86d3bc); --bg: light-dark(#f4f6f7, #101819); --paper: light-dark(#fff, #1a2527); --line: light-dark(#e4e9e9, #2e4144); --soft: light-dark(#f3f6f6, #212f32);
-  font-family: -apple-system, BlinkMacSystemFont, Inter, "Segoe UI", sans-serif; letter-spacing: -.02em; }
+body.en-despacho { font-family: -apple-system, BlinkMacSystemFont, Inter, "Segoe UI", sans-serif; letter-spacing: -.02em; }
 body.en-despacho h1, body.en-despacho h2, body.en-despacho h3 { font-family: -apple-system, BlinkMacSystemFont, Inter, "Segoe UI", sans-serif; font-weight: 650; letter-spacing: -.035em; }
+/* V13: dentro de Despacho sobra la franja azul con el nombre (Despacho ya lo muestra) y en el móvil se compacta la cabecera. */
+body.en-despacho header.top { display: none; }
+body.en-despacho .ttl h1 { font-family: "Newsreader", Georgia, serif; font-weight: 500; letter-spacing: -.015em; }
+@media (max-width: 600px) {
+  body.en-despacho .ttl h1 { font-size: 22px; white-space: nowrap; margin-right: 2px; }
+  body.en-despacho .ttl .hoy { padding: 0 11px; }
+  body.en-despacho .ttl button { width: 36px; height: 36px; }
+}

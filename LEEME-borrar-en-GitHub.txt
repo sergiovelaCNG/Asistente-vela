@@ -1,0 +1,1 @@
+Nada que borrar en GitHub: V13.0 no elimina ficheros del repositorio (la foto y el escudo van dentro de v13.css).
