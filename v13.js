@@ -963,7 +963,8 @@
       case 'close': return close();
       case 'theme': return toggleTheme();
       case 'search': close(); return legacyClick('#v10Buscar');
-      case 'ask': close(); return legacyClick('#orb');
+      // V13.2.1: el botón Asistente abre la conversación para escribir (como #hAsist); el dictado queda en el micrófono del panel.
+      case 'ask': close(); return legacyClick($('#hAsist') ? '#hAsist' : '#orb');
       case 'alerts': return avisosPanel();
       case 'prefs': return prefsPanel();
       case 'profile': return profilePanel();

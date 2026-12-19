@@ -2114,7 +2114,7 @@
   });
   function chMandar() { const t = $('#chTxt').value.trim(); if (!t) return; chStopMic(); $('#chTxt').value = ''; $('#chTxt').placeholder = 'Escribe o dicta…'; chAlto(); try { localStorage.removeItem('dp.chat'); } catch (e) {} chatEnviar(t); }
   $('#chEnviar').addEventListener('click', chMandar);
-  $('#chTxt').addEventListener('input', () => { chAlto(); try { localStorage.setItem('dp.chat', $('#chTxt').value); } catch (e) {} });
+  $('#chTxt').addEventListener('input', (ev) => { if (chat.rec && ev.isTrusted) chStopMic(); /* V13.2.1: si escribe a mano, el dictado se para y no le pisa el texto */ chAlto(); try { localStorage.setItem('dp.chat', $('#chTxt').value); } catch (e) {} });
   $('#chTxt').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); chMandar(); } });
   $('#chCerrar').addEventListener('click', closeChat);
   $('#chSolo').addEventListener('click', () => { const t = $('#chTxt').value; closeChat(); openSoltar(false); if (t && !$('#suelta').value) { $('#suelta').value = t; $('#chTxt').value = ''; } });
