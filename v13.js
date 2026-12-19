@@ -245,11 +245,39 @@
   // ---------- torneos (competiciones, Agente de Torneos) ----------
   // Mismo rótulo que la ficha del Agente de Torneos (app.js EUS_COD).
   const EUS_COD = { P: 'Propio CNG', F: 'Federación', PO: 'Pool', PR: 'Profesional', PB: 'Pruebas RFEG', A: 'Amateur', AB: 'Abierto', B: 'Benéfico' };
-  function proximoTorneo() {
-    const E = S.eus; if (!E || !E.cargado) return { ok: false };
-    const hoy = hoyYmd();
-    const L = (E.filas || []).filter((c) => c.cuenta_torneo !== false && c.fecha_fin >= hoy && !/cancel|anulad|aplazad/i.test(c.estado || '')).sort((a, b) => String(a.fecha_inicio).localeCompare(String(b.fecha_inicio)));
-    return { ok: true, c: L[0] || null, mismoDia: L[0] ? L.filter((c) => c.fecha_inicio === L[0].fecha_inicio).length : 0, decisiones: ((E.estado && E.estado.alertas) || []).filter((x) => x.nivel === 'decision').length };
+  // P226 (19/12/2026 · Sr. Vela): la ACTIVIDAD OPERATIVA de Inicio no es el RECUENTO ESTADÍSTICO del Agente de Torneos.
+  // `cuenta_torneo` solo decide si una competición computa como torneo (lo calcula el Agente de Torneos); aquí no se usa para
+  // ocultar nada: un Pool privado del día ocupa el campo y debe verse. Se excluyen solo las canceladas, anuladas o aplazadas
+  // (salen aparte como aviso). Fechas como texto AAAA-MM-DD en hora de Madrid; «hoy» = fecha_inicio <= hoy <= fecha_fin.
+  // Que una competición sea de hoy no significa que esté en curso: solo se dice «programada para hoy» y su estado tal como consta.
+  const MOD = { P: 'Propio CNG', F: 'Federativo', PO: 'Pool privado', PR: 'Profesional', PB: 'Pruebas RFEG', A: 'Amateur', AB: 'Abierto', B: 'Benéfico' };
+  const CAT = { TORNEO: 'Torneo', POOL: 'Pool', INTERCLUBES: 'Interclubes', SIN_CODIGO: 'Sin código' };
+  const modalidad = (c) => MOD[c.codigo] || CAT[c.categoria] || (c.codigo ? 'Código ' + c.codigo : 'Sin modalidad');
+  const NOVALE = /cancel|anulad|aplazad|suspend/i;
+  function nombreTorneo(c) {
+    let n = String(c.nombre_oficial || c.nombre || 'Competición').trim();
+    if (!c.nombre_oficial && c.codigo) n = n.replace(new RegExp('^' + c.codigo.replace(/[^A-Z]/gi, '') + '\\s+', 'i'), '');
+    return cap(n);
+  }
+  function agendaTorneos() {
+    const E = S.eus; if (!E || !E.cargado) return { ok: false, error: E && E.error };
+    if (E.error) return { ok: false, error: E.error };
+    const hoy = hoyYmd(), man = addYmd(hoy, 1);
+    const fin = (c) => c.fecha_fin || c.fecha_inicio;
+    const vivas = (E.filas || []).filter((c) => c && c.fecha_inicio && fin(c) >= hoy).sort((a, b) => String(a.fecha_inicio).localeCompare(String(b.fecha_inicio)) || String(a.salida || '').localeCompare(String(b.salida || '')));
+    const act = vivas.filter((c) => !NOVALE.test(c.estado || '')), caidas = vivas.filter((c) => NOVALE.test(c.estado || '') && c.fecha_inicio <= addYmd(hoy, 14));
+    const en = (d) => act.filter((c) => c.fecha_inicio <= d && d <= fin(c));
+    const H = en(hoy), M = en(man).filter((c) => !H.includes(c)), Px = act.filter((c) => c.fecha_inicio > man);
+    const dec = ((E.estado && E.estado.alertas) || []).filter((x) => x.nivel === 'decision');
+    return { ok: true, hoy: H, manana: M, prox: Px, caidas, decisiones: dec.length, dec, at: E.at };
+  }
+  // Compatibilidad: avisos y otros usos piden el «siguiente» evento operativo.
+  function proximoTorneo() { const t = agendaTorneos(); if (!t.ok) return t; const c = t.hoy[0] || t.manana[0] || t.prox[0] || null; return Object.assign(t, { c }); }
+  function diaTorneo(c) {
+    const hoy = hoyYmd(), f = c.fecha_fin || c.fecha_inicio;
+    if (c.fecha_inicio <= hoy && hoy <= f) { if (f === c.fecha_inicio) return 'Hoy'; const n = Math.round((new Date(hoy) - new Date(c.fecha_inicio)) / 864e5) + 1, t = Math.round((new Date(f) - new Date(c.fecha_inicio)) / 864e5) + 1; return 'Hoy · día ' + n + ' de ' + t; }
+    if (c.fecha_inicio === addYmd(hoy, 1)) return 'Mañana';
+    return cap(shortDay(c.fecha_inicio));
   }
 
   // ---------- turnos y fichajes (GolfManager · D4 P81/P196). Un turno previsto nunca se presenta como presencia confirmada. ----------
@@ -342,32 +370,35 @@
     const golfT = unidad(u && u.hoy, 'Golf', 'reservas'), golfH = unidad(u && u.hoy_hechas, 'Golf', 'reservas') ?? (golfT !== null ? 0 : null);
     const escT = unidad(u && u.hoy, 'Escuela', 'reservas'), escH = unidad(u && u.hoy_hechas, 'Escuela', 'reservas') ?? (escT !== null ? 0 : null);
     const hv = vivoHora();
-    const field = d ? { icon: 'golf', label: 'Campo y escuela', title: golfT === null ? 'Golf: ' + ND.toLowerCase() : cantidad(Math.max(0, golfT - golfH), 'jugador por salir', 'jugadores por salir'), note: (escT === null ? 'Clases: no disponible' : cantidad(Math.max(0, escT - escH), 'clase pendiente', 'clases pendientes')) + ' · ' + hv, a: 'go:field' }
-      : { icon: 'golf', label: 'Campo y escuela', title: 'Sin actualizar', note: 'GolfManager sin lectura de hoy', a: 'go:field', attention: true };
-    const t = proximoTorneo();
-    const tournaments = (S.eus && S.eus.error) ? { icon: 'tournaments', label: 'Torneos', title: 'No disponible', note: 'Lectura de competiciones fallida', a: 'go:tournaments', attention: true }
-      : !t.ok ? { icon: 'tournaments', label: 'Torneos', title: 'Cargando calendario…', note: 'Competiciones del CNG', a: 'go:tournaments' }
-      : t.c ? { icon: 'tournaments', label: 'Torneos', title: t.c.nombre || t.c.nombre_oficial || 'Torneo', note: cap(shortDay(t.c.fecha_inicio)) + (t.mismoDia > 1 ? ' · ' + t.mismoDia + ' torneos' : t.c.codigo ? ' · ' + (EUS_COD[t.c.codigo] || t.c.codigo) : '') + (t.decisiones ? ' · ' + cantidad(t.decisiones, 'decisión', 'decisiones') : ''), a: 'go:tournaments', attention: !!t.decisiones }
-        : { icon: 'tournaments', label: 'Torneos', title: 'Sin fecha próxima', note: 'Ver planificación', a: 'go:tournaments' };
+    const field = d ? { icon: 'golf', label: 'Campo y escuela', title: golfT === null ? 'Golf: ' + ND.toLowerCase() : cantidad(Math.max(0, golfT - golfH), 'salida pendiente', 'salidas pendientes'), note: (escT === null ? 'Clases: no disponible' : cantidad(Math.max(0, escT - escH), 'clase pendiente', 'clases pendientes')) + ' · ' + hv, a: 'p:field' }
+      : { icon: 'golf', label: 'Campo y escuela', title: 'Sin actualizar', note: 'GolfManager sin lectura de hoy', a: 'p:field', attention: true };
+    const t = agendaTorneos();
+    const nom = (L) => L.length === 1 ? nombreTorneo(L[0]) : cantidad(L.length, 'evento', 'eventos');
+    const tournaments = t.error ? { icon: 'tournaments', label: 'Torneos', title: 'No disponible', note: 'Lectura de competiciones fallida', a: 'p:tournaments', attention: true }
+      : !t.ok ? { icon: 'tournaments', label: 'Torneos', title: 'Cargando calendario…', note: 'Competiciones del CNG', a: 'p:tournaments' }
+      : t.hoy.length ? { icon: 'tournaments', label: 'Torneos', title: nom(t.hoy), note: (t.hoy.length === 1 ? diaTorneo(t.hoy[0]) + ' · ' + modalidad(t.hoy[0]) : 'Hoy · ' + t.hoy.map(nombreTorneo).join(', ')) + (t.manana.length ? ' · Mañana: ' + nom(t.manana) : '') + (t.decisiones ? ' · ' + cantidad(t.decisiones, 'decisión', 'decisiones') : ''), a: 'p:tournaments', attention: !!t.decisiones, tag: 'Hoy' }
+      : t.manana.length ? { icon: 'tournaments', label: 'Torneos', title: nom(t.manana), note: 'Mañana · ' + (t.manana.length === 1 ? modalidad(t.manana[0]) : t.manana.map(nombreTorneo).join(', ')) + ' · Hoy sin competiciones' + (t.decisiones ? ' · ' + cantidad(t.decisiones, 'decisión', 'decisiones') : ''), a: 'p:tournaments', attention: !!t.decisiones }
+      : t.prox.length ? { icon: 'tournaments', label: 'Torneos', title: nombreTorneo(t.prox[0]), note: cap(shortDay(t.prox[0].fecha_inicio)) + ' · ' + modalidad(t.prox[0]) + (t.decisiones ? ' · ' + cantidad(t.decisiones, 'decisión', 'decisiones') : ''), a: 'p:tournaments', attention: !!t.decisiones }
+        : { icon: 'tournaments', label: 'Torneos', title: 'Sin fechas próximas', note: 'Ver el calendario de eventos', a: 'p:tournaments' };
     const m = teamModel('hoy');
     let staff;
-    if (!m) staff = { icon: 'staff', label: 'Equipo', title: 'Turnos no disponibles', note: 'Sin lectura válida del cuadrante', a: 'go:staff', attention: true };
-    else if (!m.read) staff = { icon: 'staff', label: 'Equipo', title: 'Fichajes no disponibles', note: 'Solo cuadrante · ' + cantidad(totals(m.items).all, 'turno', 'turnos'), a: 'go:staff', attention: true };
+    if (!m) staff = { icon: 'staff', label: 'Equipo', title: 'Turnos no disponibles', note: 'Sin lectura válida del cuadrante', a: 'p:staff', attention: true };
+    else if (!m.read) staff = { icon: 'staff', label: 'Equipo', title: 'Fichajes no disponibles', note: 'Solo cuadrante · ' + cantidad(totals(m.items).all, 'turno', 'turnos'), a: 'p:staff', attention: true };
     else { const z = totals(m.items); const al = [z.missing ? z.missing + ' sin fichar' : '', z.late ? cantidad(z.late, 'retraso', 'retrasos') : '', z.review ? z.review + ' por comprobar' : '', z.absent ? cantidad(z.absent, 'ausencia', 'ausencias') : ''].filter(Boolean).join(' · ');
-      staff = { icon: 'staff', label: 'Equipo', title: z.alerts ? cantidad(z.alerts, 'fichaje por revisar', 'fichajes por revisar') : z.inside + ' en el centro', note: (al || 'Sin avisos') + ' · ' + m.clock, a: z.alerts ? 'staffissue' : 'go:staff', attention: !!z.alerts }; }
+      staff = { icon: 'staff', label: 'Equipo', title: z.alerts ? cantidad(z.alerts, 'fichaje por revisar', 'fichajes por revisar') : z.inside + ' en el centro', note: (al || 'Sin avisos') + ' · ' + m.clock, a: 'p:staff', attention: !!z.alerts }; }
     const c = correo();
-    const mail = !c.ok ? { icon: 'mail', label: 'Correo', title: caido() ? 'No disponible' : 'Sin revisión del correo', note: caido() ? 'Sin conexión' : 'Aún sin datos de hoy', a: 'go:mail', attention: true }
-      : { icon: 'mail', label: 'Correo', title: cantidad(c.mios, 'mensaje pendiente', 'mensajes pendientes'), note: (c.borr ? cantidad(c.borr, 'borrador', 'borradores') : 'Sin borradores') + (c.viejos ? ' · ' + c.viejos + ' con más de 2 días' : '') + (c.equipo ? ' · ' + c.equipo + ' del equipo' : ''), a: 'go:mail', attention: c.viejos > 0 };
+    const mail = !c.ok ? { icon: 'mail', label: 'Correo', title: caido() ? 'No disponible' : 'Sin revisión del correo', note: caido() ? 'Sin conexión' : 'Aún sin datos de hoy', a: 'p:mail', attention: true }
+      : { icon: 'mail', label: 'Correo', title: cantidad(c.mios, 'mensaje pendiente', 'mensajes pendientes'), note: (c.borr ? cantidad(c.borr, 'borrador', 'borradores') : 'Sin borradores') + (c.viejos ? ' · ' + c.viejos + ' con más de 2 días' : '') + (c.equipo ? ' · ' + c.equipo + ' del equipo' : ''), a: 'p:mail', attention: c.viejos > 0 };
     const a = auditoria();
-    const audit = !a.ok ? { icon: 'audit', label: 'Auditoría', title: a.error ? 'No disponible' : 'Sin leer todavía', note: 'Caddy Master · control interno', a: 'go:audit' }
-      : { icon: 'audit', label: 'Auditoría', title: a.pend ? cantidad(a.pend, 'caso por revisar', 'casos por revisar') : a.casos ? 'Todos con anotación' : 'Sin casos abiertos', note: (a.evaluado === false ? 'NO EVALUADA · ' : '') + (a.fecha ? 'Control del ' + a.fecha : 'Caddy Master'), a: 'go:audit', attention: a.pend > 0 || a.evaluado === false };
+    const audit = !a.ok ? { icon: 'audit', label: 'Auditoría', title: a.error ? 'No disponible' : 'Sin leer todavía', note: 'Caddy Master · control interno', a: 'p:audit' }
+      : { icon: 'audit', label: 'Auditoría', title: a.pend ? cantidad(a.pend, 'caso por revisar', 'casos por revisar') : a.casos ? 'Todos con anotación' : 'Sin casos abiertos', note: (a.evaluado === false ? 'NO EVALUADA · ' : '') + (a.fecha ? 'Control del ' + a.fecha : 'Caddy Master'), a: 'p:audit', attention: a.pend > 0 || a.evaluado === false };
     const vh = ventasHoy();
-    const sales = vh ? { icon: 'euro', label: 'Ventas', title: money(vh.total), note: 'Con IVA · corte ' + vivoHora() + (vh.completo === false ? ' · incompleto' : ''), a: 'sales' }
-      : { icon: 'euro', label: 'Ventas', title: d ? ND : 'Sin actualizar', note: 'Ventas de hoy de GolfManager', a: 'sales', attention: true };
+    const sales = vh ? { icon: 'euro', label: 'Ventas', title: money(vh.total), note: 'Con IVA · corte ' + vivoHora() + (vh.completo === false ? ' · incompleto' : ''), a: 'p:sales' }
+      : { icon: 'euro', label: 'Ventas', title: d ? ND : 'Sin actualizar', note: 'Ventas de hoy de GolfManager', a: 'p:sales', attention: true };
     return { field, tournaments, staff, mail, audit, sales };
   }
   function bloqueArea(k, x) {
-    return btn(x.a, '<span class="top5">' + icon(x.icon, 17) + '<span>' + esc(x.label) + '</span>' + icon('right', 15, 'go5') + '</span><strong>' + esc(x.title) + '</strong><small>' + esc(x.note) + '</small>', 'area5' + (x.attention ? ' needs5' : '') + ' unit5-' + k);
+    return btn(x.a, '<span class="top5">' + icon(x.icon, 17) + '<span>' + esc(x.label) + '</span>' + (x.tag ? '<em class="tag5">' + esc(x.tag) + '</em>' : '') + icon('right', 15, 'go5') + '</span><strong>' + esc(x.title) + '</strong><small>' + esc(x.note) + '</small>', 'area5' + (x.attention ? ' needs5' : '') + ' unit5-' + k);
   }
   // Acciones del asistente por estado (en curso, para confirmar…): las mismas pastillas del Inicio anterior (#hAcc de app.js).
   function accAsistente() {
@@ -420,22 +451,242 @@
       (c.sinParte ? info('Parte no recibido', c.aviso || 'El informe no localizó el parte de hoy.') : '') + (c.nota ? info('Nota del parte', c.nota) : '') +
       list([['Posición de bandera', c.bandera || 'Sin dato'], ['Velocidad de green', c.green || 'Sin dato'], ['Buggies', lowBug(c.buggies).replace(/^Buggies /, '') || 'Sin dato']].concat(inst)) +
       (ci && (ci.semaforo || ci.puntos) ? info('Informe de Dirección', [ci.semaforo ? 'Campo ' + cap(String(ci.semaforo).toLowerCase()) : '', typeof ci.puntos === 'number' ? ci.puntos + '/100' : '', ci.tendencia ? cap(ci.tendencia) : ''].filter(Boolean).join(' · ') + '. Lectura del Informe Diario de las ' + ((sy && sy.informe_hora) || '—') + '.') : '') +
-      '<small>El parte indica las condiciones de circulación. La disponibilidad de buggies se consulta en recepción.</small>' + (c.enlace ? '<a class="!v13link" href="' + esc(D.urlOk(c.enlace)) + '" target="_blank" rel="noopener">Abrir el parte original</a>' : '') + primary('go:field', 'Ir a Campo'));
+      '<small>El parte indica las condiciones de circulación. La disponibilidad de buggies se consulta en recepción.</small>' + (c.enlace ? '<a class="v13link" href="' + esc(D.urlOk(c.enlace)) + '" target="_blank" rel="noopener">Abrir el parte original</a>' : '') + primary('go:field', 'Ir a Campo'));
+  }
+  // ---------- P226 · paneles de «El centro de un vistazo» (maqueta Despacho-CNG-Inicio-Ventas, 19/12/2026) ----------
+  // Estructura común: cabecera con el indicador principal, fecha y hora → lo esencial → desglose visual → avisos →
+  // información complementaria → explicación técnica plegada → acceso a la sección completa. Todo con código y con los datos
+  // ya cargados; abrir un panel no llama a la IA. Lo que no tiene fuente se dice; nunca se pinta un cero en su lugar.
+  const chip7 = ([t, tone]) => '<span class="p7chip ' + (tone || 'info') + '">' + icon(tone === 'ok' ? 'check' : tone === 'warn' || tone === 'bad' ? 'alert' : 'info', 13) + esc(t) + '</span>';
+  const top7 = (o) => '<header class="p7top"><p class="p7eyebrow">' + esc(o.eyebrow) + '</p><p class="p7big ' + (o.tone || '') + '">' + esc(o.big) + '</p>' + (o.sub ? '<p class="p7sub">' + esc(o.sub) + '</p>' : '') + (o.chips && o.chips.length ? '<div class="p7chips">' + o.chips.map(chip7).join('') + '</div>' : '') + '</header>';
+  const sec7 = (title, body, extra) => body ? '<section class="p7sec"><div class="p7sechead"><h3>' + esc(title) + '</h3>' + (extra || '') + '</div>' + body + '</section>' : '';
+  const fold7 = (title, body) => body ? '<details class="p7fold"><summary><span>' + esc(title) + '</span>' + icon('right', 15, 'p7chev') + '</summary><div class="p7foldbody">' + body + '</div></details>' : '';
+  const kv7 = (rows) => '<div class="p7kv">' + rows.filter(Boolean).map(([t, v, tone]) => '<div class="p7kvrow"><span>' + esc(t) + '</span><b class="' + (tone || '') + '">' + esc(v) + '</b></div>').join('') + '</div>';
+  const tiles7 = (L) => '<div class="p7tiles">' + L.filter(Boolean).map(([lab, val, sub, tone]) => '<div class="p7tile ' + (tone || '') + '"><span>' + esc(lab) + '</span><b>' + esc(val) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div>').join('') + '</div>';
+  const note7 = (html, tone) => '<p class="p7note ' + (tone || '') + '">' + html + '</p>';
+  const pct7 = (a, b) => b > 0 ? Math.max(0, Math.min(100, a / b * 100)) : 0;
+  function prog7(lab, done, tot, sub, doneTxt) {
+    if (tot === null || tot === undefined) return kv7([[lab, ND]]);
+    return '<div class="p7prog"><div class="p7proghead"><span>' + esc(lab) + '</span><b>' + digits(Math.max(0, tot - done)) + ' <em>pendientes de ' + digits(tot) + '</em></b></div><span class="p7track" aria-hidden="true"><i style="width:' + pct7(done, tot).toFixed(1) + '%"></i></span>' +
+      '<small>' + esc((doneTxt || 'Ya pasadas') + ': ' + digits(done) + (sub ? ' · ' + sub : '')) + '</small></div>';
+  }
+  // Barras con eje común: positivas a la derecha, negativas a la izquierda, misma escala en los dos sentidos.
+  function ledger7(rows, fmt, opts) {
+    opts = opts || {};
+    if (!rows.length) return '';
+    const max = Math.max.apply(null, rows.map((r) => Math.abs(r[1]))) || 1, neg = rows.some((r) => r[1] < 0);
+    const ax = neg ? 50 : 0, span = (neg ? 50 : 100) * 0.96;
+    return '<div class="p7ledger' + (V.bars === false ? ' nobars' : '') + (neg ? ' hasneg' : '') + '">' + rows.map(([l, v, ex, tone]) =>
+      '<div class="p7lrow' + (v < 0 ? ' neg' : '') + (tone ? ' ' + tone : '') + '"><span class="p7lname">' + esc(l) + (ex ? '<em>' + esc(ex) + '</em>' : '') + '</span>' +
+      '<span class="p7plot" aria-hidden="true">' + (neg ? '<i class="p7axis" style="left:' + ax + '%"></i>' : '') + '<i class="p7bar" style="' + (v < 0 ? 'right:' + (100 - ax) : 'left:' + ax) + '%;width:' + (Math.abs(v) / max * span).toFixed(2) + '%"></i></span>' +
+      '<b>' + esc(fmt(v)) + '</b></div>').join('') + (opts.total ? '<div class="p7ltotal"><span>' + esc(opts.total[0]) + '</span><b>' + esc(opts.total[1]) + '</b></div>' : '') + '</div>';
+  }
+  const barsBtn = () => btn('bars', V.bars === false ? 'Mostrar barras' : 'Ocultar barras', 'p7switch');
+  const dm = (d) => d ? d.slice(8, 10) + '/' + d.slice(5, 7) : '';
+  const cents = (n) => Math.round(Number(n) * 100);
+
+  // ---------- VENTAS ----------
+  const FAM = { 'GREEN FEES': 'Green fees', 'TIENDA NUEVA': 'Tienda', 'SERVICIOS': 'Servicios', 'ESCUELA': 'Escuela', 'GOURMET': 'Gourmet', 'BONOS GREENFEES': 'Bonos de green fees', 'OTRAS': 'Otras', 'RECARGAS': 'Recargas' };
+  const famTxt = (k) => FAM[k] || cap(String(k).toLowerCase());
+  function ventasModelo() {
+    const vh = ventasHoy(); if (!vh) return null;
+    const pf = vh.por_familia && typeof vh.por_familia === 'object' ? vh.por_familia : null;
+    const fam = pf ? Object.entries(pf).filter((x) => typeof x[1] === 'number' && isFinite(x[1])).sort((a, b) => b[1] - a[1]) : [];
+    const suma = fam.reduce((a, [, v]) => a + cents(v), 0), tot = cents(vh.total), completo = vh.completo !== false;
+    const raras = pf ? Object.values(pf).filter((v) => typeof v !== 'number' || !isFinite(v)).length : 0;
+    const check = !fam.length ? ['El desglose por familia no viene en esta lectura', 'warn', 'sin']
+      : !completo || raras ? ['Desglose incompleto: no se puede validar contra el total', 'warn', 'incompleto']
+      : suma === tot ? ['El desglose coincide con el total', 'ok', 'ok']
+      : ['Diferencia de ' + importe((tot - suma) / 100) + ' entre las familias y el total · requiere revisión', 'bad', 'dif'];
+    return { vh, fam, suma, tot, completo, check };
   }
   function salesPanel() {
-    const vh = ventasHoy(), sy = syncHoy(), ng = sy && sy.negocio;
-    const fam = vh && vh.por_familia && typeof vh.por_familia === 'object' ? Object.entries(vh.por_familia).filter((x) => typeof x[1] === 'number').sort((a, b) => b[1] - a[1]) : [];
-    const famTxt = (k) => ({ 'GREEN FEES': 'Green fees', 'TIENDA NUEVA': 'Tienda', 'SERVICIOS': 'Servicios', 'ESCUELA': 'Escuela', 'GOURMET': 'Gourmet', 'BONOS GREENFEES': 'Bonos de green fees', 'OTRAS': 'Otras' }[k] || cap(String(k).toLowerCase()));
-    const alq = vivo() && vivo().unidades.alquileres;
-    const ledger = fam.map(([k, v]) => '<div class="!v13fila"><span>' + esc(famTxt(k)) + (k === 'TIENDA NUEVA' ? ' <em>incluida en el total</em>' : '') + '</span><b class="' + (v < 0 ? 'negative' : '') + '">' + esc(importe(v)) + '</b></div>').join('');
-    const body = vh ? '<div class="sheetAmount"><h2>' + esc(money(vh.total)) + '</h2><small>' + esc(dayName(hoyYmd())) + ' · hasta las ' + esc(vivoHora()) + ' · Con IVA' + (vh.completo === false ? ' · lectura incompleta' : '') + '</small></div>' +
-      '<div class="mathBox"><h3>Cómo se calcula</h3>' + list([['Líneas de venta contadas', digits(vh.lineas)], ['Borradores excluidos', importe(vh.borradores)], ['Recargas de bonos y monedero excluidas', importe(vh.recargas)], ['De lo contado, para usar otro día', importe(vh.anticipada)], ['Ventas de hoy con IVA', money(vh.total)]]) +
-      '<p>GolfManager · ventas creadas hoy (hora de Madrid), con IVA, sin borradores (estado 0) y sin recargas de bono o monedero. Las anulaciones restan por su importe. Las ventas pendientes de pago cuentan. Es el mismo cálculo que «Ventas netas» del Informe Diario (criterio P86, flujo D4).</p></div>' +
-      '<div><h3>Desglose por familia</h3><div class="!v13ledger">' + (ledger || '<p class="sm">Sin desglose.</p>') + '</div></div>' +
-      (alq && typeof alq.importe === 'number' ? info('Alquileres', 'Buggies, carros y palos vendidos hoy suman ' + money(alq.importe) + '. Ese importe ya está dentro de su familia en el total: no se suma aparte.') : '')
-      : info('Ventas de hoy', vivo() ? 'La lectura de GolfManager no trae ventas válidas de hoy. Se muestra «No disponible» en lugar de un cero.' : 'Sin lectura de GolfManager de hoy.');
-    const otros = ng ? '<div><h3>Otros indicadores (no se suman a las ventas de hoy)</h3>' + list([['Devengado ' + (ng.fecha_datos ? 'del ' + ng.fecha_datos.slice(8, 10) + '/' + ng.fecha_datos.slice(5, 7) : 'de ayer') + ' · sin IVA, por fecha de uso', euro0(ng.devengado_ayer)], ['Cobrado ' + (ng.fecha_datos ? 'el ' + ng.fecha_datos.slice(8, 10) + '/' + ng.fecha_datos.slice(5, 7) : 'ayer') + ' · caja', euro0(ng.cobrado_ayer)], ['Venta anticipada de ese día', euro0(ng.venta_anticipada_ayer)]]) + '<small>' + esc(ng.fuente || 'Informe Diario') + '. Ventas, devengo y cobros son tres cálculos distintos: no deben compararse entre sí como si fueran el mismo dato.</small></div>' : '';
-    panel('Ventas del centro', body + otros + '<small>Este indicador refleja ventas por fecha de creación. Los cobros, las facturas emitidas y el devengo por fecha de uso sin IVA requieren cálculos distintos.</small>' + secondary('go:field', 'Ver Campo'));
+    const M = ventasModelo(), d = vivo(), sy = syncHoy(), ng = sy && sy.negocio, hv = vivoHora(), st = D.gmStale ? D.gmStale() : '';
+    const otros = ng ? fold7('Otros indicadores económicos (no se suman a las ventas)',
+      '<div class="p7group"><h4>Devengo · sin IVA, por fecha de uso</h4>' + kv7([['Día ' + (dm(ng.fecha_datos) || 'anterior'), euro0(ng.devengado_ayer)]]) + '<small>Lo prestado ese día (green fees jugados, clases dadas…) aunque se cobrara otro día. Sin IVA ni borradores.</small></div>' +
+      '<div class="p7group"><h4>Cobros · caja</h4>' + kv7([['Cobrado el ' + (dm(ng.fecha_datos) || 'día anterior'), euro0(ng.cobrado_ayer)], ['Caja y cobros de hoy', 'No disponible en Despacho']]) + '<small>Movimientos de cobro. No coinciden con las ventas: hay ventas pendientes de pago y cobros de ventas de otros días.</small></div>' +
+      '<div class="p7group"><h4>Anticipos</h4>' + kv7([['Venta anticipada del ' + (dm(ng.fecha_datos) || 'día anterior'), euro0(ng.venta_anticipada_ayer)]]) + '<small>Vendido ese día para usar otro día.</small></div>' +
+      '<div class="p7group"><h4>Facturación</h4>' + kv7([['Facturas emitidas', 'No disponible en Despacho']]) + '<small>Business Central no está conectado.</small></div>' +
+      '<small>' + esc((ng.fuente || 'Informe Diario') + (sy.informe_hora ? ' · informe de las ' + sy.informe_hora : '')) + '</small>')
+      : fold7('Otros indicadores económicos', note7('El Informe Diario de hoy no ha llegado todavía: devengo, cobros y anticipos no están disponibles.', 'warn'));
+    const nav = '<div class="p7nav">' + primary('go:field', 'Abrir Campo') + secondary('sources', 'Fuentes y horas') + '</div>';
+    if (!M) {
+      panel('Ventas del centro', top7({ eyebrow: 'Ventas de hoy · con IVA', big: d ? ND : 'Sin actualizar', tone: 'muted', sub: d ? 'La lectura de GolfManager de las ' + hv + ' no trae ventas válidas de hoy.' : 'No hay lectura de GolfManager de hoy.', chips: [['Sin dato: no se muestra un cero', 'warn']] }) + otros + nav);
+      return;
+    }
+    const { vh, fam, check } = M;
+    const rows = fam.map(([k, v]) => [famTxt(k), v, k === 'TIENDA NUEVA' ? 'incluida en el total' : '']);
+    const alq = d && d.unidades.alquileres && d.unidades.alquileres.version === 'P111' ? d.unidades.alquileres : null;
+    const tienda = fam.find(([k]) => k === 'TIENDA NUEVA');
+    const negativas = fam.filter(([, v]) => v < 0);
+    const comp = [
+      typeof vh.anticipada === 'number' && vh.anticipada > 0 ? '<li><b>' + esc(money(vh.anticipada)) + '</b> del total son ventas de hoy para usar otro día. Están incluidas en el total.</li>' : '',
+      alq && typeof alq.importe === 'number' ? '<li>Alquileres: <b>' + esc(money(alq.importe)) + '</b> (buggies, carros y palos). Ya están dentro de sus familias: no se suman aparte.</li>' : '',
+      tienda ? '<li>Tienda: <b>' + esc(importe(tienda[1])) + '</b>. Es la familia Tienda del desglose, ya incluida en el total.</li>' : '',
+      negativas.map(([k, v]) => '<li class="neg">' + esc(famTxt(k)) + ': <b>' + esc(importe(v)) + '</b>. Saldo negativo de la familia en la lectura. La lectura no indica si viene de anulaciones, devoluciones u otro motivo.</li>').join('')
+    ].filter(Boolean).join('');
+    const estado = [vh.completo === false ? ['Lectura incompleta', 'warn'] : ['Lectura completa', 'ok']].concat(st ? [[cap(st), 'warn']] : []);
+    panel('Ventas del centro',
+      top7({ eyebrow: 'Ventas de hoy · con IVA', big: money(vh.total), sub: cap(dayName(hoyYmd())) + ' · hasta las ' + hv + ' · ' + digits(vh.lineas) + ' líneas', chips: estado }) +
+      sec7('Desglose por familia', ledger7(rows, importe, { total: ['Total con IVA', money(vh.total)] }) || note7('Sin desglose por familia en esta lectura.', 'warn'), fam.length ? barsBtn() : '') +
+      '<div class="p7check ' + check[1] + '">' + icon(check[1] === 'ok' ? 'check' : 'alert', 15) + '<span>' + esc(check[0]) + '</span></div>' +
+      (comp ? sec7('Para leer bien el total', '<ul class="p7list">' + comp + '</ul>') : '') +
+      fold7('Cómo se calcula', kv7([['Líneas de venta contadas', digits(vh.lineas)], ['Borradores excluidos', importe(vh.borradores)], ['Recargas de bonos y monedero excluidas', importe(vh.recargas)], ['Incluido: ventas para otro día', importe(vh.anticipada)], ['Suma de familias', money(M.suma / 100)], ['Total con IVA', money(vh.total)]]) +
+        '<p>GolfManager · ventas creadas hoy (hora de Madrid), con IVA. Se incluyen las pendientes de pago, las anulaciones restan por su importe y se excluyen los borradores (estado 0) y las recargas de bono o monedero. Es el mismo cálculo que «Ventas netas» del Informe Diario.</p>' +
+        kv7([['Fuente', 'GolfManager → flujo D4 (cada hora) → Supabase'], ['Criterio', 'P86 · ventas por fecha de creación'], ['Lectura', hv ? 'hoy a las ' + hv : ND], ['Comprobación', 'Suma de familias frente al total, en céntimos']])) +
+      otros + nav);
+  }
+
+  // ---------- CAMPO Y ESCUELA ----------
+  function fieldPanel() {
+    const d = vivo(), e = estadoCampo(), c = e.c, hv = vivoHora();
+    const tonoCampo = e.abierto === true ? 'ok' : e.abierto === false ? 'bad' : 'warn';
+    const nav = '<div class="p7nav">' + primary('go:field', 'Abrir Campo') + secondary('part', 'Parte completo') + '</div>';
+    const parte = c ? kv7([['Bandera', c.bandera || 'Sin dato'], ['Velocidad de green', c.green || 'Sin dato'], ['Buggies', lowBug(c.buggies).replace(/^Buggies /, '') || 'Sin dato']]) + (c.nota ? note7(esc(c.nota)) : '') : note7('El parte de Caddy Master de hoy no ha llegado.', 'warn');
+    if (!d) { panel('Campo y escuela', top7({ eyebrow: 'Campo y escuela · hoy', big: 'Sin actualizar', tone: 'muted', sub: 'No hay lectura de GolfManager de hoy. No se muestran cifras.', chips: [[e.txt, tonoCampo]] }) + sec7('Estado del campo', parte) + nav); return; }
+    const u = d.unidades, val = (o, k, f) => unidad(o, k, f), hecho = (k, f) => val(u.hoy_hechas, k, f) ?? (val(u.hoy, k, f) !== null ? 0 : null);
+    const gT = val(u.hoy, 'Golf', 'reservas'), gH = hecho('Golf', 'reservas');
+    const cT = val(u.hoy, 'Escuela', 'reservas'), cH = hecho('Escuela', 'reservas'), aT = val(u.hoy, 'Escuela', 'personas'), aH = hecho('Escuela', 'personas');
+    const cmp = d.comparativa && d.comparativa.hoy, ref = cmp && cmp.unidades && cmp.unidades.Golf;
+    const compara = ref && typeof ref.semana_pasada === 'number' && cmp.fecha_ref === addYmd(hoyYmd(), -7) && cmp.ref && hm(cmp.ref) && gT !== null
+      ? note7('Reservas de golf: <b>' + digits(gT) + '</b> hoy frente a <b>' + digits(ref.semana_pasada) + '</b> el ' + esc(shortDay(cmp.fecha_ref)) + ' en la lectura de las ' + esc(hm(cmp.ref)) + ' (' + (gT - ref.semana_pasada >= 0 ? '+' : '−') + digits(Math.abs(gT - ref.semana_pasada)) + ').' + (!hv || Math.abs(toMinute(hm(cmp.ref)) - toMinute(hv)) > 30 ? ' Las horas de lectura no coinciden: la comparación es orientativa.' : '')) : '';
+    const alq = u.alquileres && u.alquileres.version === 'P111' && u.alquileres.hoy ? u.alquileres : null;
+    const A = [['buggies', 'Buggies'], ['carros_electricos', 'Carros eléctricos'], ['carros_manuales', 'Carros manuales'], ['sets_palos', 'Sets de palos'], ['palos_sueltos', 'Palos sueltos']];
+    const otras = [['Sesiones de fitting', val(u.hoy, 'Fitting', 'reservas')], ['Bahías de Gourmet', val(u.hoy, 'Gourmet Experience', 'reservas')], ['Personas en Gourmet', val(u.hoy, 'Gourmet Experience', 'personas')]].filter((x) => x[1] !== null && x[1] > 0);
+    const mT = val(u.manana, 'Golf', 'reservas'), mC = val(u.manana, 'Escuela', 'reservas');
+    panel('Campo y escuela',
+      top7({ eyebrow: 'Campo y escuela · hoy', big: gT === null ? ND : cantidad(Math.max(0, gT - gH), 'salida pendiente', 'salidas pendientes'), tone: gT === null ? 'muted' : '', sub: gT === null ? 'Golf sin dato en la lectura de las ' + hv : 'De ' + digits(gT) + ' reservas de golf · lectura de las ' + hv, chips: [[e.txt, tonoCampo]].concat(D.gmStale && D.gmStale() ? [[cap(D.gmStale()), 'warn']] : []) }) +
+      sec7('Golf', prog7('Reservas de golf', gH, gT, 'por hora de reserva', 'Con la hora ya pasada') + compara) +
+      sec7('Escuela', prog7('Clases', cH, cT, '', 'Con la hora ya pasada') + prog7('Alumnos', aH, aT, '', 'Con la hora ya pasada')) +
+      (otras.length ? sec7('Otras unidades', kv7(otras.map(([t, v]) => [t, digits(v)]))) : '') +
+      sec7('Alquileres de hoy', alq ? tiles7(A.map(([k, t]) => typeof alq.hoy[k] === 'number' ? [t, digits(alq.hoy[k]), 'unidades'] : null)) + '<small>Unidades vendidas en el TPV, no reservas.' + (typeof alq.importe === 'number' ? ' Importe: ' + esc(money(alq.importe)) + ', incluido en las ventas.' : '') + '</small>' : note7('Alquileres sin dato en esta lectura.', 'warn')) +
+      sec7('Mañana', kv7([['Reservas de golf', mT === null ? ND : digits(mT)], ['Clases', mC === null ? ND : digits(mC)]])) +
+      sec7('Estado del campo', parte) +
+      fold7('Cómo se calcula', '<p>Reservas activas de GolfManager: sin anuladas, sin extras, sin alquileres y sin borradores caducados. «Con la hora ya pasada» cuenta las reservas cuya hora de inicio ya ha llegado en la lectura: <b>no es control de asistencia</b> (check-in) ni confirma que el jugador haya salido.</p>' +
+        kv7([['Fuente', 'GolfManager → flujo D4 (cada hora)'], ['Lectura', 'hoy a las ' + hv], ['Versión', String(u.version || '—')], ['Franjas horarias y ocupación', 'Sin dato: la lectura no trae franjas ni capacidad, así que no se calcula ocupación']])) + nav);
+  }
+
+  // ---------- TORNEOS ----------
+  const EV = { lista: null, at: 0, error: '', cargando: false };
+  async function cargarEventosClub() {
+    if (EV.cargando || !D.sb || Date.now() - EV.at < 10 * 60000) return; EV.cargando = true;
+    try { const { data, error } = await D.sb.rpc('cal_eventos'); if (error) throw error; EV.lista = (data && Array.isArray(data.eventos)) ? data.eventos : []; EV.error = ''; } catch (e) { EV.error = String(e.message || e); }
+    EV.at = Date.now(); EV.cargando = false;
+    const sh = layer && layer.querySelector('[data-p7="tournaments"]'); if (sh) { const y = (layer.querySelector('.k-sheet') || {}).scrollTop || 0; tournPanel(); const s2 = layer.querySelector('.k-sheet'); if (s2) s2.scrollTop = y; }
+  }
+  const keyT = (x) => norm(x).replace(/^(po|pr|pb|ab|a|b|f|p)\s+/, '').replace(/[^a-z0-9]/g, '');
+  function inscritosGM(c, cuando) {
+    const d = vivo(), tg = d && d.unidades.torneos_gm, L = tg && Array.isArray(tg[cuando]) ? tg[cuando] : [];
+    const k = keyT(c.nombre), g = L.find((x) => { const y = keyT(x.nombre); return k && y && (k === y || k.includes(y) || y.includes(k)); });
+    return g && typeof g.inscritos === 'number' ? g.inscritos + (typeof g.plazas === 'number' && g.plazas > 0 ? ' de ' + g.plazas : '') + ' inscritos' + (g.espera ? ' · ' + g.espera + ' en espera' : '') : '';
+  }
+  function fixture7(c) {
+    const hoy = hoyYmd(), es = c.fecha_inicio <= hoy && hoy <= (c.fecha_fin || c.fecha_inicio), dt = new Date((es ? hoy : c.fecha_inicio) + 'T12:00:00');
+    const cuando = es ? 'hoy' : c.fecha_inicio === addYmd(hoy, 1) ? 'manana' : '';
+    const meta = [c.salida ? 'Salida ' + String(c.salida).slice(0, 5) : '', c.hoyos ? c.hoyos + ' hoyos' : '', c.cupo ? 'Cupo ' + c.cupo : '', cuando ? inscritosGM(c, cuando) : '', c.estado ? cap(String(c.estado)) : ''].filter(Boolean).join(' · ');
+    const flags = [c.cuenta_torneo === false ? ['No computa como torneo en las estadísticas', 'info'] : null, (c.avisos_dato || []).length ? [cantidad(c.avisos_dato.length, 'aviso de datos', 'avisos de datos'), 'warn'] : null].filter(Boolean);
+    return btn('ficha:' + c.id, '<span class="p7date ' + (es ? 'now' : '') + '">' + esc(dt.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '').toUpperCase()) + '<b>' + dt.getDate() + '</b></span>' +
+      '<span class="p7fx"><small>' + esc(diaTorneo(c) + ' · ' + modalidad(c)) + '</small><strong>' + esc(nombreTorneo(c)) + '</strong>' + (meta ? '<em>' + esc(meta) + '</em>' : '') + (flags.length ? '<span class="p7chips">' + flags.map(chip7).join('') + '</span>' : '') + '</span>' + trail, 'p7fixture');
+  }
+  function tournPanel() {
+    const t = agendaTorneos(); cargarEventosClub();
+    const nav = '<div class="p7nav">' + primary('go:tournaments', 'Abrir el calendario de eventos') + '</div>';
+    if (!t.ok) { panel('Torneos y eventos', top7({ eyebrow: 'Torneos · hoy', big: t.error ? ND : 'Cargando…', tone: 'muted', sub: t.error ? 'No se han podido leer las competiciones.' : 'Leyendo el calendario de competiciones.' }) + nav); return; }
+    const hoy = hoyYmd(), lim = addYmd(hoy, 45);
+    const prox = t.prox.filter((c) => c.fecha_inicio <= lim).slice(0, 6);
+    const ev = (EV.lista || []).filter((e) => e && e.fecha_inicio && (e.fecha_fin || e.fecha_inicio) >= hoy && e.fecha_inicio <= addYmd(hoy, 14) && !NOVALE.test(e.estado || '')).sort((a, b) => String(a.fecha_inicio + (a.hora_inicio || '')).localeCompare(String(b.fecha_inicio + (b.hora_inicio || ''))));
+    const TIPO = { grupo: 'Grupo', restaurante: 'Restaurante', ocio: 'Ocio', otro: 'Evento', torneo: 'Torneo' };
+    const evRow = (e) => '<div class="p7evrow"><span>' + esc(e.fecha_inicio <= hoy ? 'Hoy' : e.fecha_inicio === addYmd(hoy, 1) ? 'Mañana' : cap(shortDay(e.fecha_inicio))) + (e.hora_inicio ? ' · ' + esc(String(e.hora_inicio).slice(0, 5)) : '') + '</span><b>' + esc(e.nombre || 'Evento') + '</b><small>' + esc([TIPO[e.tipo] || cap(e.tipo || ''), e.asistentes ? e.asistentes + ' asistentes' : '', e.lugar && norm(e.lugar) !== norm(TIPO[e.tipo] || e.tipo) ? e.lugar : ''].filter(Boolean).join(' · ')) + '</small></div>';
+    const big = t.hoy.length === 1 ? nombreTorneo(t.hoy[0]) : t.hoy.length ? cantidad(t.hoy.length, 'competición hoy', 'competiciones hoy') : 'Hoy sin competiciones';
+    panel('Torneos y eventos',
+      '<div data-p7="tournaments" hidden></div>' +
+      top7({ eyebrow: cap(dayName(hoy)), big, tone: t.hoy.length ? '' : 'muted', sub: t.hoy.length ? t.hoy.map((c) => modalidad(c)).join(' · ') : t.manana.length ? 'Mañana: ' + t.manana.map(nombreTorneo).join(', ') : 'Siguiente: ' + (t.prox[0] ? nombreTorneo(t.prox[0]) + ' · ' + shortDay(t.prox[0].fecha_inicio) : 'sin fecha'), chips: (t.decisiones ? [[cantidad(t.decisiones, 'decisión pendiente', 'decisiones pendientes'), 'warn']] : []).concat(t.hoy.some((c) => c.cuenta_torneo === false) ? [['Incluye actividad que no computa como torneo', 'info']] : []) }) +
+      sec7('Hoy', t.hoy.length ? t.hoy.map(fixture7).join('') : note7('No hay competiciones programadas hoy.')) +
+      sec7('Mañana', t.manana.length ? t.manana.map(fixture7).join('') : note7('No hay competiciones programadas mañana.')) +
+      sec7('Próximas', prox.length ? prox.map(fixture7).join('') : note7('Sin competiciones en los próximos 45 días.')) +
+      (t.dec.length ? sec7('Decisiones pendientes', '<ul class="p7list">' + t.dec.slice(0, 6).map((x) => '<li>' + esc(x.texto || x.tipo || 'Decisión') + '</li>').join('') + '</ul>') : '') +
+      (t.caidas.length ? sec7('Aplazadas o canceladas', '<ul class="p7list">' + t.caidas.map((c) => '<li>' + esc(nombreTorneo(c)) + ' · ' + esc(shortDay(c.fecha_inicio)) + ' · <b>' + esc(cap(c.estado)) + '</b></li>').join('') + '</ul>') : '') +
+      sec7('Otros eventos del club · 14 días', EV.lista ? (ev.map(evRow).join('') || note7('Sin otros eventos en el calendario.')) : EV.error ? note7('El calendario de eventos no está disponible ahora.', 'warn') : note7('Leyendo el calendario de eventos…')) +
+      fold7('Cómo se elige lo que se muestra', '<p>Se muestran todas las competiciones de la hoja TORNEOS que el Agente de Torneos deja en Supabase, también los Pool privados y las que no computan como torneo, porque ocupan el campo. Que una competición sea de hoy no significa que haya empezado: se indica su estado tal como consta. Las canceladas, anuladas o aplazadas salen aparte.</p><p>El recuento estadístico y las clasificaciones del Agente de Torneos no cambian: «computa como torneo» lo decide su código en la hoja.</p>' +
+        kv7([['Fuente', 'Supabase · competiciones (Agente de Torneos)'], ['Lectura', t.at ? hm(t.at) : 'al abrir Despacho'], ['Inscritos', 'GolfManager, solo si el torneo está dado de alta allí'], ['Otros eventos', 'Calendario de eventos del CNG']])) + nav);
+  }
+  function abrirFicha(id) {
+    close(); go('tournaments');
+    setTimeout(() => { const f = $('#eusFold'); if (f) f.open = true; const b = document.querySelector('[data-eus="abrir"][data-id="' + CSS.escape(id) + '"]'); if (b) { if (b.getAttribute('aria-expanded') !== 'true') b.click(); const b2 = document.querySelector('[data-eus="abrir"][data-id="' + CSS.escape(id) + '"]'); if (b2) b2.scrollIntoView({ block: 'start', behavior: 'smooth' }); } else toast('Ficha en el calendario de eventos'); }, 120);
+  }
+
+  // ---------- EQUIPO Y FICHAJES ----------
+  const GRUPO = { inside: 'ok', out: 'ok', past: 'ok', later: 'info', near: 'info', plan: 'info', scheduled: 'info', review: 'warn', none: 'warn', missing: 'bad', absent: 'mute', unknown: 'mute' };
+  function staffPanel() {
+    const m = teamModel('hoy'), nav = '<div class="p7nav">' + primary('go:staff', 'Abrir Fichajes') + '</div>';
+    if (!m) { panel('Equipo', top7({ eyebrow: 'Equipo · hoy', big: 'Turnos no disponibles', tone: 'muted', sub: 'No hay una lectura válida del cuadrante de hoy.' }) + nav); return; }
+    const z = totals(m.items), items = m.items, n = (g) => items.filter((p) => GRUPO[p.status] === g).length;
+    const seg = [['ok', 'Correcto', n('ok')], ['info', 'Previsto o por entrar', n('info')], ['warn', 'Por comprobar', n('warn')], ['bad', 'Sin fichar', n('bad')], ['mute', 'Ausencias y sin horario', n('mute')]];
+    const tot = items.length || 1;
+    const barra = '<div class="p7stack" aria-hidden="true">' + seg.filter((s) => s[2]).map((s) => '<i class="' + s[0] + '" style="width:' + (s[2] / tot * 100).toFixed(2) + '%"></i>').join('') + '</div><div class="p7legend">' + seg.map((s) => '<span class="' + s[0] + '"><i></i>' + esc(s[1]) + ' <b>' + s[2] + '</b></span>').join('') + '</div>';
+    const motivo = (p) => p.status === 'missing' ? 'Sin fichar · turno desde ' + fmtTime(p.start) : p.late ? 'Entrada ' + fmtTime(p.tin) + ' · ' + p.diff + ' min tarde' : p.status === 'review' ? 'Registro por comprobar' : p.status === 'none' ? 'Turno terminado sin registro' : labels[p.status];
+    const alertas = items.filter((p) => p.alert).sort((a, b) => (GRUPO[a.status] === 'bad' ? 0 : 1) - (GRUPO[b.status] === 'bad' ? 0 : 1));
+    const areas = m.names.filter((a) => items.some((p) => p.area === a)).map((a) => { const L = items.filter((p) => p.area === a); const t2 = totals(L); return [a, t2.all, t2.inside, t2.alerts]; });
+    const man = teamModel('manana');
+    panel('Equipo',
+      top7({ eyebrow: 'Equipo · hoy', big: m.read ? cantidad(z.inside, 'persona dentro', 'personas dentro') : 'Fichajes no disponibles', tone: m.read ? '' : 'muted', sub: (m.read ? 'Fichajes de las ' + m.clock : 'Solo cuadrante: sin lectura de fichajes') + ' · ' + cantidad(z.all, 'turno previsto', 'turnos previstos'), chips: m.read ? (z.alerts ? [[cantidad(z.alerts, 'situación requiere revisión', 'situaciones requieren revisión'), 'warn']] : [['Sin incidencias en la lectura', 'ok']]) : [['Un turno previsto no es una presencia', 'info']] }) +
+      (m.read ? sec7('Situación del equipo', barra) : '') +
+      (m.read ? sec7('Requieren intervención', alertas.length ? alertas.slice(0, 8).map((p) => btn('employee:hoy:' + p.id, '<span class="p7dot ' + GRUPO[p.status] + '"></span><span class="p7fx"><strong>' + esc(p.name) + '</strong><em>' + esc(p.area + ' · ' + motivo(p)) + '</em></span>' + trail, 'p7person')).join('') + (alertas.length > 8 ? '<small>Y ' + (alertas.length - 8) + ' más en Fichajes.</small>' : '') : note7('Nada que revisar ahora.', 'ok')) : '') +
+      sec7('Por departamento', '<div class="p7kv">' + areas.map(([a, all, ins, al]) => '<div class="p7kvrow"><span>' + esc(a) + '</span><b>' + (m.read ? ins + ' dentro · ' : '') + cantidad(all, 'previsto', 'previstos') + (al ? ' · <em class="warn">' + al + ' por revisar</em>' : '') + '</b></div>').join('') + '</div>') +
+      sec7('Mañana', man ? kv7([['Turnos previstos (cuadrante)', digits(totals(man.items).all)], ['Ausencias previstas', digits(totals(man.items).absent)]]) : note7('Cuadrante de mañana no disponible.')) +
+      fold7('Cómo se lee', '<p>«Dentro» exige un fichaje de entrada real. Un turno previsto nunca cuenta como presencia. «Por entrar» y «Previsto» salen del cuadrante. Los retrasos se cuentan a partir de 5 minutos sobre la hora del turno. Ámbar indica revisión y rojo, un turno ya empezado sin fichaje.</p>' + kv7([['Fuente', 'GolfManager · cuadrante (P81) y fichajes'], ['Lectura de fichajes', m.read ? m.clock : 'Sin lectura']])) +
+      nav + (z.alerts ? secondary('staffissue', 'Ver solo lo que requiere revisión') : ''));
+  }
+
+  // ---------- CORREO ----------
+  function mailPanel() {
+    const c = correo(), r = S.revision, P = r && Array.isArray(r.pendientes_equipo) ? r.pendientes_equipo : null;
+    const nav = '<div class="p7nav">' + primary('go:mail', 'Abrir Correo') + secondary('mailteam', 'Buzón del equipo') + '</div>';
+    if (!c.ok) { panel('Correo', top7({ eyebrow: 'Correo · pendientes', big: caido() ? ND : 'Sin revisión', tone: 'muted', sub: caido() ? 'Sin conexión con Despacho.' : 'La revisión del correo de hoy aún no ha llegado.' }) + nav); return; }
+    const mios = P.filter((p) => p.bandeja === 'Sergio'), equipo = P.filter((p) => p.bandeja !== 'Sergio');
+    const dias = (p) => typeof p.dias === 'number' ? p.dias : null;
+    const tramo = (L) => [['1 día o menos', L.filter((p) => dias(p) !== null && dias(p) <= 1).length], ['2 días', L.filter((p) => dias(p) === 2).length], ['3 a 6 días', L.filter((p) => dias(p) >= 3 && dias(p) <= 6).length], ['7 días o más', L.filter((p) => dias(p) >= 7).length]].filter((x) => x[1]);
+    const porB = {}; equipo.forEach((p) => { const k = p.bandeja || 'Sin bandeja'; porB[k] = (porB[k] || 0) + 1; });
+    const r24 = D.v12resp24 ? D.v12resp24() : null;
+    const tono24 = r24 ? (r24.pct >= 90 ? 'ok' : r24.pct >= 75 ? 'warn' : 'bad') : '';
+    const fila = (p) => (p.enlace && D.urlOk(p.enlace) ? '<a class="p7mail" href="' + esc(D.urlOk(p.enlace)) + '" target="_blank" rel="noopener">' : '<a class="p7mail" href="#" data-v6a="go:mail">') + '<span class="p7dot ' + (dias(p) >= 2 ? 'warn' : 'info') + '"></span><span class="p7fx"><strong>' + esc(p.asunto || 'Sin asunto') + '</strong><em>' + esc([p.area, dias(p) !== null ? (dias(p) <= 1 ? 'Menos de 24 h' : 'Hace ' + dias(p) + ' días') : ''].filter(Boolean).join(' · ')) + '</em></span>' + icon('right', 16, 'trail') + '</a>';
+    panel('Correo',
+      top7({ eyebrow: 'Correo · pendientes de respuesta', big: cantidad(c.mios, 'espera tu respuesta', 'esperan tu respuesta'), sub: 'Revisión de las ' + hm(c.at), chips: [c.viejos ? [cantidad(c.viejos, 'con más de 2 días', 'con más de 2 días'), 'warn'] : null, c.borr ? [cantidad(c.borr, 'borrador por revisar', 'borradores por revisar'), 'info'] : null, c.equipo ? [c.equipo + ' del equipo', 'info'] : null].filter(Boolean) }) +
+      sec7('Requieren tu intervención', mios.length ? mios.slice(0, 6).map(fila).join('') + (mios.length > 6 ? '<small>Y ' + (mios.length - 6) + ' más en Correo.</small>' : '') : note7('Nada pendiente en tu bandeja.', 'ok')) +
+      (P.length ? sec7('Antigüedad de lo pendiente', ledger7(tramo(P).map(([t, v], i) => [t, v, '', i >= 1 ? 'warn' : '']), (v) => cantidad(v, 'correo', 'correos')), barsBtn()) : '') +
+      (equipo.length ? sec7('Pendientes del equipo por bandeja', ledger7(Object.entries(porB).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, v]), (v) => digits(v))) : '') +
+      sec7('Respuesta en 24 horas · 7 días', r24 ? '<div class="p7gauge"><div class="p7proghead"><span>Clientes respondidos en 24 h</span><b class="' + tono24 + '">' + r24.pct + ' %</b></div><span class="p7track ' + tono24 + '"><i style="width:' + r24.pct + '%"></i><em style="left:90%"></em><em class="b" style="left:75%"></em></span><small>Objetivo 90 % · aviso por debajo del 75 % · ' + r24.n + ' respuestas · ' + r24.nHoy + ' hoy</small></div>' : note7('Indicador no disponible ahora.', 'warn')) +
+      sec7('Borradores preparados', kv7([['Borradores pendientes de revisar', digits(c.borr)]]) + '<small>Un borrador no es una respuesta: no cuenta en el indicador de 24 horas hasta que se envía.</small>') +
+      fold7('Cómo se calcula', '<p>Pendientes: los hilos que la revisión del correo deja sin respuesta, por bandeja. «Más de 2 días» usa los días que da la revisión, redondeados hacia arriba. La revisión no marca urgencia, así que no se muestra un recuento de urgentes.</p>' + kv7([['Fuente', 'Revisión del correo (Supabase · revisiones) y respuestas a clientes'], ['Última revisión', c.at ? hm(c.at) : ND]])) + nav);
+  }
+
+  // ---------- AUDITORÍA ----------
+  function auditPanel() {
+    const A = window.DP211, nav = '<div class="p7nav">' + primary('go:audit', 'Abrir Auditoría') + '</div>';
+    if (!A || !A.datos) { panel('Auditoría', top7({ eyebrow: 'Auditoría · Caddy Master', big: A && A.error ? ND : 'Sin leer todavía', tone: 'muted', sub: A && A.error ? 'No se pudo leer la auditoría.' : 'La lectura se hace al abrir Despacho.', chips: [['Información incompleta', 'warn']] }) + nav); return; }
+    const dd = A.datos, casos = Array.isArray(dd.casos) ? dd.casos : [];
+    const ult = {}; (A.anot || []).forEach((x) => { if (!ult[x.codigo]) ult[x.codigo] = x; });
+    const pend = casos.filter((c) => !ult[c.codigo]), hechos = casos.filter((c) => ult[c.codigo]);
+    const abiertos = (dd.abiertos || []).filter((x) => !ult[x.codigo] || ult[x.codigo].resultado === 'abierto');
+    const nivel = (r) => { const t = String(r || '').toLowerCase(); return t.startsWith('a') ? 'Alto' : t.startsWith('m') ? 'Medio' : 'Bajo'; };
+    const est = dd.evaluado === false ? ['Pendiente de evaluar', 'warn'] : !casos.length ? ['Sin incidencias', 'ok'] : pend.length ? ['Incidencias detectadas', 'bad'] : ['Todo revisado', 'ok'];
+    const porNivel = ['Alto', 'Medio', 'Bajo'].map((k) => [k, casos.filter((c) => nivel(c.riesgo) === k).length, '', k === 'Alto' ? 'bad' : k === 'Medio' ? 'warn' : '']).filter((x) => x[1]);
+    const RES = { hablado: 'Hablado', explicado: 'Explicado', corregido: 'Corregido', sancionado: 'Sancionado', autorizado: 'Autorizado', abierto: 'Sigue abierto' };
+    const porRes = {}; hechos.forEach((c) => { const k = RES[ult[c.codigo].resultado] || ult[c.codigo].resultado; porRes[k] = (porRes[k] || 0) + 1; });
+    const seguro = casos.reduce((a, c) => a + (c.eurosSeguro > 0 ? c.eurosSeguro : 0), 0), conf = casos.reduce((a, c) => a + (!(c.eurosSeguro > 0) && typeof c.euros === 'number' ? c.euros : 0), 0);
+    panel('Auditoría',
+      top7({ eyebrow: 'Auditoría · Caddy Master', big: pend.length ? cantidad(pend.length, 'caso por revisar', 'casos por revisar') : casos.length ? 'Todos anotados' : 'Sin casos', tone: pend.length ? 'warnTxt' : '', sub: 'Auditoría de la noche: ' + (dd.fechaTexto || dd.fecha || '—') + ' · generada a las ' + hm(A.at), chips: [est].concat(dd.evaluado === false ? [['NO EVALUADA: no equivale a «sin incidencias»', 'warn']] : []) }) +
+      tiles7([['Casos de la noche', digits(casos.length)], ['Por revisar', digits(pend.length), '', pend.length ? 'warn' : 'ok'], ['Anotados', digits(hechos.length), '', 'ok'], ['Abiertos de noches anteriores', digits(abiertos.length), '', abiertos.length ? 'warn' : '']]) +
+      (porNivel.length ? sec7('Casos por riesgo', ledger7(porNivel, (v) => digits(v))) : '') +
+      (seguro || conf ? sec7('Importe en juego', kv7([['Comprobado', euro0(seguro), seguro ? 'neg' : ''], ['Por confirmar', euro0(conf)]])) : '') +
+      (pend.length ? sec7('Pendientes de revisar', pend.slice(0, 6).map((c) => btn('auditcase:' + c.codigo, '<span class="p7dot ' + (nivel(c.riesgo) === 'Alto' ? 'bad' : nivel(c.riesgo) === 'Medio' ? 'warn' : 'info') + '"></span><span class="p7fx"><strong>' + esc(c.titulo || c.codigo) + '</strong><em>' + esc(c.codigo + ' · riesgo ' + nivel(c.riesgo).toLowerCase()) + '</em></span>' + trail, 'p7person')).join('')) : '') +
+      (hechos.length ? sec7('Revisados esta noche', kv7(Object.entries(porRes).map(([k, v]) => [k, digits(v)]))) : '') +
+      fold7('Cómo se lee', '<p>Sin incidencias: la auditoría se hizo y no encontró casos. Pendiente de evaluar: la auditoría no llegó a evaluar el día (no es un día limpio). Información incompleta: no se pudo leer. Incidencia detectada: hay casos sin anotar. Revisado: todos los casos tienen anotación.</p>' + (dd.veredicto ? '<p><b>Veredicto:</b> ' + esc(dd.veredicto) + '</p>' : '') + kv7([['Fuente', 'Auditoría nocturna (flujo 24) y tus anotaciones'], ['Lectura', hm(A.at)]])) + nav);
+  }
+  function abrirCaso(cod) { close(); go('audit'); setTimeout(() => { const el = document.getElementById('p211-' + cod); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 150); }
+  function detalle(k) {
+    V.panel7 = k;
+    return ({ sales: salesPanel, field: fieldPanel, tournaments: tournPanel, staff: staffPanel, mail: mailPanel, audit: auditPanel }[k] || salesPanel)();
   }
   function fuentesPanel() {
     const sy = S.sync, r = S.revision, A = window.DP211, cp = S.campoParte;
@@ -489,7 +740,7 @@
     const asis = (e.asistentes || []).map((a) => (a.nombre || String(a.email || '').split('@')[0])).filter(Boolean);
     panel('Agenda y reuniones', '<h2>' + esc(D.evName ? D.evName(e) : e.titulo) + '</h2>' + list([['Día', cap(dayName(d))], ['Hora', e.todo_el_dia ? 'Todo el día' : hm(e.inicio) + (e.fin ? ' – ' + hm(e.fin) : '')], ['Lugar', e.ubicacion || 'Sin ubicación']].concat(asis.length ? [['Asistentes', String(asis.length)]] : [])) +
       (e.mi_respuesta === 'needsAction' ? info('Convocatoria', 'No has respondido todavía.') : '') + (pr && pr.texto ? info('Preparación', pr.texto) : '') +
-      (e.enlace ? '<a class="!v13link" href="' + esc(D.urlOk(e.enlace)) + '" target="_blank" rel="noopener">Abrir en Google Calendar</a>' : '') + primary('go:agenda', 'Ver la agenda y las notas de reuniones'));
+      (e.enlace ? '<a class="v13link" href="' + esc(D.urlOk(e.enlace)) + '" target="_blank" rel="noopener">Abrir en Google Calendar</a>' : '') + primary('go:agenda', 'Ver la agenda y las notas de reuniones'));
   }
 
   // ---------- ASUNTOS / CORREO / TORNEOS / AUDITORÍA: secciones conservadas con su lógica ----------
@@ -720,7 +971,11 @@
       case 'personal': return go('personal');
       case 'logout': close(); return legacyClick('#btnSalir');
       case 'part': return partePanel();
-      case 'sales': return salesPanel();
+      case 'sales': return detalle('sales');
+      case 'p': return detalle(b);
+      case 'bars': { V.bars = V.bars === false; const sh = layer.querySelector('.k-sheet'), y = sh ? sh.scrollTop : 0; detalle(V.panel7 || 'sales'); const s2 = layer.querySelector('.k-sheet'); if (s2) s2.scrollTop = y; const t = layer.querySelector('[data-v6a="bars"]'); if (t) t.focus({ preventScroll: true }); return; }
+      case 'ficha': return abrirFicha(action.slice(6));
+      case 'auditcase': return abrirCaso(b);
       case 'sources': return fuentesPanel();
       case 'daily': return dailyPanel();
       case 'cambios': return cambiosPanel();

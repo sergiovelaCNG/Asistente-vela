@@ -182,6 +182,7 @@
       green: p.green ? String(p.green) : (r && r.green) || null, aper: aper || (r && r.aper) || '', nota: p.otra || '', enlace: p.enlace || (r && r.enlace) || null,
       inst: Array.isArray(p.instalaciones) ? p.instalaciones : null, hora: hora, sinParte: false, aviso: '', fuente: 'Parte de campo' + (hora ? ' de las ' + hora : '') });
   }
+  D.v12resp24 = () => { cargarR(); return resp24(); }; // P226: panel de Correo (misma lectura, como mucho cada 5 min)
   D.v12campoHoy = () => campoHoy(); D.v12cargarParteCampo = (f) => cargarParteCampo(f); // V13 (P224): lectura para el Inicio V6
   function campoInforme() {
     const hs = D.syncHoy ? D.syncHoy() : null; const c = hs && hs.campo; if (!c) return null;
