@@ -7,12 +7,13 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <title>Calendario de eventos · Centro Nacional de Golf</title>
-<meta name="calendario-version" content="V13.4 · eventos-cng 2.2.0">
+<meta name="calendario-version" content="V14.0 · eventos-cng 3.0.0">
 <meta name="theme-color" content="#0c294a">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="calendario.css">
 <link rel="stylesheet" href="eventos-cng.css">
+<link rel="stylesheet" href="calendario-v14.css">
 </head>
 <body data-tab="cal">
 <header class="top"><div class="in">
@@ -50,16 +51,18 @@
  <div class="bar">
   <div class="period ttl"><h1 id="lbl"></h1><div class="arrows"><button type="button" id="prev" aria-label="Anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" id="nxt" aria-label="Siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div><button type="button" class="btn hoy" id="hoy">Hoy</button></div>
   <div class="opts">
-   <div class="seg modes" id="vseg" role="group" aria-label="Vista"><button type="button" id="vAno" data-v="ano">Año</button><button type="button" id="vMes" data-v="mes">Mes</button><button type="button" id="vAg" data-v="agenda">Agenda</button></div>
-   <label class="find" id="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="M16 16l5 5"/></svg><input id="q" type="search" placeholder="Buscar" aria-label="Buscar por nombre, lugar o modalidad" autocomplete="off"></label>
-   <button type="button" class="btn pri nuevo" id="nuevo">+ Evento</button>
+   <div class="seg modes" id="vseg" role="group" aria-label="Vista"><button type="button" id="vAno" data-v="ano">Año</button><button type="button" id="vMes" data-v="mes">Mes</button><button type="button" id="vSem" data-v="semana">Semana</button><button type="button" id="vAg" data-v="agenda">Agenda</button></div>
+   <label class="find" id="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="M16 16l5 5"/></svg><input id="q" type="search" placeholder="Buscar evento" aria-label="Buscar evento por nombre, lugar o tipo" autocomplete="off"></label>
+   <button type="button" class="btn main nuevo" id="nuevo">＋ Nuevo evento</button>
   </div>
  </div>
  <div class="line chips" id="chips" role="group" aria-label="Filtros"></div>
 </div></div>
 <div class="aviso" id="aviso" role="status" hidden></div>
+<div class="gdwrap" id="gdl"></div>
 <main><div id="view"></div><aside class="side" id="side" aria-label="Hoy y próximos"></aside></main>
-<p class="note">Importes sin IVA, por fecha del evento. Control de gestión, no contabilidad oficial: lo concilia Finanzas. El restaurante no lleva importes porque es una subcontrata. La modalidad de cada torneo es provisional, según el código de la hoja TORNEOS, hasta que Dirección la fije.</p>
+<div class="vfoot" id="vfoot"><span>Datos de Supabase (registro central) · GolfDirecto una vez al día a las 06:30 · sin IA</span><span><button type="button" class="btn" id="csv">Exportar CSV</button> <button type="button" class="btn" id="imp">Imprimir</button></span></div>
+<p class="note">Importes sin IVA, por fecha del evento. Control de gestión, no contabilidad oficial: lo concilia Finanzas. El restaurante no lleva importes porque es una subcontrata. La tipología de los torneos que vienen de la hoja es provisional, según su código, hasta que Dirección la fije.</p>
 </div>
 <dialog id="ficha" aria-labelledby="fichaTit"></dialog>
 <footer class="cc-foot">Información interna del Centro Nacional de Golf. No reenvíes este acceso: es personal.</footer>
