@@ -187,3 +187,11 @@ main{display:block}main>.side{display:none}
  #ficha .close,#ficha [data-close]{min-width:44px;min-height:44px}
 }
 @media print{.vleg-m{display:none!important}}
+
+/* V14.4 · móvil (P230, 21/12/2026): sin recuadros de tipos ni caja de GolfDirecto a la vista. Los tipos y desplegables, dentro de «Filtros»; GolfDirecto sigue en la ficha y en el ordenador. */
+@media(max-width:730px){
+ #chips:not(.ffon) .vflex:first-child .vchip{display:none!important}
+ #chips .vflex:first-child{overflow:visible}
+ #chips.ffon .vflex:first-child{flex-wrap:wrap!important;overflow:visible}
+ #gdl{display:none!important}
+}
