@@ -139,3 +139,51 @@ main{display:block}main>.side{display:none}
 .acts.form .btn.pri,#ficha .acts .btn.pri{background:#125fc4;border-color:#125fc4}.acts.form .btn.pri:hover{background:#064fa9}
 @media(max-width:730px){.opts{flex-wrap:wrap}#vseg{flex:1 0 100%;order:1}#vseg button{flex:1;padding:0 4px}.opts .find{order:2;flex:1}.opts .nuevo{order:3}
  #chips .vchip .dot{display:none}#chips .vchip em{display:block}#chips .vchip{flex-direction:column;gap:1px;padding:6px 2px}}
+
+/* V14.2 · móvil (P230, 21/12/2026): los eventos suben a la primera pantalla */
+.sn,.vftog{display:none}
+@media(max-width:730px){
+ .ln,.gdline b.ln{display:none!important}.sn{display:inline}
+ #chips .vflex:first-child{display:flex!important;flex-wrap:nowrap;overflow-x:auto;gap:6px;width:100%;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+ #chips .vflex:first-child::-webkit-scrollbar{display:none}
+ #chips .vchip{flex:0 0 auto;flex-direction:row!important;white-space:nowrap!important;padding:7px 11px!important;font-size:13px!important;gap:5px!important;border-radius:999px}
+ #chips .vchip em{display:inline!important;font-style:normal;opacity:.7}
+ .vftog{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;height:34px;padding:0 12px;border:1px solid #cfd9e4;border-radius:999px;background:#fff;color:#123a6b;font:inherit;font-size:13px;font-weight:600}
+ .vftog svg{width:15px;height:15px}.vftog em{font-style:normal;background:#125fc4;color:#fff;border-radius:999px;padding:0 6px;font-size:11px}
+ #chips:not(.ffon) .vflex:nth-child(2){display:none!important}
+ #chips.ffon .vflex:nth-child(2){display:grid!important;grid-template-columns:1fr;gap:6px;margin-top:6px}
+ #chips.ffon .bare{width:100%}
+ .gdline{flex-wrap:nowrap!important;align-items:center;padding:8px 10px;gap:8px}
+ .gdline small{display:none}.gdline b.sn{display:block;font-size:13px;line-height:1.3;font-weight:600}
+ .gdline .btn{width:auto!important;flex:0 0 auto;height:34px;padding:0 10px}
+ .vag .vsidep{display:none!important}
+ .vday0{padding:10px 0!important}.vday0 .btn{display:none}
+}
+
+/* V14.3 · móvil como app (P230, 21/12/2026). Solo ≤730 px y fuera de Despacho. Pestañas abajo solo con sesión y acceso a cifras (body.in.eco); botón + flotante solo para quien edita (body.edit). */
+.vleg-m{display:none}
+@media(max-width:730px){
+ .vlegend:not(.vleg-m){display:none}.vleg-m{display:flex;margin-top:10px}
+ body:not(.en-despacho) .top .in{min-height:56px}
+ body:not(.en-despacho) .brand img{width:30px;height:34px}
+ body.in.eco:not(.en-despacho) .top .tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;margin:0;display:flex;gap:4px;width:auto;
+  background:#0b2949;padding:6px 10px calc(6px + env(safe-area-inset-bottom));border-radius:0;box-shadow:0 -4px 16px #0b294933}
+ body.in.eco:not(.en-despacho) .top .tabs button{flex:1;min-height:44px;border-radius:10px;font-size:14px}
+ body.in:not(.en-despacho) #cngLiveCalendar{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+ body.in.eco:not(.en-despacho) .cc-foot{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+ body.edit:not(.en-despacho) .opts .nuevo{position:fixed;right:16px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:41;width:56px;height:56px;min-height:56px;
+  padding:0;border-radius:50%;font-size:0;box-shadow:0 6px 18px #0f45835c;display:flex;align-items:center;justify-content:center}
+ body.edit:not(.en-despacho) .opts .nuevo::before{content:"+";font-size:30px;line-height:1;font-weight:400}
+ body:not(.en-despacho) .opts .find{flex:1 0 100%}
+ #lbl{font-size:26px}
+ .period .arrows button,.period .hoy{min-width:40px;height:40px}
+ #vseg button{min-height:40px}
+ .find{min-height:42px}
+ .vftog{height:36px}#chips .vchip{min-height:36px}
+ .gdline .btn{height:40px;min-width:44px}
+ #ficha .acts{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}
+ #ficha .acts .btn{width:100%;min-height:44px;justify-content:center;white-space:nowrap;font-size:14px}
+ #ficha .acts.form{grid-template-columns:1fr}
+ #ficha .close,#ficha [data-close]{min-width:44px;min-height:44px}
+}
+@media print{.vleg-m{display:none!important}}
