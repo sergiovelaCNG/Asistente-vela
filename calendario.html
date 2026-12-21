@@ -28,7 +28,10 @@
   <section class="cc-login" id="ccLogin" hidden>
     <img src="escudo-blanco.png" alt="" width="44" height="44" class="cc-shield">
     <h1>Acceso al calendario</h1>
-    <p>Entra con el correo y la contraseña que te ha facilitado Dirección Deportiva. El acceso es personal.</p>
+    <p>Entra con tu cuenta de Google del Centro Nacional de Golf. El acceso es personal.</p>
+    <button type="button" class="cc-btn cc-google" id="ccGoogleBtn"><span class="cc-g" aria-hidden="true">G</span>Entrar con Google</button>
+    <p class="cc-msg" id="ccGoogleMsg" role="alert"></p>
+    <p class="cc-sep"><span>o con la contraseña que te ha facilitado Dirección Deportiva</span></p>
     <form id="ccLoginForm" novalidate>
       <label>Correo <input id="ccEmail" type="email" autocomplete="username" required></label>
       <label>Contraseña <input id="ccPass" type="password" autocomplete="current-password" required></label>

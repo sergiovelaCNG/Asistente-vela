@@ -54,3 +54,10 @@ body.en-despacho main, body.en-despacho .tools .in { padding-left: clamp(14px, 2
   body.en-despacho .tabs { width: 100%; }
   body.en-despacho .tabs button { flex: 1; }
 }
+/* CAL-GOOGLE (V13.5, 20/12/2026): «Entrar con Google» con la cuenta del CNG; la contraseña queda como alternativa. */
+.cc-google { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 16px; background: var(--cc-paper); color: var(--cc-ink); border: 1px solid var(--cc-line); }
+.cc-google:hover { background: #f1f5f9; }
+.cc-g { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--cc-accent); color: #fff; font-size: 13px; font-weight: 700; }
+.cc-sep { display: flex; align-items: center; gap: 10px; margin: 18px 0 0 !important; font-size: 12px !important; text-align: center; }
+.cc-sep::before, .cc-sep::after { content: ""; flex: 1; border-top: 1px solid var(--cc-line); }
+.cc-sep span { flex: 0 1 auto; }

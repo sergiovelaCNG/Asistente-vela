@@ -1,6 +1,7 @@
 // Despacho V7 · service worker. Guarda la carcasa completa (también la librería de Supabase y las tipografías, que ahora van en la
 // propia carpeta) para que la app abra sin cobertura. Los datos vienen de Supabase; el último estado lo guarda la propia app.
-const CACHE = 'despacho-v71'; // V14.0 (P230, 21/12/2026): calendario de eventos con el diseño de la maqueta V14 (eventos-cng.js 3.0.0, calendario-v14.css nueva). v68 y v70 quedan para las marchas atrás de P229 y CAL-GOOGLE; v69 para CAL-GOOGLE V13.5.
+const CACHE = 'despacho-v72'; // V14.1 (CAL-GOOGLE, 21/12/2026): el calendario de eventos permite «Entrar con Google» con la cuenta @cngolf.es (calendario.js 1.2.0); solo cuentas del CNG (gancho hook_antes_alta).
+// V14.0 (P230, 21/12/2026): calendario de eventos con el diseño de la maqueta V14 (eventos-cng.js 3.0.0, calendario-v14.css nueva). v68 y v70 quedan para las marchas atrás de P229 y CAL-GOOGLE; v69 para CAL-GOOGLE V13.5.
 // V13.4 (P229, 19/12/2026): «Gestionar» edita cualquier apartado del torneo o del evento (eventos-cng.js 2.2.0).
 // V13.3 (P228, 19/12/2026): el calendario muestra los datos vivos de GolfDirecto (eventos-cng.js 2.1.0).
 // V13.2.1 (19/12/2026): el botón Asistente abre la conversación para escribir, sin dictado automático; escribir a mano para el dictado.

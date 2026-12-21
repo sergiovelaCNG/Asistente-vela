@@ -1,4 +1,6 @@
-/* Calendario de competiciones compartible del CNG · calendario 1.1.0 (V12.10, 17/12/2026; 1.0.0 en V12.9.2).
+/* Calendario de competiciones compartible del CNG · calendario 1.2.0 (V14.1 · CAL-GOOGLE, 21/12/2026; 1.1.0 en V12.10; 1.0.0 en V12.9.2).
+   1.2.0: «Entrar con Google» (flujo PKCE de Supabase). Solo cuentas del CNG: lo impiden la pantalla de Google de tipo Interno
+   y el gancho hook_antes_alta de Supabase; qué ve cada uno lo sigue decidiendo cal_rol (dominio = lectura; cifras solo por lista).
    Página aparte de Despacho, solo lectura. Sesión propia (no comparte la de Despacho en este navegador).
    Lo que ve cada persona lo decide Supabase con la función cal_compartido: aquí no hay datos embebidos ni claves secretas
    (la clave publicable es pública por diseño; sin cuenta autorizada no devuelve nada). Sin modelos de IA. */
@@ -14,7 +16,16 @@
   if (framed && !sameTop) { document.body.textContent = 'Abre el calendario en su propia página.'; return; }
   const enDespacho = sameTop && new URLSearchParams(window.location.search).get('en') === 'despacho';
   if (enDespacho) document.body.classList.add('en-despacho');
-  const auth = { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false };
+  /* 1.2.0: fuera de Despacho la página recoge la vuelta de Google (?code=…, PKCE). Dentro de Despacho no cambia nada. */
+  const vuelta = new URLSearchParams(window.location.search), vueltaHash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const errVuelta = vuelta.get('error_description') || vueltaHash.get('error_description') || vuelta.get('error') || vueltaHash.get('error');
+  if (errVuelta) {
+    const limpia = new URL(window.location.href);
+    ['error', 'error_code', 'error_description'].forEach((k) => limpia.searchParams.delete(k));
+    limpia.hash = '';
+    window.history.replaceState(window.history.state, '', limpia.toString());
+  }
+  const auth = { persistSession: true, autoRefreshToken: true, detectSessionInUrl: !enDespacho && !errVuelta, flowType: 'pkce' };
   if (!enDespacho) auth.storageKey = 'cng-calendario-sesion';
   const sb = window.supabase.createClient(CONFIG.url, CONFIG.key, { auth });
   let session = null;
@@ -42,6 +53,26 @@
     } catch (err) { msg.textContent = 'Sin conexión o servicio no disponible. Inténtalo de nuevo.'; }
     btn.disabled = false;
   });
+  function textoError(t) {
+    const x = String(t || '').replace(/\+/g, ' ');
+    if (/centro nacional de golf|cuentas del/i.test(x)) return 'Solo pueden entrar cuentas del Centro Nacional de Golf. Usa tu correo del CNG.';
+    if (/access_denied|cancel/i.test(x)) return 'Has cancelado la entrada con Google.';
+    return 'No se ha podido entrar con Google. Inténtalo de nuevo o usa la contraseña.';
+  }
+  if (errVuelta && $('ccGoogleMsg')) $('ccGoogleMsg').textContent = textoError(errVuelta);
+  const gBtn = $('ccGoogleBtn');
+  if (gBtn) {
+    if (enDespacho) gBtn.hidden = true;
+    gBtn.addEventListener('click', async () => {
+      const msg = $('ccGoogleMsg');
+      gBtn.disabled = true; msg.textContent = 'Abriendo Google…';
+      try {
+        const destino = new URL('calendario.html', window.location.href).toString();
+        const r = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: destino, queryParams: { prompt: 'select_account' } } });
+        if (r.error) { msg.textContent = textoError(r.error.message); gBtn.disabled = false; }
+      } catch (err) { msg.textContent = 'Sin conexión o servicio no disponible. Inténtalo de nuevo.'; gBtn.disabled = false; }
+    });
+  }
   $('ccOut').addEventListener('click', async () => { try { await sb.auth.signOut(); } catch (e) { /* la sesión local se borra igualmente */ } session = null; show(); });
   $('ccPwdOpen').addEventListener('click', () => { $('ccPwd').hidden = false; $('ccPwdMsg').textContent = ''; $('ccNew1').focus(); });
   $('ccPwdClose').addEventListener('click', () => { $('ccPwd').hidden = true; $('ccNew1').value = ''; $('ccNew2').value = ''; });
