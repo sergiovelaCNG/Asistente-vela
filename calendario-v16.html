@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src https://ykflueekyeqprolrblap.supabase.co wss://ykflueekyeqprolrblap.supabase.co; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>Calendario de eventos · Centro Nacional de Golf</title>
+<meta name="calendario-version" content="V16 candidata · eventos-cng-v16 4.1.0">
+<meta name="theme-color" content="#102d47">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="calendario.css">
+<link rel="stylesheet" href="eventos-cng.css">
+<link rel="stylesheet" href="calendario-v16.css">
+</head>
+<body data-tab="cal" class="v16">
+<a class="skip" href="#view">Saltar al calendario</a>
+<header class="top"><div class="in">
+ <div class="brand"><img src="escudo-blanco.png" alt="Escudo del Centro Nacional de Golf" width="34" height="34"><b>Centro Nacional de Golf</b><span>Calendario</span></div>
+ <nav class="tabs" aria-label="Secciones"><button type="button" data-tab="cal">Calendario</button><button type="button" data-tab="av">Avisos <em class="tbadge" id="avBadge" hidden></em></button><button type="button" data-tab="pl">Planificación</button><button type="button" data-tab="fin">Finanzas</button><button type="button" data-tab="inf">Informes</button></nav>
+ <button type="button" class="sync nd" id="syncBtn" aria-label="Estado de los datos"><i aria-hidden="true"></i><span>Datos</span></button>
+ <div class="cc-user" id="ccUserBox" hidden>
+  <button type="button" class="um-btn" id="umBtn" aria-haspopup="true" aria-expanded="false" aria-controls="umMenu" aria-label="Tu cuenta"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 7 0 0 1 7-6h2a7 7 0 0 1 7 6v1"/></svg></button>
+  <div class="um" id="umMenu" hidden><span id="ccUser"></span><button type="button" class="cc-link" id="ccPwdOpen">Cambiar contraseña</button><a class="cc-link" href="calendario.html">Calendario actual (V14)</a><button type="button" class="cc-link" id="ccOut">Cerrar sesión</button></div>
+ </div>
+</div></header>
+<div class="cc-main" id="ccAcceso">
+  <section class="cc-login" id="ccLogin" hidden>
+    <img src="escudo-blanco.png" alt="" width="44" height="44" class="cc-shield">
+    <h1>Acceso al calendario</h1>
+    <p>Entra con tu cuenta de Google del Centro Nacional de Golf. El acceso es personal.</p>
+    <button type="button" class="cc-btn cc-google" id="ccGoogleBtn"><span class="cc-g" aria-hidden="true">G</span>Entrar con Google</button>
+    <p class="cc-msg" id="ccGoogleMsg" role="alert"></p>
+    <p class="cc-sep"><span>o con la contraseña que te ha facilitado Dirección Deportiva</span></p>
+    <form id="ccLoginForm" novalidate>
+      <label>Correo <input id="ccEmail" type="email" autocomplete="username" required></label>
+      <label>Contraseña <input id="ccPass" type="password" autocomplete="current-password" required></label>
+      <button type="submit" class="cc-btn" id="ccLoginBtn">Entrar</button>
+      <p class="cc-msg" id="ccLoginMsg" role="alert"></p>
+    </form>
+  </section>
+  <section class="cc-pwd" id="ccPwd" hidden>
+    <h2>Cambiar contraseña</h2>
+    <form id="ccPwdForm" novalidate>
+      <label>Nueva contraseña <input id="ccNew1" type="password" autocomplete="new-password" minlength="10" required></label>
+      <label>Repítela <input id="ccNew2" type="password" autocomplete="new-password" minlength="10" required></label>
+      <div class="cc-row"><button type="submit" class="cc-btn">Guardar</button><button type="button" class="cc-link" id="ccPwdClose">Cancelar</button></div>
+      <p class="cc-msg" id="ccPwdMsg" role="status"></p>
+    </form>
+  </section>
+</div>
+<div id="cngLiveCalendar" aria-label="Calendario de eventos" hidden>
+<div class="tools"><div class="in">
+ <div class="bar">
+  <div class="period"><h1 id="lbl" aria-live="polite"></h1><div class="arrows"><button type="button" id="prev" aria-label="Anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" id="nxt" aria-label="Siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div><button type="button" class="btn hoy" id="hoy" title="Hoy (tecla T)">Hoy</button><input type="date" id="goDate" class="godate" aria-label="Ir a una fecha" title="Ir a una fecha"></div>
+  <div class="opts">
+   <div class="seg modes" id="vseg" role="group" aria-label="Vista"><button type="button" data-v="ano" title="Año (1)">Año</button><button type="button" data-v="mes" title="Mes (2)">Mes</button><button type="button" data-v="semana" title="Semana (3)">Semana</button><button type="button" data-v="dia" title="Día (4)">Día</button><button type="button" data-v="agenda" title="Agenda (5)">Agenda</button><button type="button" data-v="plan" title="90 días (6)">90 días</button></div>
+   <label class="find" id="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="M16 16l5 5"/></svg><input id="q" type="search" placeholder="Buscar (tecla /)" aria-label="Buscar en todo el calendario por nombre, lugar, tipo, país, agencia o responsable" autocomplete="off"></label>
+   <button type="button" class="btn nuevo" id="nuevo" title="Nuevo (tecla N)">＋ Nuevo</button>
+  </div>
+ </div>
+ <div class="line chips" id="chips" role="group" aria-label="Tipos y filtros"></div>
+</div></div>
+<div class="aviso" id="aviso" role="status" hidden></div>
+<main id="main"><div id="view"></div></main>
+<p class="note">Versión candidata V16 en pruebas, con los mismos datos y permisos que el calendario actual. Importes sin IVA, por fecha del evento: control de gestión, no contabilidad oficial. La ocupación del campo es una estimación con los eventos del calendario; la disponibilidad de reservas está en GolfManager.</p>
+</div>
+<dialog id="ficha" aria-labelledby="fichaTit"></dialog>
+<div id="printv" class="printv"></div>
+<footer class="cc-foot">Información interna del Centro Nacional de Golf. No reenvíes este acceso: es personal.</footer>
+<script src="vendor/supabase.js"></script>
+<script src="calendario.js"></script>
+<script src="eventos-cng-v16.js"></script>
+</body>
+</html>
