@@ -363,3 +363,25 @@ body[data-tab=av] .bar,body[data-tab=pl] .bar{display:none}
 .v16 .rvopts label small{grid-column:2;color:#566b81}.v16 .rvopts label:has(input:checked){border-color:var(--acc);background:#f2faf7}
 @media(max-width:730px){.v16 .rvnote{margin-left:12px}.v16 .avitem{flex-wrap:wrap}.v16 .avitem .avbtn{margin:0 0 10px 12px}}
 .v16 .avitem.rv .avrow{flex:1 1 100%;border-left-color:#9fb3c4!important}.v16 .avitem.rv .rvnote{flex:1 1 60%;margin:-4px 0 10px 70px}.v16 .avitem.rv .avbtn{margin:-4px 6px 10px 0}
+/* V16.2 · ventana «Datos y sincronización» (antes heredaba el estilo del botón .sync de la cabecera) */
+.syncDlg{display:block;color:var(--ink,#13283d);max-width:520px}
+.syncDlg .sdEye{margin:0 0 2px;font-size:12px;font-weight:650;letter-spacing:.6px;text-transform:uppercase;color:#5a728b}
+.syncDlg h2{margin:0 0 14px;font-size:22px;line-height:1.2;color:var(--ink,#13283d)}
+.sdCard{border:1px solid #dfe7ef;border-radius:14px;padding:16px 18px;background:#f7fafc}
+.sdCard.ok{background:#f2faf7;border-color:#cfe9df}.sdCard.warn{background:#fffaf0;border-color:#f3dfb7}.sdCard.old{background:#fff7f2;border-color:#f0c9b6}
+.sdEst{display:flex;align-items:center;gap:9px;margin:0 0 10px;font-size:17px;font-weight:650;color:var(--ink,#13283d)}
+.sdEst>i{width:11px;height:11px;border-radius:50%;background:#8796a7;flex:none}
+.sdCard.ok .sdEst>i{background:#16836b}.sdCard.warn .sdEst>i{background:#d9911b}.sdCard.old .sdEst>i{background:#af3e13}
+.sdDl,.sdSrc dl{margin:0;display:grid;gap:6px}
+.sdDl>div{display:flex;justify-content:space-between;gap:12px;font-size:14px}
+.sdDl dt{color:#566b81}.sdDl dd{margin:0;font-weight:600;text-align:right;color:var(--ink,#13283d)}
+.sdNota{margin:10px 0 0;font-size:13px;color:#7a4a10}
+.syncDlg .sdMain{display:flex;width:100%;justify-content:center;align-items:center;gap:8px;min-height:44px;margin:14px 0 6px;font-size:15px}
+.sdAyuda{margin:0;font-size:12.5px;color:#566b81;text-align:center}
+.sdPag{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 2px 0;font-size:13px;color:#566b81}
+.sdPag .btn.sm{margin-left:0;flex:none;display:inline-flex;align-items:center;gap:6px}
+.sdSrc{margin-top:14px;border-top:1px solid #edf1f4;padding-top:10px}
+.sdSrc summary{cursor:pointer;font-size:14px;font-weight:600;color:#125fc4;padding:4px 0}
+.sdSrc dl{margin-top:8px}.sdSrc dl>div{padding:8px 0;border-top:1px solid #f0f3f6}
+.sdSrc dt{font-size:13px;font-weight:650;color:var(--ink,#13283d)}.sdSrc dd{margin:2px 0 0;font-size:13px;color:#566b81}
+@media (max-width:520px){.sdPag{flex-direction:column;align-items:stretch}.sdPag .btn.sm{justify-content:center}}

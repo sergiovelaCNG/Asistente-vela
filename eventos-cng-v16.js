@@ -904,13 +904,27 @@ let DRAG=null;
 
 /* ---------- V16 · estado de las sincronizaciones (sustituye a la caja de GolfDirecto: un botón en la cabecera) ---------- */
 function syncEstado(){const g=GDG||{},t=Date.parse(g.ultima_correcta||''),h=Number.isFinite(t)?(Date.now()-t)/36e5:null;return LOADERR?'err':h===null?(EDIT||ECO?'nd':'ok'):h<26&&g.estado!=='error'?'ok':h<=50?'warn':'old'}
-function formSync(){const g=GDG||{};
- return '<div class="smallDlg sync">'+closeB+'<p class="eyebrow">Datos y sincronización</p><h2 id="fichaTit">De dónde sale cada dato</h2>'+
-  '<div class="srcs"><div><b>Supabase</b><span>Registro central. Leído '+esc(LOADED?LOADED.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}):ND)+' · se refresca cada 5 minutos con la página abierta.</span></div>'+
-  '<div><b>Hoja TORNEOS</b><span>Cada día a las 06:00 (flujo 30). Nombre, fechas y estado de los torneos de la hoja; lo corregido a mano en el calendario manda.</span></div>'+
-  '<div><b>GolfDirecto</b><span>Cada día a las 06:30 y bajo demanda. Inscritos, pagos, bajas y cobros. '+(GDG?esc('Última lectura correcta: '+fmtM(g.ultima_correcta)+(g.estado==='parcial'?' · incompleta':g.estado==='error'?' · la última falló':'')):'Sin datos de sincronización para tu usuario.')+'</span></div>'+
-  '<div><b>Calendario</b><span>Eventos, grupos, mantenimiento y correcciones manuales: se guardan al momento. Sin IA y sin coste por uso.</span></div></div>'+
-  (GDG||EDIT?gdLinea():'')+'<div class="acts form"><button type="button" class="btn" id="recargar">'+I.ref+'Volver a leer ahora</button></div><p class="cap">GolfManager no se consulta desde el calendario: la disponibilidad de reservas se confirma allí.</p></div>'}
+function formSync(){const g=GDG||{};const t=Date.parse(g.ultima_correcta||'');const h=Number.isFinite(t)?(Date.now()-t)/36e5:null;
+ const cls=h===null?'nd':h<26?'ok':h<=50?'warn':'old';
+ const est=h===null?'Sin sincronización correcta registrada':h<26?'Al día':h<=50?'Falta la pasada de hoy':'Datos antiguos';
+ const extra=g.estado==='parcial'?'La última pasada quedó incompleta ('+(g.pendientes||0)+' fichas pendientes).':g.estado==='error'?'La última pasada falló: se muestran los últimos datos válidos.':'';
+ const pedido=g.manual_pedido_at&&(!Number.isFinite(t)||Date.parse(g.manual_pedido_at)>t)?'Actualización pedida '+hace(g.manual_pedido_at)+'. Tarda unos minutos.':'';
+ const leido=LOADED?LOADED.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}):ND;
+ const fila=(k,v)=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>';
+ return '<div class="smallDlg syncDlg">'+closeB+'<p class="sdEye">Datos y sincronización</p><h2 id="fichaTit">GolfDirecto</h2>'+
+  (GDG||EDIT||ECO?'<section class="sdCard '+cls+'" role="status"><p class="sdEst"><i></i>'+esc(est)+'</p><dl class="sdDl">'+
+   fila('Última lectura correcta',h===null?ND:fmtM(g.ultima_correcta)+(g.modo==='manual'?' · manual':''))+
+   fila('Próxima automática',g.proxima?fmtM(g.proxima):'Cada día a las 06:30')+'</dl>'+
+   (extra?'<p class="sdNota">'+esc(extra)+'</p>':'')+(pedido?'<p class="sdNota">'+esc(pedido)+'</p>':'')+
+   (EDIT?'<button type="button" class="btn pri sdMain" id="gdAhora"'+(GDBUSY?' disabled':'')+'>'+I.ref+'<span>'+(GDBUSY?'Pidiendo…':'Actualizar ahora')+'</span></button><p class="sdAyuda">Pide a GolfDirecto inscritos, pagos y cobros. Una vez cada 10 minutos.</p>':'')+
+  '</section>':'')+
+  '<div class="sdPag"><span>Página leída a las '+esc(leido)+' · se refresca sola cada 5 minutos</span><button type="button" class="btn sm" id="recargar">'+I.ref+'<span>Volver a leer</span></button></div>'+
+  '<details class="sdSrc"><summary>De dónde sale cada dato</summary><dl>'+
+   fila('Hoja TORNEOS','Cada día a las 06:00. Nombre, fechas y estado; lo corregido a mano en el calendario manda.')+
+   fila('GolfDirecto','Cada día a las 06:30 y cuando se pide. Inscritos, pagos, bajas y cobros.')+
+   fila('Calendario','Eventos, grupos, mantenimiento y correcciones manuales: se guardan al momento. Sin IA y sin coste por uso.')+
+   fila('GolfManager','No se consulta desde el calendario: la disponibilidad de reservas se confirma allí.')+
+  '</dl></details></div>'}
 let opener=null;
 function dlgOpen(){const d=$('ficha');if(!d)return;if(!d.open){opener=document.activeElement;try{d.showModal()}catch(e){d.setAttribute('open','')}}d.classList.toggle('sm',!!(st.day&&!st.sel&&!st.form));d.innerHTML=fichaHtml();fixSt();d.scrollTop=0;const ins=d.querySelector('.inside');if(ins)ins.scrollTop=0;const f=d.querySelector('.tabs2 .on,.close');if(f&&!st.form)f.focus({preventScroll:true});else{const i=d.querySelector('input:not([type=hidden]),select');if(i)i.focus({preventScroll:true})}}
 function dlgRefresh(){const d=$('ficha');if(d&&d.open&&!st.form){const y=d.scrollTop;d.innerHTML=fichaHtml();fixSt();d.scrollTop=y}}
@@ -1430,7 +1444,7 @@ async function saveAvRev(){const f=st.form,x=avPorClave(f.k),m=$('fMsg');if(!x){
 async function reabrir(k){if(!EDIT||!capA())return;await write(sb=>sb.rpc('cal_aviso_reabrir',{p_clave:k}),'Aviso reabierto.');draw()}
 
 /* Para el banco de pruebas: funciones puras, sin datos. */
-window.CNGEventos={VERSION:'4.1.0',capacidad:x=>capacidad(x),corto:(n,o)=>corto({src:'competicion',n:o||n,hoja:n,oficial:o||''}),salidas:o=>salidas(o),solDe:k=>solDe(k),hoy:()=>TK,repeticiones:(a,r,h)=>repeticiones(a,r,h)};
+window.CNGEventos={VERSION:'4.1.1',capacidad:x=>capacidad(x),corto:(n,o)=>corto({src:'competicion',n:o||n,hoja:n,oficial:o||''}),salidas:o=>salidas(o),solDe:k=>solDe(k),hoy:()=>TK,repeticiones:(a,r,h)=>repeticiones(a,r,h)};
 draw();start();
 
 })();
