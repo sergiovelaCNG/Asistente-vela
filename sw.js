@@ -1,6 +1,7 @@
 // Despacho V7 · service worker. Guarda la carcasa completa (también la librería de Supabase y las tipografías, que ahora van en la
 // propia carpeta) para que la app abra sin cobertura. Los datos vienen de Supabase; el último estado lo guarda la propia app.
-const CACHE = 'despacho-v94'; // Peticiones al equipo 1.0.0 (peticiones.js/.css): pestaña en el calendario y en Despacho. Antes: despacho-v92. // V16.2 (22/12/2026): ventana «Datos y sincronización» rehecha (eventos-cng-v16.js 4.1.1). Marcha atrás a V16.1: caché v93.
+const CACHE = 'despacho-v96'; // V16.3 (23/12/2026): ficha del torneo en 5 apartados con edición en línea, total cobrado a mano y pagos a mano de GolfDirecto · eventos-cng-v16.js 4.2.0. Marcha atrás: caché v97.
+// v94: // Peticiones al equipo 1.0.0 (peticiones.js/.css): pestaña en el calendario y en Despacho. Antes: despacho-v92. // V16.2 (22/12/2026): ventana «Datos y sincronización» rehecha (eventos-cng-v16.js 4.1.1). Marcha atrás a V16.1: caché v93.
 // V16.1: // V16 (21/12/2026): calendario de eventos V16 (calendario.html + eventos-cng-v16.js 4.1.0 + calendario-v16.css). Marcha atrás a V14.5: caché v91.
 // // V14.5 (P230, 21/12/2026): en móvil, pulsar un día del mes abre la ficha o la lista del día (eventos-cng.js 3.0.4). Marcha atrás a V14.4: caché v82.
 // V14.4 (P230, 21/12/2026): en móvil sin recuadros de tipos ni caja de GolfDirecto (eventos-cng.js 3.0.3). Marcha atrás a V14.3: caché v80.
