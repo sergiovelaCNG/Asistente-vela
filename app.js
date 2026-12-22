@@ -1274,7 +1274,7 @@
   function applyTab() {
     if (state.tab === 'pClientes') state.tab = 'pCorreo'; // V12 (P198): Clientes vive dentro de Correo («Clientes y equipo»)
     const cur = state.tab || 'pInicio';
-    ['pInicio', 'pTuyo', 'pCorreo', 'pCentro', 'pClientes', 'pReuniones', 'pTorneos', 'pAuditoria'].forEach((t) => { const el = document.getElementById(t); if (el) el.hidden = t !== cur; }); // P211: + Auditoría
+    ['pInicio', 'pTuyo', 'pCorreo', 'pCentro', 'pClientes', 'pReuniones', 'pTorneos', 'pAuditoria', 'pPeticiones'].forEach((t) => { const el = document.getElementById(t); if (el) el.hidden = t !== cur; }); // P211: + Auditoría
     document.querySelectorAll('#dock [data-tab]').forEach((b) => { const on = state.view === 'cng' && b.dataset.tab === cur; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     const rp = document.getElementById('railPer'); if (rp) { rp.classList.toggle('on', state.view === 'personal'); if (state.view === 'personal') rp.setAttribute('aria-current', 'page'); else rp.removeAttribute('aria-current'); } // V9
   }
@@ -1284,7 +1284,7 @@
     if (state.view !== 'cng') { state.view = 'cng'; try { localStorage.setItem('dp.view', 'cng'); } catch (e) {} applyView(); }
     applyTab();
     // V12.0.1: al abrir Reuniones o Torneos se leen sus datos al momento (antes esperaba al siguiente refresco y Reuniones decía «apagado»).
-    try { if (t === 'pReuniones') renderReuniones(); else if (t === 'pTorneos') renderTorneos(); else if (t === 'pAuditoria' && window.DP10 && window.DP10.renderAuditoria) window.DP10.renderAuditoria(); } catch (e) { /* */ } // P211
+    try { if (t === 'pReuniones') renderReuniones(); else if (t === 'pTorneos') renderTorneos(); else if (t === 'pAuditoria' && window.DP10 && window.DP10.renderAuditoria) window.DP10.renderAuditoria(); else if (t === 'pPeticiones' && window.DP10 && window.DP10.renderPeticiones) window.DP10.renderPeticiones(); } catch (e) { /* */ } // P211
     const el = target && document.getElementById(target);
     if (el && !el.hidden) { const d = el.closest('details'); if (d && !d.open) { d.dataset.auto = '1'; d.open = true; } requestAnimationFrame(() => el.scrollIntoView({ block: 'start' })); }
     else window.scrollTo(0, 0);

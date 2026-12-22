@@ -23,6 +23,7 @@
     agenda: 'M6 5h12q3 0 3 3v10q0 3-3 3H6q-3 0-3-3V8q0-3 3-3ZM7.5 3v4m9-4v4M3 10h18M8 14h.1m3.9 0h.1m3.9 0h.1M8 17.5h.1m3.9 0h.1',
     field: 'M8 18V2l11 4.5L8 10m-3 4a8 3.5 0 1 0 7-1', golf: 'M11 18V2l9 3.8L11 10M7 14c-7 1-7 6 3 7 11 1 15-6 5-7',
     tournaments: 'M6 3h12v5q0 7-6 7T6 8ZM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v5m-4 1h8',
+    requests: 'm4 12 16-7-6 15-3-6z',
     audit: 'M12 2 3.8 5v6q0 7 8.2 11 8.2-4 8.2-11V5ZM8.5 11.6l2.4 2.5 4.9-5',
     search: 'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0ZM16.2 16.2 21 21',
     sun: 'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 1.5v2m0 17v2M1.5 12h2m17 0h2M4.6 4.6 6 6m12 12 1.4 1.4M4.6 19.4 6 18M18 6l1.4-1.4',
@@ -94,8 +95,8 @@
   const unidad = (o, k, f) => { const u = o && o[k]; return u && typeof u[f] === 'number' ? u[f] : null; };
 
   // ---------- estado de la vista ----------
-  const NAV = { home: 'Inicio', tasks: 'Asuntos', mail: 'Correo', agenda: 'Agenda', field: 'Campo', staff: 'Fichajes', tournaments: 'Torneos', audit: 'Auditoría' };
-  const LEG = { home: 'pInicio', tasks: 'pTuyo', mail: 'pCorreo', agenda: 'pReuniones', field: 'pCentro', staff: 'pInicio', tournaments: 'pTorneos', audit: 'pAuditoria' };
+  const NAV = { home: 'Inicio', tasks: 'Asuntos', requests: 'Peticiones', mail: 'Correo', agenda: 'Agenda', field: 'Campo', staff: 'Fichajes', tournaments: 'Torneos', audit: 'Auditoría' };
+  const LEG = { home: 'pInicio', tasks: 'pTuyo', requests: 'pPeticiones', mail: 'pCorreo', agenda: 'pReuniones', field: 'pCentro', staff: 'pInicio', tournaments: 'pTorneos', audit: 'pAuditoria' };
   const V = { page: 'home', dayKey: null, dept: 'all', stateKey: 'all', needle: '', unitFilter: 'all', trend: 'Golf', barIndex: null, agendaDate: null, edicion: null, seen: '' };
   try { const p = sessionStorage.getItem('dp13.page'); if (p && (NAV[p] || p === 'personal')) V.page = p; } catch (e) { /* */ }
   const ORDEN = ['field', 'tournaments', 'staff', 'mail', 'audit', 'sales'];
@@ -157,7 +158,7 @@
   // ---------- carril, cabecera y barra móvil ----------
   function nombre() { const g = ($('#greet') && $('#greet').textContent) || ''; const m = g.match(/,\s*([^\s,.!]+)/); return m ? m[1] : 'Sergio'; }
   function counts() {
-    return { tasks: prioridades().length, mail: correo().mios, staff: (() => { const m = teamModel('hoy'); return m && m.read ? totals(m.items).alerts : 0; })(), audit: auditoria().pend || 0 };
+    return { requests: (window.DPPET || {}).pendientes || 0, tasks: prioridades().length, mail: correo().mios, staff: (() => { const m = teamModel('hoy'); return m && m.read ? totals(m.items).alerts : 0; })(), audit: auditoria().pend || 0 };
   }
   function navbtn(k, c) {
     const n = c[k]; const act = V.page === k;
@@ -167,7 +168,7 @@
     const c = counts(); const nm = nombre();
     rail.innerHTML = K('<aside aria-label="Barra lateral"><div class="brand row">' + seal + '<div><b>Despacho</b><small>Dirección Deportiva</small></div></div>' +
       btn('search', icon('search', 18) + '<span>Buscar</span><kbd>Ctrl K</kbd>', 'searchbtn', 'Buscar en Despacho') +
-      '<nav aria-label="Principal"><div class="group">Mi despacho</div>' + ['home', 'tasks', 'mail', 'agenda'].map((k) => navbtn(k, c)).join('') +
+      '<nav aria-label="Principal"><div class="group">Mi despacho</div>' + ['home', 'tasks', 'requests', 'mail', 'agenda'].map((k) => navbtn(k, c)).join('') +
       '<div class="group">Gestión del CNG</div>' + ['field', 'staff', 'tournaments', 'audit'].map((k) => navbtn(k, c)).join('') + '</nav><div class="grow"></div>' +
       btn('personal', icon('user') + '<span class="navtxt">Personal</span>', 'navbtn ' + (V.page === 'personal' ? 'active' : ''), 'Personal') +
       btn('prefs', icon('settings') + '<span class="navtxt">Ajustes</span>', 'navbtn', 'Ajustes') +
@@ -732,7 +733,7 @@
     panel('Mi perfil', '<div class="row"><span class="avatar" style="width:60px;height:60px;font-size:20px">' + esc(nm.slice(0, 1)) + 'V</span><div><h2>' + esc(nm) + ' Vela</h2><small>Dirección Deportiva · Centro Nacional de Golf</small></div></div><div>' +
       row('go:home', 'home', 'blue', 'Despacho', 'Centro Nacional de Golf') + row('personal', 'user', 'violet', 'Personal', 'Libreta y asuntos separados del CNG') + row('prefs', 'settings', 'gray', 'Ajustes') + row('logout', 'out', 'gray', 'Cerrar sesión') + '</div>');
   }
-  function morePanel() { panel('Más', '<div>' + ['agenda', 'field', 'staff', 'tournaments', 'audit'].map((k) => row('go:' + k, k, 'blue', NAV[k])).join('') + row('personal', 'user', 'violet', 'Personal') + row('profile', 'user', 'violet', 'Mi perfil y acceso') + row('prefs', 'settings', 'gray', 'Ajustes') + '</div>'); }
+  function morePanel() { panel('Más', '<div>' + ['requests', 'agenda', 'field', 'staff', 'tournaments', 'audit'].map((k) => row('go:' + k, k, 'blue', NAV[k])).join('') + row('personal', 'user', 'violet', 'Personal') + row('profile', 'user', 'violet', 'Mi perfil y acceso') + row('prefs', 'settings', 'gray', 'Ajustes') + '</div>'); }
   function eventPanel(id) {
     const e = (S.events || []).find((x) => String(x.id) === String(id)); if (!e) return;
     const d = new Date(e.inicio).toLocaleDateString('en-CA', { timeZone: TZ });
@@ -942,7 +943,7 @@
     else requestAnimationFrame(() => { const el = document.getElementById(target); if (el) el.scrollIntoView({ block: 'start' }); });
   }
   // Las secciones conservadas pueden cambiar de pestaña por su cuenta (enlaces internos): se sigue su estado.
-  const LEG2V = { pTuyo: 'tasks', pCorreo: 'mail', pClientes: 'mail', pReuniones: 'agenda', pCentro: 'field', pTorneos: 'tournaments', pAuditoria: 'audit' };
+  const LEG2V = { pPeticiones: 'requests', pTuyo: 'tasks', pCorreo: 'mail', pClientes: 'mail', pReuniones: 'agenda', pCentro: 'field', pTorneos: 'tournaments', pAuditoria: 'audit' };
   function seguirLegacy() {
     if (V.page === 'personal') { if ($('#per') && $('#per').hidden) { V.page = 'home'; render(); } return; }
     const vis = Object.keys(LEG2V).find((id) => { const el = document.getElementById(id); return el && !el.hidden && !$('#cng').hidden; });
@@ -1031,6 +1032,8 @@
   new MutationObserver(arrancar).observe($('#appView'), { attributes: true, attributeFilter: ['hidden'] });
   const obs = new MutationObserver(() => { if (cont) seguirLegacy(); });
   ['pInicio', 'pTuyo', 'pCorreo', 'pCentro', 'pClientes', 'pReuniones', 'pTorneos', 'per', 'cng'].forEach((id) => { const el = document.getElementById(id); if (el) obs.observe(el, { attributes: true, attributeFilter: ['hidden'] }); });
+  { const pp = $('#pPeticiones'); if (pp) obs.observe(pp, { attributes: true, attributeFilter: ['hidden'] }); }
+  window.addEventListener('pet-cuenta', () => { if (cont) { pintado = ''; render(true); } });
   setTimeout(() => { const a = $('#pAuditoria'); if (a) obs.observe(a, { attributes: true, attributeFilter: ['hidden'] }); }, 0);
   // Reloj: el Inicio cambia «En 9 min», saludos y estados con el paso del tiempo sin volver a leer datos.
   setInterval(() => { if (cont && !document.hidden && !layer.firstChild) render(true); }, 60000);

@@ -167,7 +167,7 @@
 
   // ---------- menú «Más» (móvil) ----------
   function abrirMas() {
-    const it = [['pCentro', 'Campo y operación'], ['pTorneos', 'Torneos'], ['pReuniones', 'Agenda y reuniones'], ['pAuditoria', 'Auditoría Caddy Master']]; // P211 // V12: Clientes está dentro de Correo
+    const it = [['pPeticiones', 'Peticiones al equipo'], ['pCentro', 'Campo y operación'], ['pTorneos', 'Torneos'], ['pReuniones', 'Agenda y reuniones'], ['pAuditoria', 'Auditoría Caddy Master']]; // P211 // V12: Clientes está dentro de Correo
     hoja('Más', '<div class="v10menu">' + it.map(([t, n]) => '<button type="button" data-go="' + t + '">' + esc(n) + '</button>').join('') +
       '<button type="button" data-v10="personal">Personal</button><button type="button" data-v10="buscar">Buscar</button><button type="button" data-v10="fuentes">Actualización de los datos</button><button type="button" data-v10="tema">Apariencia</button><button type="button" data-v10="dospasos">Verificación en dos pasos</button></div>');
   }
@@ -177,7 +177,7 @@
   let B = { sel: 0, res: [] };
   function indice() {
     const S = D.state; const out = [];
-    [['pInicio', 'Inicio'], ['pTuyo', 'Asuntos'], ['pCorreo', 'Correo'], ['pReuniones', 'Agenda y reuniones'], ['pCentro', 'Campo y operación'], ['pTorneos', 'Torneos'], ['pClientes', 'Clientes'], ['pAuditoria', 'Auditoría Caddy Master']].forEach(([t, n]) => out.push({ k: 'Pantalla', t: n, go: t })); // P211
+    [['pInicio', 'Inicio'], ['pTuyo', 'Asuntos'], ['pPeticiones', 'Peticiones al equipo'], ['pCorreo', 'Correo'], ['pReuniones', 'Agenda y reuniones'], ['pCentro', 'Campo y operación'], ['pTorneos', 'Torneos'], ['pClientes', 'Clientes'], ['pAuditoria', 'Auditoría Caddy Master']].forEach(([t, n]) => out.push({ k: 'Pantalla', t: n, go: t })); // P211
     (S.items || []).filter(D.open).forEach((it) => out.push({ k: (it.ambito || 'cng') === 'personal' ? 'Personal' : 'Asunto', t: it.titulo, sub: [it.persona, it.tema].filter(Boolean).join(' · '), it }));
     const r = S.revision; (r && Array.isArray(r.pendientes_equipo) ? r.pendientes_equipo : []).forEach((p) => out.push({ k: 'Correo', t: p.asunto || 'Sin asunto', sub: [p.area, p.bandeja].filter(Boolean).join(' · '), url: p.enlace }));
     (S.events || []).forEach((e) => out.push({ k: 'Agenda', t: e.titulo, sub: e.dia, go: 'pReuniones' }));
