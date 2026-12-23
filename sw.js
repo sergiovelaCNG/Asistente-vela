@@ -1,6 +1,7 @@
 // Despacho V7 · service worker. Guarda la carcasa completa (también la librería de Supabase y las tipografías, que ahora van en la
 // propia carpeta) para que la app abra sin cobertura. Los datos vienen de Supabase; el último estado lo guarda la propia app.
-const CACHE = 'despacho-v98'; // V16.4 (23/12/2026): colores por tipo (mantenimiento verde, restaurante amarillo, grupos terracota, otros gris) · eventos-cng-v16.js 4.2.1. Marcha atrás: caché v99.
+const CACHE = 'despacho-v100'; // V16.5 (23/12/2026): permisos de edición por área · eventos-cng-v16.js 4.3.0. Marcha atrás: caché v101.
+// v98: V16.4 (23/12/2026): colores por tipo (mantenimiento verde, restaurante amarillo, grupos terracota, otros gris) · eventos-cng-v16.js 4.2.1. Marcha atrás: caché v99.
 // v94: // Peticiones al equipo 1.0.0 (peticiones.js/.css): pestaña en el calendario y en Despacho. Antes: despacho-v92. // V16.2 (22/12/2026): ventana «Datos y sincronización» rehecha (eventos-cng-v16.js 4.1.1). Marcha atrás a V16.1: caché v93.
 // V16.1: // V16 (21/12/2026): calendario de eventos V16 (calendario.html + eventos-cng-v16.js 4.1.0 + calendario-v16.css). Marcha atrás a V14.5: caché v91.
 // // V14.5 (P230, 21/12/2026): en móvil, pulsar un día del mes abre la ficha o la lista del día (eventos-cng.js 3.0.4). Marcha atrás a V14.4: caché v82.

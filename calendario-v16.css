@@ -468,3 +468,10 @@ button.pitem{font:inherit;text-align:left;cursor:pointer}button.pitem:hover{bord
 .ifmore{width:auto;display:inline-flex;border-style:dashed}.ifmore small{color:#8796a7;font-weight:500}
 .ifv.url{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 @media (max-width:730px){#ficha>.acts{display:flex!important;flex-wrap:nowrap!important;grid-template-columns:none!important;overflow-x:auto;scrollbar-width:none}#ficha>.acts .btn{flex:none!important;width:auto!important;min-height:32px!important;height:32px!important}}
+/* V16.5 · la cabecera de los formularios heredaba el alto y el ancho del botón «.slim» y en el móvil el título se montaba sobre los campos */
+.v16 #ficha .modalhead.slim{display:flex;height:auto;max-width:none;border:0;border-radius:0;align-items:flex-start;font-weight:400}
+
+/* 4.3.1 */
+.vfocus .pdl small{color:#cfe0e2}
+body.externo .petfichar.arriba,body.externo .petfichar.abajo{display:none!important}
+@media(max-width:560px){.kinds{grid-template-columns:repeat(3,1fr)}}

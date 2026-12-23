@@ -104,7 +104,7 @@ function corto(e){
  return t.length>=2?t:e.n}
 
 /* ---------- datos ---------- */
-let E=[],ROL=null,ECO=false,EDIT=false,LOADED=null,LOADERR='',BUSY=false,YEARS=[],GDG=null,ISS=new Map(),GDBUSY=false;
+let E=[],ROL=null,ECO=false,EDIT=false,DIR=false,ECOED=false,PT=[],LOADED=null,LOADERR='',BUSY=false,YEARS=[],GDG=null,ISS=new Map(),GDBUSY=false;
 const cents=v=>Number.isSafeInteger(v)?v/100:0;
 function build(comp,ev){
  const cu=new Map((ev.cuentas||[]).map(c=>[c.origen+':'+c.ref,c]));
@@ -136,6 +136,16 @@ function build(comp,ev){
    cerr:!!cc.cerrada,eco,desc:x.descripcion||'',enlace:x.enlace||'',notas:x.notas_internas||'',det:x.detalle&&typeof x.detalle==='object'&&!Array.isArray(x.detalle)?x.detalle:{},raw:x,upd:x.updated_at||''})});
  out.forEach(e=>{e.short=corto(e)});
  return out}
+/* V16.5 · permisos por área: Supabase dice qué puede editar cada uno (cal_capacidades.permisos.tipos) y lo vuelve a comprobar al guardar.
+   Sin esa migración solo edita Dirección, como siempre. DIR = Dirección; ECOED = puede tocar importes; EDIT = puede editar algún tipo. */
+const EVT=['torneo','grupo','restaurante','mantenimiento','otro'];
+function permisosDe(){DIR=ROL==='direccion';const p=CAP.permisos&&Array.isArray(CAP.permisos.tipos)?CAP.permisos.tipos:[];PT=DIR?EVT.concat('economia'):p;EDIT=PT.some(x=>EVT.includes(x));ECOED=ECO&&PT.includes('economia')}
+const edT=t=>PT.includes(t==='torneo'?'torneo':TIPO_DB[t]||'otro');
+const edE=e=>!!e&&edT(e.t);
+const edSel=()=>edE(E.find(x=>x.id===st.sel));
+const evRpc=(sb,id,filas,visto)=>sb.rpc('cal_evento_guardar',{p_id:id,p_filas:filas,p_visto:visto||null});
+const evUp=(sb,id,row,visto)=>CAP.permisos?evRpc(sb,id,row,visto):sb.from('eventos_cng').update(row).eq('id',id).select('id');
+const evIn=(sb,rows)=>CAP.permisos?evRpc(sb,null,rows):sb.from('eventos_cng').insert(rows.length>1?rows:rows[0]).select('id');
 /* V16 · capacidades del servidor. cal_capacidades solo existe tras la migración V16: si no responde, las funciones nuevas que
    necesitan guardar datos (tareas, ficha de grupos, cierre, historial, plantillas) quedan en modo lectura. Nunca se simulan. */
 let CAP={};
@@ -151,10 +161,10 @@ async function load(){const api=window.CNGCalendarioCompartido;if(!api||!api.sb|
   const c=a.data,d=b.data;
   if(!c||!Array.isArray(c.fichas)||!c.recuento||c.recuento.fichas!==c.fichas.length)throw Error('Lectura incompleta de las competiciones: no se muestra como completa.');
   if(!d||!Array.isArray(d.eventos)||!Array.isArray(d.cuentas)||!Array.isArray(d.apuntes)||!d.recuento||d.recuento.eventos!==d.eventos.length||d.recuento.apuntes!==d.apuntes.length||d.recuento.cuentas!==d.cuentas.length)throw Error('Lectura incompleta de los eventos: no se muestra como completa.');
-  CAP=cp||{};REV=new Map((rv||[]).filter(r=>r&&r.clave).map(r=>[r.clave,r]));CHG=new Map();(Array.isArray(c.cambios)?c.cambios:[]).forEach(x=>{if(!x||!x.competicion_id)return;const L=CHG.get(x.competicion_id)||[];L.push(x);CHG.set(x.competicion_id,L)});CHG.forEach(L=>L.sort((p,q)=>String(q.at).localeCompare(String(p.at))));ROL=d.rol;ECO=d.economia===true&&(ROL==='direccion'||ROL==='finanzas');EDIT=ROL==='direccion';E=build(c,d);GDG=c.golfdirecto&&typeof c.golfdirecto==='object'?c.golfdirecto:null;ISS=new Map();AV=null;LOADED=new Date();
+  CAP=cp||{};REV=new Map((rv||[]).filter(r=>r&&r.clave).map(r=>[r.clave,r]));CHG=new Map();(Array.isArray(c.cambios)?c.cambios:[]).forEach(x=>{if(!x||!x.competicion_id)return;const L=CHG.get(x.competicion_id)||[];L.push(x);CHG.set(x.competicion_id,L)});CHG.forEach(L=>L.sort((p,q)=>String(q.at).localeCompare(String(p.at))));ROL=d.rol;ECO=d.economia===true&&(ROL==='direccion'||ROL==='finanzas');permisosDe();E=build(c,d);GDG=c.golfdirecto&&typeof c.golfdirecto==='object'?c.golfdirecto:null;ISS=new Map();AV=null;LOADED=new Date();
   YEARS=[...new Set(E.map(e=>+e.a.slice(0,4)).concat([now.getFullYear()]))].sort()}
  catch(err){LOADERR=err&&err.message?err.message:'No se ha podido leer el calendario.'}
- BUSY=false;document.body.classList.toggle('eco',ECO);document.body.classList.toggle('edit',EDIT);if(!ECO&&(st.tab==='fin'||st.tab==='inf')){st.tab='cal';history.replaceState(null,'','#'+st.v)}draw()}
+ BUSY=false;document.body.classList.toggle('eco',ECO);document.body.classList.toggle('edit',EDIT);if((!ECO&&(st.tab==='fin'||st.tab==='inf'))||(!ECO&&!EDIT&&(st.tab==='av'||st.tab==='pl'))){st.tab='cal';history.replaceState(null,'','#'+st.v)}draw()}
 const ym=e=>e.a.slice(0,7);
 const VIEWS=['ano','mes','semana','dia','agenda','plan'];
 let st={tab:'cal',v:'mes',sd:TK,focus:null,est:'',y:now.getFullYear(),m:now.getMonth(),on:Object.fromEntries(TK0.map(k=>[k,true])),q:'',pub:'',mod:'',resp:'',esp:'',colMod:false,sel:null,ft:'res',day:null,form:null,rt:'actividad',rtm:'',rm:now.getMonth(),ry:now.getFullYear(),iq:'',io:'fecha',fut:false,fpop:false,xpop:false,gpop:false,avn:'',avh:'30',avt:'',avc:'',pl:{jug:'',pp:'4',iv:'10',modo:'1',h1:'08:30',dur:'270',hoyos:'18',dobles:false,fecha:''},fl:{desde:'',hasta:'',dias:[5,6],nec:'campo',h1:'08:00',h2:'14:00'}};
@@ -171,7 +181,7 @@ if(MOVIL&&st.v==='agenda')st.fut=true;
 const routes={ano:['cal','ano'],mes:['cal','mes'],semana:['cal','semana'],dia:['cal','dia'],agenda:['cal','agenda'],plan:['cal','plan'],avisos:['av'],planificacion:['pl'],finanzas:['fin'],informes:['inf'],peticiones:['pet']};
 const HASH={pet:'peticiones',av:'avisos',pl:'planificacion',fin:'finanzas',inf:'informes'};
 function route(){const h=routes[location.hash.slice(1)];if(h){st.tab=h[0];if(h[1])st.v=h[1]}
- if((st.tab==='fin'||st.tab==='inf')&&ROL&&!ECO){st.tab='cal';history.replaceState(null,'','#'+st.v)}}  // sin permiso económico no se abren Finanzas ni Informes, tampoco cambiando el enlace
+ if(ROL&&!ECO&&(st.tab==='fin'||st.tab==='inf'||(!EDIT&&(st.tab==='av'||st.tab==='pl')))){st.tab='cal';history.replaceState(null,'','#'+st.v)}}  // sin permiso económico no se abren Finanzas ni Informes, tampoco cambiando el enlace
 route();
 const save=()=>{try{const prev=JSON.parse(localStorage.getItem('cng-eventos')||'{}');localStorage.setItem('cng-eventos',JSON.stringify({on:st.on,v:MOVIL?(prev.v||'mes'):st.v,colMod:st.colMod}));if(MOVIL)localStorage.setItem('cng-eventos-movil',st.v)}catch(e){}};/* solo preferencias de vista: ningún dato del calendario se guarda en el navegador */
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
@@ -276,14 +286,14 @@ function prepHtml(e){if(e.t!=='torneo')return '';const P=prepEstado(e),c=s=>P.fi
   P.map(x=>'<div class="prep '+PEST[x.s][1]+'"><i></i><div><b>'+esc(x.n)+'</b><small>'+esc(x.f)+'</small></div><span>'+esc(PEST[x.s][0])+'</span></div>').join('')+
   (e.fuente==='calendario'?'<p class="cap">Torneo creado en el calendario: el Agente de Torneos todavía no lo evalúa, por eso sus controles salen «sin evaluar».</p>':'')+'</div>'}
 /* GolfDirecto · una pasada diaria a las 06:30 (Madrid) + «Actualizar ahora» bajo demanda (solo Dirección) */
-function gdLinea(){if(!LOADED||(!GDG&&!EDIT&&!ECO))return '';const g=GDG||{};const t=Date.parse(g.ultima_correcta||'');const h=Number.isFinite(t)?(Date.now()-t)/36e5:null;
+function gdLinea(){if(!LOADED||(!GDG&&!DIR&&!ECO))return '';const g=GDG||{};const t=Date.parse(g.ultima_correcta||'');const h=Number.isFinite(t)?(Date.now()-t)/36e5:null;
  const cls=h===null?'nd':h<26?'ok':h<=50?'warn':'old';
  const txt=h===null?'GolfDirecto · sin sincronización correcta registrada':'GolfDirecto · última sincronización correcta: '+fmtM(g.ultima_correcta)+(h<26?'':h<=50?' · falta la pasada de hoy':' · datos antiguos');
  const pedido=g.manual_pedido_at&&(!Number.isFinite(t)||Date.parse(g.manual_pedido_at)>t)?'Actualización manual pedida '+hace(g.manual_pedido_at):'';
  const sub=[g.estado==='parcial'?'La última pasada quedó incompleta ('+(g.pendientes||0)+' fichas pendientes)':g.estado==='error'?'La última pasada falló: se muestran los últimos datos válidos':'',g.modo==='manual'&&h!==null?'Última pasada: manual':'','Automática: cada día a las 06:30'+(g.proxima?' · próxima '+fmtM(g.proxima):''),pedido].filter(Boolean).join(' · ');
  const corto=h===null?'GolfDirecto · sin sincronizar':'GolfDirecto · '+(h<26?'al día':h<=50?'falta la pasada de hoy':'datos antiguos')+' · '+fmtM(g.ultima_correcta)+(g.estado==='parcial'?' · incompleta':g.estado==='error'?' · falló':'');
- return '<div class="gdline '+cls+'" role="status"><i></i><span><b class="ln">'+esc(txt)+'</b><b class="sn">'+esc(corto)+'</b><small>'+esc(sub)+'</small></span>'+(EDIT?'<button type="button" class="btn" id="gdAhora"'+(GDBUSY?' disabled':'')+' aria-label="Actualizar ahora desde GolfDirecto">'+I.ref+'<span class="ln"> Actualizar ahora</span></button>':'')+'</div>'}
-async function gdAhora(){if(!EDIT||GDBUSY)return;GDBUSY=true;draw();const sb=window.CNGCalendarioCompartido.sb;let msg='',ok=false;
+ return '<div class="gdline '+cls+'" role="status"><i></i><span><b class="ln">'+esc(txt)+'</b><b class="sn">'+esc(corto)+'</b><small>'+esc(sub)+'</small></span>'+(DIR?'<button type="button" class="btn" id="gdAhora"'+(GDBUSY?' disabled':'')+' aria-label="Actualizar ahora desde GolfDirecto">'+I.ref+'<span class="ln"> Actualizar ahora</span></button>':'')+'</div>'}
+async function gdAhora(){if(!DIR||GDBUSY)return;GDBUSY=true;draw();const sb=window.CNGCalendarioCompartido.sb;let msg='',ok=false;
  try{const r=await sb.rpc('tor_gd_pedir');if(r.error)msg=r.error.code==='42501'?'Sin permiso para pedir la actualización.':r.error.code==='55000'?'La actualización manual todavía no está configurada.':'No se ha podido pedir: '+(r.error.message||'error');
   else if(r.data&&r.data.ok===false)msg='Ya se pidió hace menos de 10 minutos. Podrás pedir otra a partir de las '+new Intl.DateTimeFormat('es-ES',{timeZone:'Europe/Madrid',hour:'2-digit',minute:'2-digit'}).format(new Date(r.data.disponible_at))+'.';
   else{ok=true;msg='Actualización pedida a GolfDirecto. Tarda unos minutos; la página se refresca sola.'}}
@@ -298,7 +308,8 @@ const SECN={res:'Resumen',dep:'Deportivo',ins:'Inscripciones',op:'Operativa',tar
 let AV=null;
 const fechaIns=v=>v?String(v).slice(0,10):'';
 function tareasDe(e){const L=e.src==='competicion'?(e.man&&e.man.tareas):(e.det&&e.det.tareas);return Array.isArray(L)?L.filter(t=>t&&typeof t==='object'&&t.t):[]}
-function avisosDe(e){return marcaRev(avisosDe0(e))}
+/* 4.3.1: los avisos de gestión solo los ve quien puede resolverlos (edita ese tipo) o ve la economía */
+function avisosDe(e){return ECO||edE(e)?marcaRev(avisosDe0(e)):[]}
 function avisosDe0(e){const out=[];if(e.can||e.hist)return out;
  const dias=dd(TK,e.a),Mn=e.man||{},det=e.det||{},fe=e.fe||{},iz=fe.inscripciones||{};
  const P=(n,txt,sec,cod,rel)=>out.push({n,txt,sec,cod,e,rel});
@@ -327,7 +338,7 @@ function avisosDe0(e){const out=[];if(e.can||e.hist)return out;
   if(dias<=14&&!e.h)falta.push(['hora de salida',1]);
   if(dias<=30&&!e.resp)falta.push(['responsable',dias<=14?1:2]);
   if(dias<=14){const L=links(e).flatMap(o=>o.keys);if(!L.some(k=>/circular|reglamento/.test(k)))falta.push(['circular o reglamento',1])}
-  if((EDIT||ECO)&&dias<=30){const r=prepEstado(e).filter(x=>x.s==='en_riesgo'&&x.k!=='inscripciones');if(r.length)P(1,(r.length===1?'1 apartado':r.length+' apartados')+' de preparación en riesgo: '+r.map(x=>x.n).join(', ')+'.','tar','prep')}
+  if((edE(e)||ECO)&&dias<=30){const r=prepEstado(e).filter(x=>x.s==='en_riesgo'&&x.k!=='inscripciones');if(r.length)P(1,(r.length===1?'1 apartado':r.length+' apartados')+' de preparación en riesgo: '+r.map(x=>x.n).join(', ')+'.','tar','prep')}
   const s=e.sinc;if(s&&s.estado==='error')P(1,'Falló la última lectura de GolfDirecto de este torneo: se ven los últimos datos válidos.','ins','gd');
   if(s&&Array.isArray(s.avisos)&&s.avisos.length)P(1,'Discrepancia entre la circular y GolfDirecto: '+s.avisos.map(a=>a.campo).join(', ')+'.','ins','discrepancia')}
  if(e.t==='grupo'){if(e.cupoN&&Number.isInteger(e.asisN)&&e.asisN>e.cupoN)P(0,'Más jugadores ('+e.asisN+') que cupo ('+e.cupoN+').','grp','cupo');
@@ -344,7 +355,7 @@ function avisosDe0(e){const out=[];if(e.can||e.hist)return out;
  if(e.t==='torneo'||e.t==='grupo')E.forEach(z=>{if(z.id!==e.id&&!z.can&&z.t===e.t&&norm(z.short)===norm(e.short)&&Math.abs(dd(z.a,e.a))<=3)P(3,'Posible duplicado de «'+z.short+'» ('+sd(z.a)+').','res','duplicado',z)});
  return out}
 function avisosGlobales(){const g=[];if(LOADERR)g.push({n:0,txt:LOADERR,cod:'carga'});
- if(GDG&&(EDIT||ECO)){const t=Date.parse(GDG.ultima_correcta||''),h=Number.isFinite(t)?(Date.now()-t)/36e5:null;
+ if(GDG&&(DIR||ECO)){const t=Date.parse(GDG.ultima_correcta||''),h=Number.isFinite(t)?(Date.now()-t)/36e5:null;
   if(h===null)g.push({n:1,txt:'GolfDirecto: no hay ninguna sincronización correcta registrada.',cod:'gd'});
   else if(h>50)g.push({n:0,txt:'Datos de GolfDirecto antiguos: la última lectura correcta fue '+fmtM(GDG.ultima_correcta)+'. Inscritos y cobros pueden no estar al día.',cod:'gd'});
   else if(h>26)g.push({n:1,txt:'Falta la pasada de hoy de GolfDirecto (06:30). Última lectura correcta: '+fmtM(GDG.ultima_correcta)+'.',cod:'gd'});
@@ -420,7 +431,7 @@ function line(){const box=$('chips');if(st.tab!=='cal'){box.innerHTML='';return}
 
 /* ---------- piezas: evento en celda, fila de lista, tarjeta del día, leyenda ---------- */
 function evBtn(e,k,big){const t=e.a===k?horaTxt(e):'';const info=big?[ocupTxt(e),e.t==='torneo'&&e.insN!=null?e.insN+(e.cupoN?' / '+e.cupoN:'')+' jug.':Number.isInteger(e.asisN)&&e.t!=='mant'?e.asisN+(e.t==='grupo'?' jug.':' pers.'):'',e.plan!=='confirmado'&&e.plan!=='celebrado'?PLAN[e.plan]:''].filter(Boolean).join(' · '):'';
- const drag=EDIT&&!e.can&&!e.hist?' draggable="true"':'';
+ const drag=edE(e)&&!e.can&&!e.hist?' draggable="true"':'';
  return '<button type="button" class="vev'+(e.t==='mant'?' maint':'')+(e.can?' cancel':'')+(iss(e).length?' warn':'')+(e.plan==='planificacion'&&!e.can?' tent':'')+'" data-o="'+esc(e.id)+'" data-d="'+k+'"'+drag+sty(e)+' title="'+esc(e.n+(horaTxt(e)?' · '+horaTxt(e):'')+(ocupTxt(e)?' · '+ocupTxt(e):'')+(iss(e).length?' · Revisar: '+iss(e)[0]:''))+'" aria-label="'+esc(sd(k)+', '+e.short+' · '+tipoTxt(e)+(e.can?' · cancelado':''))+'"><span>'+(e.a<k?'<i class="cont" aria-hidden="true">↳</i>':'')+(t&&!big?'<time>'+esc(e.h)+'</time>':'')+esc(e.short)+'</span>'+(big?'<small>'+esc([t||'Hora por fijar',info].filter(Boolean).join(' · '))+'</small>':'')+'</button>'}
 function fila(e,compact,ctx,sub){const k=ctx||(e.a<TK&&e.b>=TK?TK:e.a);
  const pers=e.t==='torneo'?(e.insN!=null?e.insN+(e.cupoN?' / '+e.cupoN:'')+' jug.':''):(Number.isInteger(e.asisN)?e.asisN+(e.cupoN?' / '+e.cupoN:'')+(e.t==='grupo'?' jug.':' pers.'):'');
@@ -444,7 +455,7 @@ function lado(){const k=st.sd,A=on(k),e=A.find(x=>x.id===st.focus)||A[0],ya=new 
  h+='</section>';
  if(k!==TK){const H=on(TK).filter(x=>!ya.has(x.id));H.forEach(x=>ya.add(x.id));h+='<section><h3>Hoy</h3>'+(H.length?H.slice(0,3).map(x=>fila(x,1,TK)).join('')+(H.length>3?'<button type="button" class="ghost" data-sd="'+TK+'">Ver los '+H.length+' de hoy '+I.r+'</button>':''):'<p class="muted">Nada más hoy.</p>')+'</section>'}
  const lim=addD(TK,14),AT=avisosVis().filter(x=>x.n<=1&&x.e.a<=lim&&x.e.b>=TK),top=AT.slice(0,3);
- h+='<section><div class="vspread"><h3>Requiere atención</h3><button type="button" class="ghost" data-tabgo="av">Ver todo'+(AT.length?' ('+AT.length+')':'')+'</button></div>'+(top.length?top.map(x=>avRow(x,1)).join(''):'<p class="muted">Nada urgente en los próximos 14 días.</p>')+'</section>';
+ if(EDIT||ECO)h+='<section><div class="vspread"><h3>Requiere atención</h3><button type="button" class="ghost" data-tabgo="av">Ver todo'+(AT.length?' ('+AT.length+')':'')+'</button></div>'+(top.length?top.map(x=>avRow(x,1)).join(''):'<p class="muted">Nada urgente en los próximos 14 días.</p>')+'</section>';
  const N=E.filter(x=>vis(x)&&!x.can&&!ya.has(x.id)&&x.a>(k>TK?k:TK)&&x.a<=addD(k>TK?k:TK,7)).sort(byStart).slice(0,5);
  h+='<section><h3>Próximos 7 días</h3>'+(N.map(x=>fila(x,1)).join('')||'<p class="muted">Sin más eventos en los próximos 7 días.</p>')+'</section>';
  const F=todosAvisos().filter(x=>!x.rv&&x.cod==='faltan'&&x.e.a<=addD(TK,30)).length,C=todosAvisos().filter(x=>!x.rv&&x.cod==='cruce'&&x.e.a<=addD(TK,30)).length;
@@ -530,7 +541,7 @@ function avisosTab(){const G=avisosGlobales(),hz=st.avh,lim=hz==='todo'?'9999-12
   '<select id="avH" aria-label="Horizonte">'+[['14','Próximos 14 días'],['30','Próximos 30 días'],['90','Próximos 90 días'],['todo','Todos los futuros']].map(([k,n])=>opt(k,n,hz===k)).join('')+'</select><select id="avT" aria-label="Tipo de evento">'+opt('','Todos los tipos',!st.avt)+TK0.map(t=>opt(t,T[t].n,st.avt===t)).join('')+'</select>'+(st.avc?'<button type="button" class="tbtn on" data-avcod="">'+esc(st.avc==='cruce'?'Solo coincidencias':st.avc==='faltan'?'Solo datos por completar':st.avc)+' ×</button>':'')+'</div>';
  const grupos=[0,1,2,3].filter(n=>st.avn===''||+st.avn===n).map(n=>{const l=S.filter(x=>x.n===n);if(!l.length)return '';return '<section class="avgrp"><h3 class="lv'+n+'"><i></i>'+NIVP[n]+' <span>'+l.length+'</span></h3>'+l.slice(0,120).map(avItem).join('')+(l.length>120?'<p class="cap">Y '+(l.length-120)+' más: acota el horizonte o el tipo.</p>':'')+'</section>'}).join('');
  return '<div class="heading"><h1>Avisos</h1><span class="small">Reglas fijas, sin IA · se recalculan con cada lectura de datos</span></div>'+
-  (G.length?'<div class="vpaper avglob">'+G.map(g=>'<div class="avg n'+g.n+'"><em class="lv">'+NIV[g.n]+'</em><span>'+esc(g.txt)+'</span>'+(g.cod==='gd'&&EDIT?'<button type="button" class="btn" data-sync>Ver sincronización</button>':g.cod==='carga'?'<button type="button" class="btn" id="recargar">Reintentar</button>':'')+'</div>').join('')+'</div>':'')+
+  (G.length?'<div class="vpaper avglob">'+G.map(g=>'<div class="avg n'+g.n+'"><em class="lv">'+NIV[g.n]+'</em><span>'+esc(g.txt)+'</span>'+(g.cod==='gd'&&DIR?'<button type="button" class="btn" data-sync>Ver sincronización</button>':g.cod==='carga'?'<button type="button" class="btn" id="recargar">Reintentar</button>':'')+'</div>').join('')+'</div>':'')+
   '<div class="vpaper avpanel">'+ctl+(grupos||'<p class="vnone">Sin avisos con estos criterios. Eso no garantiza que todo esté completo: solo se avisa de lo que el calendario puede comprobar.</p>')+'</div>'+revBloque(lim)+
   '<details class="vpaper avrules"><summary>Cómo se calculan los avisos</summary><ul>'+
   ['<b>Crítico</b>: coincidencia de ocupación con el horario completo de los dos eventos; cupo superado; GolfDirecto sin lectura correcta en más de 50 horas; error al leer el calendario.',
@@ -623,7 +634,7 @@ function conManual(fe0,M){if(!M||!Object.keys(M).length)return fe0;const fe=JSON
  add('previa','Precio de inscripción',has('precio_cents')?eur2(M.precio_cents/100):'');add('previa','Invitaciones',has('invitaciones')?String(M.invitaciones):'');add('campo','Buggies y carros',M.buggies);
  add('internas','Estado de preparación',M.preparacion);add('internas','Pendientes',M.pendientes);add('internas','Incidencias',M.incidencias);add('internas','Notas',M.notas);
  return fe}
-function manHtml(e){const k=Object.keys(e.man||{}).filter(x=>MAN_ET[x]&&(EDIT||!['notas','pendientes','incidencias'].includes(x))&&(ECO||!/^cobros/.test(x)));if(!k.length)return '';
+function manHtml(e){const k=Object.keys(e.man||{}).filter(x=>MAN_ET[x]&&(DIR||!['notas','pendientes','incidencias'].includes(x))&&(ECO||!/^cobros/.test(x)));if(!k.length)return '';
  return '<div class="fine"><b>Corregido a mano</b> · '+esc(k.map(x=>MAN_ET[x]).join(', '))+(e.manAt?' · '+esc(hace(e.manAt)):'')+'. Manda sobre la hoja y GolfDirecto; las sincronizaciones no lo cambian.</div>'}
 function sincHtml(e){const s=e.sinc;if(e.t!=='torneo')return '';if(!s)return '<div class="fine"><b>Fuente</b> · hoja TORNEOS. Aún no hay lectura automática de GolfDirecto para este torneo.</div>';
  const fm=Number(s.frecuencia_min)||1440,edad=s.ultima_ok?(Date.now()-Date.parse(s.ultima_ok))/6e4:null,viva=s.frecuencia_min!==null&&s.frecuencia_min!==undefined,vieja=viva&&edad!==null&&edad>(fm<=1440?50*60:fm*2),tarde=viva&&!vieja&&edad!==null&&edad>(fm<=1440?26*60:fm+12*60);/* V14: lectura diaria 06:30 → aviso a las 26 h, «antiguo» a las 50 h */
@@ -676,11 +687,11 @@ function operativa(e,omit){const fe=e.fe||{},op=fe.operativa&&typeof fe.operativ
   C=kv(op.recepcion)+by('C');
   D=info('Modalidad comercial',(MN[e.sub]||SC)+(e.modProv&&e.sub!==SC?' (provisional)':''))+info('Fórmula',fe.juego&&fe.juego.formula)+info('Forma de juego',fe.juego&&fe.juego.forma)+info('Organiza',e.organizador)+kv(op.deportiva)+by('D');
   Ee=kv(op.restauracion);
-  if(EDIT){const pr=e.exp&&e.exp.preparacion;F=info('Responsable',e.resp)+(pr&&pr.texto?'<div class="note2"><b>Preparación declarada</b><p>'+esc(pr.texto)+'</p><small>'+esc([pr.fuente,pr.verificacion_documental?'verificación documental: '+pr.verificacion_documental:''].filter(Boolean).join(' · '))+'</small></div>':'')+(e.avisos.length?'<p class="eyebrow">Avisos del dato (hoja TORNEOS)</p>'+e.avisos.map(a=>'<p class="callout">'+esc(a)+'</p>').join(''):'')+kv(op.internas)}
+  if(DIR){const pr=e.exp&&e.exp.preparacion;F=info('Responsable',e.resp)+(pr&&pr.texto?'<div class="note2"><b>Preparación declarada</b><p>'+esc(pr.texto)+'</p><small>'+esc([pr.fuente,pr.verificacion_documental?'verificación documental: '+pr.verificacion_documental:''].filter(Boolean).join(' · '))+'</small></div>':'')+(e.avisos.length?'<p class="eyebrow">Avisos del dato (hoja TORNEOS)</p>'+e.avisos.map(a=>'<p class="callout">'+esc(a)+'</p>').join(''):'')+kv(op.internas)}
   else F=info('Responsable',e.resp)}
  else{A=info('Estado',e.est)+info('Fechas',e.a===e.b?fdate(e.a):'Del '+sd(e.a)+' al '+sd(e.b))+info('Hora',e.h)+info('Lugar',e.l)+info(e.t==='grupo'?'País':'',e.pais)+info('Cupo',e.cupo)+info(e.t==='rest'?'Comensales':e.t==='grupo'?'Jugadores':'Asistentes',Number.isInteger(e.asisN)?String(e.asisN):'')+info('Visible',e.pub?'Público':'Solo equipo');
   C=e.desc?'<p class="pre">'+esc(e.desc)+'</p>':'';
-  F=info('Responsable',e.resp)+(EDIT&&e.notas?'<div class="note2"><b>Nota interna</b><p>'+esc(e.notas)+'</p></div>':'')}
+  F=info('Responsable',e.resp)+(DIR&&e.notas?'<div class="note2"><b>Nota interna</b><p>'+esc(e.notas)+'</p></div>':'')}
  const blocks=tor?[['A · Preparación previa',A],['B · Preparación del campo',B],['C · Caddy Master y recepción',C],['D · Información deportiva',D],['E · Restauración y entrega de premios',Ee],['F · Observaciones internas',F]]:[['Organización',A],['Servicios y necesidades',C],['Observaciones',F]];
  if(omit==='blocks')return blocks;
  const shown=blocks.filter(b=>b[1]&&!(Array.isArray(omit)&&tor&&omit.includes(b[0][0])));const half=Math.ceil(shown.length/2);
@@ -697,7 +708,7 @@ const SIN16='Necesita la migración V16 de Supabase (preparada, sin aplicar). Ha
 const SEC_T=[['res','Resumen'],['ins','Inscripciones'],['op','Preparación'],['fin','Economía'],['cie','Cierre']];
 const SEC_E=[['res','Resumen'],['grp','Grupo'],['op','Operativa'],['tar','Tareas'],['fin','Economía'],['his','Historial']];
 function secsDe(e){const L=e.t==='torneo'?SEC_T:SEC_E.filter(s=>s[0]!=='grp'||e.t==='grupo');
- return L.filter(([k])=>(k!=='fin'||(ECO&&!e.eco.hidden&&!e.eco.none))&&(k!=='his'&&k!=='tar'||EDIT||ECO))}
+ return L.filter(([k])=>(k!=='fin'||(ECO&&!e.eco.hidden&&!e.eco.none))&&(k!=='his'||DIR||ECO)&&(k!=='tar'||edE(e)||ECO)&&(k!=='cie'||edE(e)||ECO))}
 const secOk=(e,k)=>{k=secDe(e,k);return secsDe(e).some(s=>s[0]===k)?k:'res'};
 const DEC=['Repetir','Repetir con cambios','No repetir','Pendiente de decidir'];
 /* Campos por apartado: [clave, etiqueta, tipo, opciones|mín, máx]. Vacío = dato automático (hoja o GolfDirecto). */
@@ -741,7 +752,7 @@ function opHtml(e){const M=e.man||{},D=e.det||{};
  const x16=e.t==='torneo'?info('Personal',M.personal)+info('Personas',Number.isInteger(M.personal_n)?(Number.isInteger(M.personal_asig)?M.personal_asig:0)+' asignadas de '+M.personal_n+' necesarias':'')+info('Árbitros',M.arbitros)+info('Restauración',M.restauracion)+info('Avituallamiento',M.avituallamiento)+info('Carros y material',M.carros)+info('Otros recursos',M.recursos)+info('Preparación del campo',M.preparacion_campo)
   :info('Personas',Number.isInteger(D.personal_necesario)?(Number.isInteger(D.personal_asignado)?D.personal_asignado:0)+' asignadas de '+D.personal_necesario+' necesarias':'')+info('Necesidades',D.necesidades);
  const base=e.t==='torneo'?operativa(e,['A','D']):operativa(e);
- return (x16?block('Recursos y personal',x16):(EDIT&&(e.t==='torneo'?capF():capD())?'<p class="muted">Sin personal ni recursos registrados.</p>':''))+base+impactoHtml(e)}
+ return (x16?block('Recursos y personal',x16):(edE(e)&&(e.t==='torneo'?capF():capD())?'<p class="muted">Sin personal ni recursos registrados.</p>':''))+base+impactoHtml(e)}
 function impactoHtml(e){const ts=teesDe(e);if(!ts.length||e.can)return '';const a=hm(e.h),b=finBloqueo(e),o=ocupDe(e);
  if(o==='sin_bloqueo')return '<div class="fine">Ocupación: sin bloqueo del campo.</div>';
  const s=solDe(e.a),W=s.pone-s.sale;let t;
@@ -751,12 +762,12 @@ function impactoHtml(e){const ts=teesDe(e);if(!ts.length||e.can)return '';const 
  return '<div class="fine"><b>Impacto estimado en el campo</b> · '+esc(t)+' Estimación con los datos del calendario; las reservas reales están en GolfManager.</div>'}
 function grpHtml(e){const D=e.det||{},n=e.asisN;
  const r=info('País',e.pais)+info('Agencia',D.agencia)+info('Turoperador',D.turoperador)+info('Responsable',e.resp)+info('Fechas',e.a===e.b?fdate(e.a):'Del '+sd(e.a)+' al '+sd(e.b))+info('Jugadores',Number.isInteger(n)?String(n)+(e.cupoN?' de '+e.cupoN:''):'')+info('Horario',horaTxt(e))+info('Salidas',D.salidas)+info('Green fees',D.green_fees)+info('Buggies',D.buggies)+info('Alquileres',D.alquileres)+info('Restaurante',D.restaurante)+info('Necesidades',D.necesidades)+info('Estado',estado(e)[0]);
- const cr=avisosDe(e).filter(x=>x.cod==='cruce');
+ const cr=avisosDe0(e).filter(x=>x.cod==='cruce');
  return '<div class="duo"><div class="vstack">'+block('Ficha del grupo',r)+(capD()?'':'<p class="cap">Agencia, turoperador, salidas, green fees, buggies, alquileres, restaurante y necesidades: '+esc(SIN16)+'</p>')+'</div><div class="vstack">'+impactoHtml(e)+block('Coincidencias en el campo',cr.length?cr.map(x=>'<div class="vissue">'+esc(x.txt)+'</div>').join(''):'<p class="muted">Sin coincidencias detectadas con los datos actuales.</p>')+(ECO?'<p class="cap">Importes del grupo (green fees, comisiones, previsto y real): apartado Economía.</p>':'')+'</div></div>'}
-function tarHtml(e){const L=tareasDe(e),puede=EDIT&&(e.src==='competicion'?capF():capD());
+function tarHtml(e){const L=tareasDe(e),puede=edE(e)&&(e.src==='competicion'?capF():capD());
  const fila3=(t,i)=>'<div class="tarea'+(t.h?' done':t.v&&t.v<TK?' late':'')+'"><button type="button" class="tck" data-tdone="'+i+'" aria-pressed="'+!!t.h+'" aria-label="'+(t.h?'Marcar como pendiente':'Marcar como hecha')+': '+esc(t.t)+'"'+(puede?'':' disabled')+'>'+(t.h?I.check:'')+'</button><span><b>'+esc(t.t)+'</b><small>'+esc([t.a,t.v?'vence '+sd(t.v)+(t.v<TK&&!t.h?' (vencida)':''):'sin fecha',t.h&&t.at?'hecha '+hace(t.at):''].filter(Boolean).join(' · '))+'</small></span></div>';
  const hechas=L.filter(t=>t.h).length;
- return '<div class="duo"><div class="vstack"><div class="block"><div class="vspread"><h3>Tareas · '+hechas+' de '+L.length+' hechas</h3>'+(puede?'<button type="button" class="btn" data-tform="'+esc(e.id)+'">'+I.edit+'Editar tareas</button>':'')+'</div>'+(L.length?L.map(fila3).join(''):'<p class="muted">Sin tareas registradas.</p>')+(EDIT&&!puede?'<p class="cap">'+esc(SIN16)+'</p>':'')+'</div></div><div class="vstack">'+(e.t==='torneo'?prepHtml(e):'')+'</div></div>'}
+ return '<div class="duo"><div class="vstack"><div class="block"><div class="vspread"><h3>Tareas · '+hechas+' de '+L.length+' hechas</h3>'+(puede?'<button type="button" class="btn" data-tform="'+esc(e.id)+'">'+I.edit+'Editar tareas</button>':'')+'</div>'+(L.length?L.map(fila3).join(''):'<p class="muted">Sin tareas registradas.</p>')+(edE(e)&&!puede?'<p class="cap">'+esc(SIN16)+'</p>':'')+'</div></div><div class="vstack">'+(e.t==='torneo'?prepHtml(e):'')+'</div></div>'}
 function docHtml(e){const L=links(e),tiene=k=>L.some(o=>o.keys.includes(k)||(k==='reglamento'&&o.keys.includes('reglamento_general')));
  const falt=['circular','reglamento','cartel','horarios','resultados'].filter(k=>!tiene(k)&&!(k==='resultados'&&e.b>=TK)&&!(k==='horarios'&&dd(TK,e.a)>7));
  return '<div class="duo"><div class="vstack">'+block('Documentos y enlaces',L.map(linkRow).join('')||'<p class="muted">Sin documentos ni enlaces registrados.</p>')+'</div><div class="vstack">'+block('Lo que falta',falt.length?falt.map(k=>'<div class="infoRow pnd"><span>'+esc(LN[k]||k)+'</span><b>Sin enlace</b></div>').join(''):'<p class="muted">Están los documentos habituales para esta fase.</p>')+info('Otra documentación',e.man&&e.man.documentacion)+'<p class="cap">Solo enlaces https. Los documentos se guardan en Drive o en la web; el calendario no almacena archivos.</p></div></div>'}
@@ -764,7 +775,7 @@ function cieHtml(e){const M=e.man||{},pas=e.b<TK,L=links(e),res=L.some(o=>o.keys
  const chk=(ok,t,s)=>'<div class="prep '+(ok===null?'na':ok?'ok':'pend')+'"><i></i><div><b>'+esc(t)+'</b><small>'+esc(s||'')+'</small></div><span>'+(ok===null?'No aplica':ok?'Hecho':'Pendiente')+'</span></div>';
  const lista=chk(pas?true:null,'Torneo celebrado',pas?'Terminó el '+sd(e.b):'Todavía no se ha celebrado')+chk(res,'Resultados publicados',res?'Enlace en Documentos':'Sin enlace de resultados')+chk(tt.length?abiertas===0:null,'Tareas cerradas',tt.length?abiertas+' abiertas':'Sin tareas')+(ECO?chk(e.cerr,'Cuenta cerrada',e.cerr?'Ya están todos los ingresos y gastos':'Pendiente de cierre en Economía'):'')+chk(!!M.eval_decision,'Evaluación hecha',M.eval_decision||'Sin decisión para la próxima edición');
  const ev=info('Participación final',Number.isInteger(M.participacion_final)?M.participacion_final+' jugadores'+(Number.isInteger(e.insN)?' · inscritos en GolfDirecto: '+e.insN:''):'')+info('Qué funcionó',M.eval_funciono)+info('Qué mejorar',M.eval_mejoras)+info('Aprendizajes',M.eval_aprendizajes)+info('Decisión',M.eval_decision);
- return '<div class="duo"><div class="vstack">'+block('Cierre',lista)+'</div><div class="vstack">'+block('Evaluación',ev||'<p class="muted">Sin evaluación registrada.</p>')+(EDIT&&!capF()?'<p class="cap">'+esc(SIN16)+'</p>':'')+(EDIT?'<button type="button" class="btn" data-ned="'+esc(e.id)+'">'+I.copy+'Crear la próxima edición</button>':'')+'</div></div>'}
+ return '<div class="duo"><div class="vstack">'+block('Cierre',lista)+'</div><div class="vstack">'+block('Evaluación',ev||'<p class="muted">Sin evaluación registrada.</p>')+(edE(e)&&!capF()?'<p class="cap">'+esc(SIN16)+'</p>':'')+(edE(e)?'<button type="button" class="btn" data-ned="'+esc(e.id)+'">'+I.copy+'Crear la próxima edición</button>':'')+'</div></div>'}
 const HIST=new Map();
 async function cargaHist(e){if(!capH()||HIST.has(e.id))return;HIST.set(e.id,'cargando');
  try{const r=await window.CNGCalendarioCompartido.sb.rpc('cal_historial',{p_origen:e.src,p_ref:e.ref});HIST.set(e.id,r&&!r.error&&Array.isArray(r.data)?r.data:'error')}catch(x){HIST.set(e.id,'error')}
@@ -822,13 +833,13 @@ function prepTor(e){const B=operativa(e,'blocks'),pick=l=>(B.find(b=>b[0][0]===l
  const L=links(e),tiene=k=>L.some(o=>o.keys.includes(k)||(k==='reglamento'&&o.keys.includes('reglamento_general')));
  const falt=['circular','reglamento','cartel','horarios','resultados'].filter(k=>!tiene(k)&&!(k==='resultados'&&e.b>=TK)&&!(k==='horarios'&&dd(TK,e.a)>7));
  const otrosDoc=L.filter(o=>!['circular','reglamento','reglamento_general','cartel','microsite','horarios','resultados'].some(k=>o.keys.includes(k)));
- const docx=(falt.length?'<p class="pndline">Faltan para esta fase: '+esc(falt.map(k=>(LN[k]||k).toLowerCase()).join(', '))+'.</p>':'')+(otrosDoc.length?'<p class="eyebrow">Otros enlaces</p>'+otrosDoc.map(linkRow).join(''):'');
- return ((EDIT||ECO)?tarTor(e):'')+'<div class="duo"><div class="vstack">'+ifGroup(e,'op',0)+'</div><div class="vstack">'+ifGroup(e,'op',1,docx)+'</div></div>'+prepGrid(e)+
-  (otros.length?'<div class="duo"><div class="vstack">'+otros.filter((b,i)=>i%2===0).map(b=>block(b[0],b[1])).join('')+'</div><div class="vstack">'+otros.filter((b,i)=>i%2===1).map(b=>block(b[0],b[1])).join('')+'</div></div>':'')+impactoHtml(e)+(EDIT?ifGroup(e,'op',3,pick('F')?'<div class="ifro">'+pick('F')+'</div>':''):'')}
+ const docx=(falt.length&&(edE(e)||ECO)?'<p class="pndline">Faltan para esta fase: '+esc(falt.map(k=>(LN[k]||k).toLowerCase()).join(', '))+'.</p>':'')+(otrosDoc.length?'<p class="eyebrow">Otros enlaces</p>'+otrosDoc.map(linkRow).join(''):'');
+ return ((edE(e)||ECO)?tarTor(e):'')+'<div class="duo"><div class="vstack">'+ifGroup(e,'op',0)+'</div><div class="vstack">'+ifGroup(e,'op',1,docx)+'</div></div>'+prepGrid(e)+
+  (otros.length?'<div class="duo"><div class="vstack">'+otros.filter((b,i)=>i%2===0).map(b=>block(b[0],b[1])).join('')+'</div><div class="vstack">'+otros.filter((b,i)=>i%2===1).map(b=>block(b[0],b[1])).join('')+'</div></div>':'')+impactoHtml(e)+(edE(e)?ifGroup(e,'op',3,pick('F')?'<div class="ifro">'+pick('F')+'</div>':''):'')}
 function cieTor(e){const h=cieHtml(e),b=h.indexOf('</div><div class="vstack">');
- return h.slice(0,b+6)+'<div class="vstack">'+ifGroup(e,'cie',0)+(EDIT?'<button type="button" class="btn sm ghost" data-ned="'+esc(e.id)+'">'+I.copy+'Crear la próxima edición</button>':'')+'</div></div>'+((EDIT||ECO)?hisHtml(e):'')}
+ return h.slice(0,b+6)+'<div class="vstack">'+ifGroup(e,'cie',0)+(edE(e)?'<button type="button" class="btn sm ghost" data-ned="'+esc(e.id)+'">'+I.copy+'Crear la próxima edición</button>':'')+'</div></div>'+((DIR||ECO)?hisHtml(e):'')}
 function finanzasEv(e){const x=e.eco,I0=sum(x.i),G0=sum(x.g),R=I0-G0,s=ecoState(e),pre=x.hasPres,conf=sum(x.i)||sum(x.g),conc=!!(e.cerr||(e.gd&&e.gd.finance_validated));
- const ln=a=>a.map(l=>'<div class="ln"><div>'+esc(l[0])+'<small>'+esc(l[1])+'</small></div><b>'+eur2(l[2])+'</b>'+(!l[3]?'<span class="auto">'+(l[4]?'a mano':'auto')+'</span>':EDIT?'<button type="button" data-del="'+esc(l[3])+'" aria-label="Quitar '+esc(l[0])+'">'+I.x+'</button>':'<span></span>')+'</div>').join('')||'<p class="muted">Nada apuntado.</p>';
+ const ln=a=>a.map(l=>'<div class="ln"><div>'+esc(l[0])+'<small>'+esc(l[1])+'</small></div><b>'+eur2(l[2])+'</b>'+(!l[3]?'<span class="auto">'+(l[4]?'a mano':'auto')+'</span>':ECOED?'<button type="button" data-del="'+esc(l[3])+'" aria-label="Quitar '+esc(l[0])+'">'+I.x+'</button>':'<span></span>')+'</div>').join('')||'<p class="muted">Nada apuntado.</p>';
  const dup=x.i.some(l=>!l[3])&&x.i.some(l=>l[3]&&/inscrip/i.test(l[0]));
  const V=v=>x.trk?eur(v):ND;const kp=metric('','Ingresos',V(I0),x.i.length?x.i.length+(x.i.length===1?' línea':' líneas'):'Sin ingresos','')+metric('','Gastos',V(G0),x.g.length?x.g.length+(x.g.length===1?' apunte':' apuntes'):'Sin gastos anotados','')+metric('',e.cerr?'Resultado':'Resultado provisional',V(R),pre?'Presupuesto '+eur(x.pres.i-x.pres.g):'Sin presupuesto',!x.trk?'nd':R<0?'warn':'');
  const paso=(on,t,sub)=>'<li class="'+(on?'on':'')+'"><i>'+(on?I.check:'')+'</i><b>'+esc(t)+'</b><small>'+esc(sub)+'</small></li>';
@@ -839,25 +850,25 @@ function finanzasEv(e){const x=e.eco,I0=sum(x.i),G0=sum(x.g),R=I0-G0,s=ecoState(
  const gd=e.gd?'<div class="chips">'+[(e.gd.vivo?'Lectura automática':e.gd.coverage==='partial'?'Captura parcial':'Captura')+(e.gd.captured?(e.gd.vivo?' · '+hace(e.gd.captured):' del '+sd(String(e.gd.captured).slice(0,10))):''),Number.isInteger(e.gd.paid_operations)?e.gd.paid_operations+' operaciones':'',e.gd.is_final_balance?'Liquidación definitiva':'Liquidación no definitiva',e.gd.vat==='unknown'||!e.gd.vat?'IVA sin confirmar':'IVA: '+e.gd.vat,e.gd.finance_validated?'Validado por Finanzas':'Sin validar por Finanzas'].filter(Boolean).map(t=>'<span>'+esc(t)+'</span>').join('')+'</div><p class="cap">'+(Number.isSafeInteger(e.gd.a_mano_cents)?'Tarjeta '+eur2((e.gd.tarjeta_neto_cents||0)/100)+' + a mano '+eur2(e.gd.a_mano_cents/100)+' ('+e.gd.a_mano_jugadores+' jugadores, importe apuntado en la lista de jugadores de GolfDirecto). No incluye invitaciones ni cobros no apuntados en GolfDirecto.':'Solo cobros con tarjeta en la inscripción online de GolfDirecto.'+(Number.isInteger(iz.sin_pago_online)&&iz.sin_pago_online>0?' No incluye a los '+iz.sin_pago_online+' jugadores sin pago online: si han pagado por otra vía (comprobado en GolfManager), corrige la cifra en «Editar economía».':' No incluye altas manuales ni cobros fuera de GolfDirecto.'))+'</p>':'';
  return '<div class="stats eco3">'+kp+'</div>'+estado+
  '<div class="duo"><div class="vstack">'+block('Ingresos',ln(x.i))+block('Gastos',ln(x.g)+(x.g.length?'':'<p class="callout">Sin gastos anotados: eso no demuestra que el evento no tenga costes.</p>'))+
- (EDIT?block('Añadir apunte','<form class="add" id="gF"><select id="gK" aria-label="Tipo de apunte"><option value="g">Gasto</option><option value="i">Ingreso</option></select><input id="gI" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Importe en euros" aria-label="Importe"><input id="gC" type="text" maxlength="80" list="dlCon" placeholder="Concepto: premios, catering…" aria-label="Concepto"><button type="submit">Apuntar</button></form><p class="msg" id="gMsg" role="alert"></p><datalist id="dlCon">'+CONC.map(v=>'<option value="'+esc(v)+'">').join('')+'</datalist>'):'')+'</div><div class="vstack">'+
- block('Presupuesto frente a real',presu)+(e.t==='torneo'?ifGroup(e,'fin',0,'<p class="cap">Lo que ha generado el torneo en total: tarjeta en GolfDirecto más lo cobrado por otras vías (comprobado en GolfManager). Manda sobre GolfDirecto; vacío = cifra de GolfDirecto.</p>'+(EDIT?'<button type="button" class="btn sm ghost" data-sec="fin">Modalidad, jugadores y presupuesto '+I.r+'</button>':'')):'')+(gd?block('Cobros de GolfDirecto',gd):'')+(dup?'<p class="callout warn">Hay ingresos automáticos de GolfDirecto y un apunte manual de inscripciones: revisa que no estén duplicados.</p>':'')+
- (EDIT&&e.t!=='rest'&&e.t!=='torneo'?'<button type="button" class="key" data-ges="'+esc(e.id)+'">Presupuesto y cierre '+I.r+'</button>':'')+'</div></div>'+
+ (ECOED?block('Añadir apunte','<form class="add" id="gF"><select id="gK" aria-label="Tipo de apunte"><option value="g">Gasto</option><option value="i">Ingreso</option></select><input id="gI" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Importe en euros" aria-label="Importe"><input id="gC" type="text" maxlength="80" list="dlCon" placeholder="Concepto: premios, catering…" aria-label="Concepto"><button type="submit">Apuntar</button></form><p class="msg" id="gMsg" role="alert"></p><datalist id="dlCon">'+CONC.map(v=>'<option value="'+esc(v)+'">').join('')+'</datalist>'):'')+'</div><div class="vstack">'+
+ block('Presupuesto frente a real',presu)+(e.t==='torneo'?ifGroup(e,'fin',0,'<p class="cap">Lo que ha generado el torneo en total: tarjeta en GolfDirecto más lo cobrado por otras vías (comprobado en GolfManager). Manda sobre GolfDirecto; vacío = cifra de GolfDirecto.</p>'+(edE(e)?'<button type="button" class="btn sm ghost" data-sec="fin">Modalidad, jugadores y presupuesto '+I.r+'</button>':'')):'')+(gd?block('Cobros de GolfDirecto',gd):'')+(dup?'<p class="callout warn">Hay ingresos automáticos de GolfDirecto y un apunte manual de inscripciones: revisa que no estén duplicados.</p>':'')+
+ (ECOED&&edE(e)&&e.t!=='rest'&&e.t!=='torneo'?'<button type="button" class="key" data-ges="'+esc(e.id)+'">Presupuesto y cierre '+I.r+'</button>':'')+'</div></div>'+
  '<div class="fine">Control de gestión, sin IVA y por fecha del evento. Un importe que no consta se muestra como «'+ND+'», nunca como cero, y los cobros nunca se calculan como inscritos × precio. La contabilidad oficial corresponde a Finanzas.</div>'}
 function finHtml(e){return finanzasEv(e)}
 function formSec(e,k){k=secDe(e,k);if(!GSPEC[k])k='res';const nom=(SEC_T.find(x=>x[0]===k)||['','Ficha'])[1];
- const ok=s=>(EDIT||!/^notas$/.test(s[0]))&&(ECO||!/^cobros/.test(s[0]));
+ const ok=s=>(DIR||!/^notas$/.test(s[0]))&&(ECO||!/^cobros/.test(s[0]));
  const nota=k==='res'?(e.fuente==='calendario'?'<p class="cap">Torneo creado en el calendario: nombre, fechas y estado son suyos y ninguna sincronización los cambia.</p>':'<p class="cap">Vacío = lo que diga la hoja TORNEOS («'+esc(e.hojaOrig)+'», '+esc(e.hojaA===e.hojaB?sd(e.hojaA):sd(e.hojaA)+' – '+sd(e.hojaB))+'). Lo que escribas manda sobre la hoja y conserva el identificador.</p>'):k==='ins'?'<p class="cap">Inscritos, pagos, bajas y lista de espera son lectura de GolfDirecto: se corrigen allí.</p>':k==='fin'?'<p class="cap">Vacío = se usa lo que lee GolfDirecto. Si lo rellenas (por ejemplo, con los pagos comprobados en GolfManager), la ficha y Finanzas usan tu cifra y muestran la de GolfDirecto al lado.</p>':'';
  const grupos=GSPEC[k].map(([t,f],i)=>{const L=f().filter(ok);if(!L.length)return '';
   const extra=k==='op'&&t==='Estado general de preparación'?'<p class="cap">Preparación por apartados (declarado por Dirección). Vacío = sin evaluar; lo comprobado automáticamente manda y se ve aparte.</p><div class="fgrid">'+PREP.map(([pk,n])=>selKV('tPx_'+pk,n,[['','Sin evaluar'],['completado','Completado'],['pendiente','Pendiente'],['en_riesgo','En riesgo'],['no_aplica','No aplicable']],((e.man||{}).prep||{})[pk]||'')).join('')+'</div>':'';
   const cap=k==='res'&&i===1&&capacidad(e)?'<p class="cap">Capacidad calculada ahora: '+esc(capacidad(e).txt)+' = '+capacidad(e).cap+' jugadores.</p>':'';
   return '<div class="block"><h3>'+esc(t)+'</h3>'+(i===0?nota:'')+'<div class="fgrid">'+L.map(s=>campoHtml(e,s)).join('')+'</div>'+cap+extra+'</div>'}).join('');
- const gc=k==='fin'||(k==='res'&&ECO)?gesCampos(e):'';
+ const gc=ECOED&&(k==='fin'||k==='res')?gesCampos(e):'';
  const tabs=secsDe(e);
  const bar=x=>'<div class="editbar'+(x?' bot':'')+'"><span>'+(x?'':'<b>Editando · '+esc(nom)+'</b><small>Vacío = dato automático (en gris). Lo que escribas manda sobre la hoja y GolfDirecto.</small>')+'</span><button type="button" class="btn" data-back>Cancelar</button><button class="btn pri" type="submit">Guardar</button></div>';
  return '<form class="frm" id="fSec" novalidate>'+fHead(e,1)+'<div class="tabs2 off" aria-hidden="true">'+tabs.map(([kk,n])=>'<span class="'+(kk===k?'on':'')+'">'+esc(n)+'</span>').join('')+'</div>'+bar(0)+'<div class="inside">'+grupos+(FLD(k).some(s=>F16.has(s[0]))&&!capF()?'<p class="cap">Los campos marcados V16: '+esc(SIN16)+'</p>':'')+(gc?'<div class="block"><h3>Cuenta del torneo</h3>'+gc+'</div>':'')+
   '<div id="conflicts" aria-live="polite"></div><p class="msg" id="fMsg" role="alert"></p>'+bar(1)+'</div></form>'}
 
-function tarTor(e){const L=tareasDe(e),puede=EDIT&&capF();
+function tarTor(e){const L=tareasDe(e),puede=edE(e)&&capF();
  const fila3=(t,i)=>'<div class="tarea'+(t.h?' done':t.v&&t.v<TK?' late':'')+'"><button type="button" class="tck" data-tdone="'+i+'" aria-pressed="'+!!t.h+'" aria-label="'+(t.h?'Marcar como pendiente':'Marcar como hecha')+': '+esc(t.t)+'"'+(puede?'':' disabled')+'>'+(t.h?I.check:'')+'</button><span><b>'+esc(t.t)+'</b><small>'+esc([t.a,t.v?'vence '+sd(t.v)+(t.v<TK&&!t.h?' (vencida)':''):'sin fecha',t.h&&t.at?'hecha '+hace(t.at):''].filter(Boolean).join(' · '))+'</small></span></div>';
  const hechas=L.filter(t=>t.h).length;
  return '<div class="block"><div class="vspread"><h3>Tareas · '+hechas+' de '+L.length+' hechas</h3>'+(puede?'<button type="button" class="btn sm" data-tform="'+esc(e.id)+'">'+I.edit+'Editar tareas</button>':'')+'</div>'+(L.length?'<div class="tgrid">'+L.map(fila3).join('')+'</div>':'<p class="muted">Sin tareas registradas.</p>')+'</div>'}
@@ -865,7 +876,7 @@ function prepGrid(e){const P=prepEstado(e),c=s=>P.filter(x=>x.s===s).length;
  const res=[['completado','completados'],['pendiente','pendientes'],['en_riesgo','en riesgo'],['sin_evaluar','sin evaluar'],['no_aplica','no aplicables']].filter(([k])=>c(k)).map(([k,t])=>'<span class="'+PEST[k][1]+'">'+c(k)+' '+t+'</span>').join('');
  return '<div class="block"><h3>Preparación por apartados</h3><div class="chips pc">'+res+'</div><div class="pgrid">'+P.map(x=>{const pk=(PREP.find(p=>p[1]===x.n)||[''])[0],cur=((e.man||{}).prep||{})[pk]||'';
   if(st.iprep===pk&&pk)return '<div class="pitem edit"><span><b>'+esc(x.n)+'</b><small>'+esc(x.f)+'</small></span><select id="ipSel" aria-label="Estado de '+esc(x.n)+'">'+[['','Sin evaluar'],['completado','Completado'],['pendiente','Pendiente'],['en_riesgo','En riesgo'],['no_aplica','No aplicable']].map(([a,b])=>opt(a,b,a===cur)).join('')+'</select></div>';
-  const ed=EDIT&&capF()&&pk;return '<'+(ed?'button type="button" data-iprep="'+pk+'"':'div')+' class="pitem '+PEST[x.s][1]+'" title="'+esc(x.f)+'"><i></i><span><b>'+esc(x.n)+'</b><small>'+esc(x.f)+'</small></span><em>'+esc(PEST[x.s][0])+'</em></'+(ed?'button':'div')+'>'}).join('')+'</div><p class="cap">Completado solo con evidencia (Agente de Torneos, documentos enlazados, GolfDirecto, cuenta cerrada) o declarado por Dirección.'+(e.fuente==='calendario'?' Torneo creado en el calendario: el Agente de Torneos todavía no lo evalúa.':'')+'</p></div>'}
+  const ed=edE(e)&&capF()&&pk;return '<'+(ed?'button type="button" data-iprep="'+pk+'"':'div')+' class="pitem '+PEST[x.s][1]+'" title="'+esc(x.f)+'"><i></i><span><b>'+esc(x.n)+'</b><small>'+esc(x.f)+'</small></span><em>'+esc(PEST[x.s][0])+'</em></'+(ed?'button':'div')+'>'}).join('')+'</div><p class="cap">Completado solo con evidencia (Agente de Torneos, documentos enlazados, GolfDirecto, cuenta cerrada) o declarado por Dirección.'+(e.fuente==='calendario'?' Torneo creado en el calendario: el Agente de Torneos todavía no lo evalúa.':'')+'</p></div>'}
 
 
 /* ---------- V16.3 · edición en línea: clic en el dato, se edita ahí mismo y se guarda solo ---------- */
@@ -875,7 +886,7 @@ function ifTxt(e,s,v){const [k,,kind,o1]=s;if(v==='')return '';
  if(kind==='eur')return eur2(+v);if(kind==='sel'){const o=(o1||[]).find(x=>String(x[0])===String(v));return o?o[1]:v}
  if(kind==='bool')return v==='si'?'Sí':'No';if(kind==='date')return fdate(v);if(kind==='dt')return fdate(v.slice(0,10))+(v.length>10?' · '+v.slice(11,16):'');
  if(kind==='int'&&k==='intervalo')return v+' min';if(kind==='url')return v.replace(/^https:\/\/(www\.)?/,'').slice(0,48);return v}
-function ifRow(e,s){const [k,lab,kind]=s,v=valDe(e,k),au=autoDe(e,k),off=F16.has(k)&&!capF(),ed=EDIT&&!off&&!(e.hist&&e.src!=='evento');
+function ifRow(e,s){const [k,lab,kind]=s,v=valDe(e,k),au=autoDe(e,k),off=F16.has(k)&&!capF(),ed=edE(e)&&!off&&!(e.hist&&e.src!=='evento');
  if(st.ied&&st.ied.id===e.id&&st.ied.k===k)return ifEdit(e,s);
  const t=ifTxt(e,s,v),ta=t?'':ifTxt(e,s,au);
  const val=t?'<span class="ifv'+(kind==='a'?' long':kind==='url'?' url':'')+'">'+esc(t)+'</span>':ta?'<span class="ifv auto">'+esc(ta)+'<em>automático</em></span>':'<span class="ifv none">'+(ed?'Añadir':'—')+'</span>';
@@ -885,11 +896,11 @@ function ifRow(e,s){const [k,lab,kind]=s,v=valDe(e,k),au=autoDe(e,k),off=F16.has
 function ifEdit(e,s){const [k,lab,kind]=s;let h=campoHtml(e,s);
  if(e.fuente==='calendario'&&['res'].includes(ifSpec(e,k)[0]))['nombre','fecha_inicio','fecha_fin'].filter(x=>x!==k).forEach(x=>h+='<input type="hidden" id="s_'+x+'" value="'+esc(valDe(e,x))+'">');
  return '<form class="ifr ed" id="fIf" data-ifk="'+esc(k)+'" novalidate>'+h+'<div class="ifacts"><span class="msg" id="fMsg" role="alert"></span><small>'+(kind==='a'?'Ctrl+Intro guarda':'Intro guarda')+' · Esc cancela</small><button type="button" class="btn" data-ifx>Cancelar</button><button class="btn pri" type="submit">Guardar</button></div></form>'}
-function ifGroup(e,k,i,extra){const g=GSPEC[k][i];const L=g[1]().filter(s=>(EDIT||!/^notas$/.test(s[0]))&&(ECO||!/^cobros/.test(s[0])));if(!L.length&&!extra)return '';
+function ifGroup(e,k,i,extra){const g=GSPEC[k][i];const L=g[1]().filter(s=>(DIR||!/^notas$/.test(s[0]))&&(ECO||!/^cobros/.test(s[0])));if(!L.length&&!extra)return '';
  const gk=k+i,abierto=st.ifall&&st.ifall.has(gk),lleno=s=>IFSIEMPRE.has(s[0])||valDe(e,s[0])!==''||autoDe(e,s[0])!==''||(st.ied&&st.ied.k===s[0]);
  const A=L.filter(lleno),V=L.filter(s=>!lleno(s));
  const vis=abierto||A.length===0&&V.length<=4?L:A;const resto=L.length-vis.length;
- return '<div class="block ifg"><h3>'+esc(g[0])+'</h3>'+vis.map(s=>ifRow(e,s)).join('')+(resto&&EDIT?'<button type="button" class="ifmore" data-ifall="'+gk+'">'+I.plus+'<span>Más datos <small>('+resto+')</small></span></button>':'')+(!vis.length&&!EDIT?'<p class="muted">Sin datos.</p>':'')+(abierto&&V.length&&EDIT?'<button type="button" class="ifmore less" data-ifall="'+gk+'">Ocultar los vacíos</button>':'')+(extra||'')+'</div>'}
+ return '<div class="block ifg"><h3>'+esc(g[0])+'</h3>'+vis.map(s=>ifRow(e,s)).join('')+(resto&&edE(e)?'<button type="button" class="ifmore" data-ifall="'+gk+'">'+I.plus+'<span>Más datos <small>('+resto+')</small></span></button>':'')+(!vis.length&&!edE(e)?'<p class="muted">Sin datos.</p>':'')+(abierto&&V.length&&edE(e)?'<button type="button" class="ifmore less" data-ifall="'+gk+'">Ocultar los vacíos</button>':'')+(extra||'')+'</div>'}
 async function saveIf(k,prevVal){const e=E.find(x=>x.id===st.sel);if(!e)return;const sp=ifSpec(e,k);if(!sp)return;const m=$('fMsg');
  const before=valDe(e,k);let C,err;
  if(prevVal!==undefined){const box=document.createElement('div');box.hidden=true;box.innerHTML=campoHtml(e,sp[1]);document.body.appendChild(box);const n=$('s_'+k);if(n)n.value=prevVal;
@@ -904,18 +915,18 @@ async function saveIf(k,prevVal){const e=E.find(x=>x.id===st.sel);if(!e)return;c
 async function savePrep(pk,v){const e=E.find(x=>x.id===st.sel);if(!e)return;const C=Object.assign({},e.man||{}),PX=Object.assign({},(e.man||{}).prep||{});if(v)PX[pk]=v;else delete PX[pk];delete C.prep;if(Object.keys(PX).length)C.prep=PX;
  const ok=await write(sb=>sb.rpc('tor_editar',{p_id:e.ref,p_campos:C,p_rev:e.manRev||0}),'Guardado: '+((PREP.find(x=>x[0]===pk)||['',pk])[1]).toLowerCase());if(ok){st.iprep=null;dlgRefresh()}}
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-if],[data-ifx],[data-ifundo],[data-iprep],[data-ifall]');if(!b||!b.closest('#ficha'))return;
- if(b.dataset.if!==undefined){if(!EDIT)return;st.ied={id:st.sel,k:b.dataset.if};st.iprep=null;dlgRefresh();const n=$('s_'+b.dataset.if);if(n){n.focus();if(n.select&&n.tagName==='INPUT'&&n.type==='text')n.select()}return}
+ if(b.dataset.if!==undefined){if(!edSel())return;st.ied={id:st.sel,k:b.dataset.if};st.iprep=null;dlgRefresh();const n=$('s_'+b.dataset.if);if(n){n.focus();if(n.select&&n.tagName==='INPUT'&&n.type==='text')n.select()}return}
  if(b.dataset.ifall){st.ifall=st.ifall||new Set();const g=b.dataset.ifall;st.ifall.has(g)?st.ifall.delete(g):st.ifall.add(g);return dlgRefresh()}
  if(b.hasAttribute('data-ifx')){st.ied=null;return dlgRefresh()}
  if(b.dataset.ifundo){const u=st.ifu;if(u&&u.k===b.dataset.ifundo){st.ifu=null;saveIf(u.k,u.prev)}return}
- if(b.dataset.iprep){if(!EDIT||!capF())return;st.iprep=b.dataset.iprep;st.ied=null;dlgRefresh();const n=$('ipSel');if(n)n.focus()}});
-document.addEventListener('submit',ev=>{if(ev.target.id!=='fIf')return;ev.preventDefault();if(EDIT)saveIf(ev.target.dataset.ifk)});
+ if(b.dataset.iprep){if(!edSel()||!capF())return;st.iprep=b.dataset.iprep;st.ied=null;dlgRefresh();const n=$('ipSel');if(n)n.focus()}});
+document.addEventListener('submit',ev=>{if(ev.target.id!=='fIf')return;ev.preventDefault();if(edSel())saveIf(ev.target.dataset.ifk)});
 document.addEventListener('change',ev=>{if(ev.target.id==='ipSel'&&st.iprep){const pk=st.iprep;savePrep(pk,ev.target.value)}});
 document.addEventListener('keydown',ev=>{const f=ev.target.closest&&ev.target.closest('#fIf');if(f){if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();st.ied=null;dlgRefresh();const b=document.querySelector('#ficha [data-if="'+f.dataset.ifk+'"]');if(b)b.focus()}else if(ev.key==='Enter'&&ev.target.tagName==='TEXTAREA'&&(ev.ctrlKey||ev.metaKey)){ev.preventDefault();saveIf(f.dataset.ifk)}return}
  if(ev.target.id==='ipSel'&&ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();st.iprep=null;dlgRefresh()}},true);
 
 /* Qué se puede editar en cada apartado */
-function secEditable(e,k){if(!EDIT||e.hist&&e.src!=='evento')return false;if(e.t==='torneo')return false;return ['res','grp','op','fin'].includes(k)}
+function secEditable(e,k){if(!edE(e)||e.hist&&e.src!=='evento')return false;if(e.t==='torneo')return false;return ['res','grp','op','fin'].includes(k)}
 
 function fichaHtml(){
  if(st.form){const f=st.form,e=f.id?E.find(x=>x.id===f.id):null;
@@ -931,11 +942,11 @@ function fichaHtml(){
  const tabs=secsDe(e),s=estado(e),AV0=avisosDe(e);
  const sub=(e.a===e.b?wd(e.a):'Del '+wd(e.a)+' al '+wd(e.b))+(e.h?' · '+horaTxt(e):'')+' · '+tipoTxt(e);
  const cnt=k=>AV0.filter(x=>!x.rv&&(secDe(e,x.sec)===k||(!tabs.some(t=>t[0]===secDe(e,x.sec))&&k==='res'))&&x.n<=1).length;
- const acts=EDIT?'<div class="acts">'+(secEditable(e,st.ft)?'<button type="button" class="btn pri" data-sec="'+st.ft+'">'+I.edit+'Editar '+esc((tabs.find(t=>t[0]===st.ft)||['','ficha'])[1].toLowerCase())+'</button>':'')+(e.hist?'':'<button type="button" class="btn" data-mover="'+esc(e.id)+'">'+I.move+'Reprogramar</button>')+'<button type="button" class="btn" data-dup="'+esc(e.id)+'">'+I.copy+'Duplicar</button>'+(e.t==='torneo'?'<button type="button" class="btn" data-ned="'+esc(e.id)+'">Nueva edición</button>':'')+(e.can?'<button type="button" class="btn" data-rec="'+esc(e.id)+'">Recuperar</button>':'<button type="button" class="btn dng" data-can="'+esc(e.id)+'">Cancelar</button>')+'<button type="button" class="btn icon" data-ics1="'+esc(e.id)+'" aria-label="Añadir a mi calendario (.ics)" title="Añadir a mi calendario (.ics)">'+I.cal+'</button></div>':'<div class="acts"><button type="button" class="btn" data-ics1="'+esc(e.id)+'">'+I.cal+'Añadir a mi calendario</button></div>';
+ const acts=edE(e)?'<div class="acts">'+(secEditable(e,st.ft)?'<button type="button" class="btn pri" data-sec="'+st.ft+'">'+I.edit+'Editar '+esc((tabs.find(t=>t[0]===st.ft)||['','ficha'])[1].toLowerCase())+'</button>':'')+(e.hist?'':'<button type="button" class="btn" data-mover="'+esc(e.id)+'">'+I.move+'Reprogramar</button>')+'<button type="button" class="btn" data-dup="'+esc(e.id)+'">'+I.copy+'Duplicar</button>'+(e.t==='torneo'?'<button type="button" class="btn" data-ned="'+esc(e.id)+'">Nueva edición</button>':'')+(e.can?'<button type="button" class="btn" data-rec="'+esc(e.id)+'">Recuperar</button>':'<button type="button" class="btn dng" data-can="'+esc(e.id)+'">Cancelar</button>')+'<button type="button" class="btn icon" data-ics1="'+esc(e.id)+'" aria-label="Añadir a mi calendario (.ics)" title="Añadir a mi calendario (.ics)">'+I.cal+'</button></div>':'<div class="acts"><button type="button" class="btn" data-ics1="'+esc(e.id)+'">'+I.cal+'Añadir a mi calendario</button></div>';
  const avs=AV0.filter(x=>secDe(e,x.sec)===st.ft||(st.ft==='res'&&!tabs.some(t=>t[0]===secDe(e,x.sec))));
  return '<div class="modalhead"'+sty(e)+'>'+(st.day?'<button type="button" class="back" data-dia aria-label="Volver a los eventos del '+esc(sd(st.day))+'">'+I.l+'</button>':'')+'<div class="bigday"><span>'+MAB(e.a)+'</span><b>'+(+e.a.slice(8,10))+'</b></div><div class="intro"><h2 id="fichaTit">'+esc(e.short)+'</h2><div class="subline">'+esc(sub.replace(/^./,c=>c.toUpperCase()))+'</div></div><span class="badge '+s[1]+'">'+esc(s[0])+'</span>'+closeB+'</div>'+
  '<div class="tabs2" role="tablist" aria-label="Apartados de la ficha">'+tabs.map(([k,n])=>{const c=cnt(k);return '<button type="button" role="tab" data-ft="'+k+'" class="'+(st.ft===k?'on':'')+'" aria-selected="'+(st.ft===k)+'">'+n+(c?' <em class="tcount" aria-label="'+c+(c===1?' aviso':' avisos')+'">'+c+'</em>':'')+'</button>'}).join('')+'</div>'+acts+
- '<div class="inside" role="tabpanel">'+avs.map(z=>z.rv?'<div class="vissue rv"><em>'+esc(REVEST[z.rv.estado]||'Revisado')+'</em> '+esc(z.txt)+'<small>'+esc((z.rv.por||'Dirección')+' · '+fmtM(z.rv.at)+' · '+(z.rv.nota||''))+'</small>'+(EDIT&&capA()?'<button type="button" class="btn sm" data-avreab="'+esc(z.k)+'">Reabrir</button>':'')+'</div>':'<div class="vissue n'+z.n+'"><em>'+NIV[z.n]+'</em> '+esc(z.txt)+(EDIT&&capA()&&z.n<=1?'<button type="button" class="btn sm" data-avrev="'+esc(z.k)+'">'+I.check+'Revisar</button>':'')+'</div>').join('')+secHtml(e,st.ft)+'</div>'}
+ '<div class="inside" role="tabpanel">'+avs.map(z=>z.rv?'<div class="vissue rv"><em>'+esc(REVEST[z.rv.estado]||'Revisado')+'</em> '+esc(z.txt)+'<small>'+esc((z.rv.por||'Dirección')+' · '+fmtM(z.rv.at)+' · '+(z.rv.nota||''))+'</small>'+(DIR&&capA()?'<button type="button" class="btn sm" data-avreab="'+esc(z.k)+'">Reabrir</button>':'')+'</div>':'<div class="vissue n'+z.n+'"><em>'+NIV[z.n]+'</em> '+esc(z.txt)+(DIR&&capA()&&z.n<=1?'<button type="button" class="btn sm" data-avrev="'+esc(z.k)+'">'+I.check+'Revisar</button>':'')+'</div>').join('')+secHtml(e,st.ft)+'</div>'}
 
 /* ---------- V16 · editar un apartado del torneo: solo cambia lo de ese apartado; el resto de correcciones manuales se conserva ---------- */
 function campoHtml(e,s){const [k,lab,kind,o1,o2]=s,id='s_'+k,v=valDe(e,k),au=autoDe(e,k),off=F16.has(k)&&!capF(),dis=off?' disabled':'';
@@ -991,10 +1002,10 @@ async function guardaTareas(e,L,msg){L=limpiaT(L);
  if(e.src==='competicion'){if(!capF())return false;const C=Object.assign({},e.man||{});if(e.fuente==='calendario'){delete C.nombre;delete C.fecha_inicio;delete C.fecha_fin}if(L.length)C.tareas=L;else delete C.tareas;
   return write(sb=>sb.rpc('tor_editar',{p_id:e.ref,p_campos:C,p_rev:e.manRev||0}),msg)}
  if(!capD())return false;const det=Object.assign({},e.det||{});if(L.length)det.tareas=L;else delete det.tareas;
- return write(sb=>sb.from('eventos_cng').update({detalle:det}).eq('id',e.ref).select('id'),msg)}
+ return write(sb=>evUp(sb,e.ref,{detalle:det},e.upd),msg)}
 async function saveTareas(){const e=E.find(x=>x.id===st.form.id);if(!e)return;leeTareas();const bad=st.form.L.find(t=>t.t.length<2);if(bad)return $('fMsg').textContent='Cada tarea necesita un texto.';
  if(await guardaTareas(e,st.form.L,'Tareas guardadas')){st.form=null;st.sel=e.id;st.ft='tar';E.find(x=>x.id===e.id)?dlgOpen():dlgClose()}}
-async function toggleTarea(i){const e=E.find(x=>x.id===st.sel);if(!e||!EDIT)return;const L=JSON.parse(JSON.stringify(tareasDe(e)));const t=L[+i];if(!t)return;t.h=!t.h;t.at=t.h?new Date().toISOString():'';
+async function toggleTarea(i){const e=E.find(x=>x.id===st.sel);if(!e||!edE(e))return;const L=JSON.parse(JSON.stringify(tareasDe(e)));const t=L[+i];if(!t)return;t.h=!t.h;t.at=t.h?new Date().toISOString():'';
  if(await guardaTareas(e,L,t.h?'Tarea hecha':'Tarea pendiente')){st.ft='tar';dlgRefresh()}}
 
 /* ---------- V16 · reprogramar (arrastrando o desde la ficha), con confirmación, coincidencias y «Deshacer» ---------- */
@@ -1011,7 +1022,7 @@ function formMover(e){const f=st.form,dur=dd(e.a,e.b),to=f.to||e.a,nb=addD(to,du
 async function fechaA(e,a,b,undoMsg){if(e.src==='competicion'){const C=Object.assign({},e.man||{});if(e.fuente==='calendario'){delete C.nombre;delete C.fecha_inicio;delete C.fecha_fin}
   if(a===null){delete C.fecha_inicio;delete C.fecha_fin}else{C.fecha_inicio=a;C.fecha_fin=b}
   return write(sb=>sb.rpc('tor_editar',{p_id:e.ref,p_campos:C,p_rev:e.manRev||0}),undoMsg)}
- return write(sb=>sb.from('eventos_cng').update({fecha_inicio:a,fecha_fin:b===a?null:b}).eq('id',e.ref).select('id'),undoMsg)}
+ return write(sb=>evUp(sb,e.ref,{fecha_inicio:a,fecha_fin:b===a?null:b}),undoMsg)}
 async function saveMover(){const f=st.form,e=E.find(x=>x.id===f.id);if(!e)return;const to=val('mvIni');if(!/^\d{4}-\d{2}-\d{2}$/.test(to))return $('fMsg').textContent='Elige una fecha válida.';if(to===e.a)return $('fMsg').textContent='Es la misma fecha.';
  const dur=dd(e.a,e.b),prev={id:e.id,a:e.a,b:e.b,manA:e.man&&e.man.fecha_inicio?e.man.fecha_inicio:null,manB:e.man&&e.man.fecha_fin?e.man.fecha_fin:null,cal:e.fuente==='calendario',src:e.src,n:e.short};
  if(await fechaA(e,to,addD(to,dur),'')){st.undo=Object.assign(prev,{until:Date.now()+15000,to});st.toast='«'+e.short+'» pasa al '+sd(to)+'.';st.form=null;st.sel=null;st.sd=to;st.y=+to.slice(0,4);st.m=+to.slice(5,7)-1;dlgClose();draw()}}
@@ -1021,7 +1032,7 @@ async function deshacer(){const u=st.undo;if(!u)return;st.undo=null;const e=E.fi
 let DRAG=null;
 
 /* ---------- V16 · estado de las sincronizaciones (sustituye a la caja de GolfDirecto: un botón en la cabecera) ---------- */
-function syncEstado(){const g=GDG||{},t=Date.parse(g.ultima_correcta||''),h=Number.isFinite(t)?(Date.now()-t)/36e5:null;return LOADERR?'err':h===null?(EDIT||ECO?'nd':'ok'):h<26&&g.estado!=='error'?'ok':h<=50?'warn':'old'}
+function syncEstado(){const g=GDG||{},t=Date.parse(g.ultima_correcta||''),h=Number.isFinite(t)?(Date.now()-t)/36e5:null;return LOADERR?'err':h===null?(DIR||ECO?'nd':'ok'):h<26&&g.estado!=='error'?'ok':h<=50?'warn':'old'}
 function formSync(){const g=GDG||{};const t=Date.parse(g.ultima_correcta||'');const h=Number.isFinite(t)?(Date.now()-t)/36e5:null;
  const cls=h===null?'nd':h<26?'ok':h<=50?'warn':'old';
  const est=h===null?'Sin sincronización correcta registrada':h<26?'Al día':h<=50?'Falta la pasada de hoy':'Datos antiguos';
@@ -1030,11 +1041,11 @@ function formSync(){const g=GDG||{};const t=Date.parse(g.ultima_correcta||'');co
  const leido=LOADED?LOADED.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}):ND;
  const fila=(k,v)=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>';
  return '<div class="smallDlg syncDlg">'+closeB+'<p class="sdEye">Datos y sincronización</p><h2 id="fichaTit">GolfDirecto</h2>'+
-  (GDG||EDIT||ECO?'<section class="sdCard '+cls+'" role="status"><p class="sdEst"><i></i>'+esc(est)+'</p><dl class="sdDl">'+
+  (GDG||DIR||ECO?'<section class="sdCard '+cls+'" role="status"><p class="sdEst"><i></i>'+esc(est)+'</p><dl class="sdDl">'+
    fila('Última lectura correcta',h===null?ND:fmtM(g.ultima_correcta)+(g.modo==='manual'?' · manual':''))+
    fila('Próxima automática',g.proxima?fmtM(g.proxima):'Cada día a las 06:30')+'</dl>'+
    (extra?'<p class="sdNota">'+esc(extra)+'</p>':'')+(pedido?'<p class="sdNota">'+esc(pedido)+'</p>':'')+
-   (EDIT?'<button type="button" class="btn pri sdMain" id="gdAhora"'+(GDBUSY?' disabled':'')+'>'+I.ref+'<span>'+(GDBUSY?'Pidiendo…':'Actualizar ahora')+'</span></button><p class="sdAyuda">Pide a GolfDirecto inscritos, pagos y cobros. Una vez cada 10 minutos.</p>':'')+
+   (DIR?'<button type="button" class="btn pri sdMain" id="gdAhora"'+(GDBUSY?' disabled':'')+'>'+I.ref+'<span>'+(GDBUSY?'Pidiendo…':'Actualizar ahora')+'</span></button><p class="sdAyuda">Pide a GolfDirecto inscritos, pagos y cobros. Una vez cada 10 minutos.</p>':'')+
   '</section>':'')+
   '<div class="sdPag"><span>Página leída a las '+esc(leido)+' · se refresca sola cada 5 minutos</span><button type="button" class="btn sm" id="recargar">'+I.ref+'<span>Volver a leer</span></button></div>'+
   '<details class="sdSrc"><summary>De dónde sale cada dato</summary><dl>'+
@@ -1247,14 +1258,14 @@ document.addEventListener('click',ev=>{const t=ev.target;
  if(b.dataset.tab){dlgClose();return goTab(b.dataset.tab)}
  if(b.dataset.tabgo){dlgClose();return goTab(b.dataset.tabgo)}
  if(b.dataset.avcod!==undefined){st.avc=b.dataset.avcod;if(st.avc)st.avh='90';dlgClose();return st.tab==='av'?draw():go('avisos')}
- if(b.dataset.avrev){if(!EDIT||!capA())return;st.form={kind:'avrev',k:b.dataset.avrev};st.sel=null;st.day=null;return dlgOpen()}
+ if(b.dataset.avrev){if(!DIR||!capA())return;st.form={kind:'avrev',k:b.dataset.avrev};st.sel=null;st.day=null;return dlgOpen()}
  if(b.dataset.avreab){return reabrir(b.dataset.avreab)}
  if(b.dataset.avn!==undefined){st.avn=b.dataset.avn;return draw()}
  if(b.dataset.avo){const e=E.find(x=>x.id===b.dataset.avo);if(!e)return;st.day=null;st.focus=e.id;return open(e.id,secOk(e,b.dataset.avs||'res'))}
  if(b.dataset.rt){st.rt=b.dataset.rt;return draw()}
  if(b.dataset.io){st.io=b.dataset.io;return draw()}
  if(b.dataset.ft){if(b.closest('#ficha')){st.ft=b.dataset.ft;return dlgOpen()}return}
- if(b.dataset.sec){if(!EDIT||!st.sel)return;st.form={kind:'sec',id:st.sel,sec:b.dataset.sec,back:1};return dlgOpen()}
+ if(b.dataset.sec){if(!st.sel||!edSel())return;st.form={kind:'sec',id:st.sel,sec:b.dataset.sec,back:1};return dlgOpen()}
  if(b.dataset.tform){st.form={kind:'tareas',id:b.dataset.tform,back:1};return dlgOpen()}
  if(b.dataset.tdone!==undefined)return toggleTarea(b.dataset.tdone);
  if(b.dataset.trm!==undefined){leeTareas();st.form.L.splice(+b.dataset.trm,1);return dlgOpen()}
@@ -1331,7 +1342,7 @@ document.addEventListener('keydown',e=>{const D=$('ficha');
  if(e.key==='/'){e.preventDefault();const q=$('q');if(q&&!q.hidden){if(st.tab!=='cal')goTab('cal');q.focus()}return}
  if(st.tab==='inf'||st.tab==='av'||st.tab==='pl')return;
  if(e.key==='t'||e.key==='T'){hoy();return}
- if((e.key==='n'||e.key==='N')&&EDIT){nuevo(st.tab==='cal'?st.sd:TK);return}
+ if((e.key==='n'||e.key==='N')&&EDIT){e.preventDefault();nuevo(st.tab==='cal'?st.sd:TK);return}
  const n='123456'.indexOf(e.key);if(n>=0&&st.tab==='cal'){go(VIEWS[n]);return}
  if(e.key==='ArrowLeft')shift(-1);if(e.key==='ArrowRight')shift(1)});
 /* V16 · arrastrar para reprogramar (solo Dirección; siempre con confirmación) */
@@ -1349,9 +1360,11 @@ let watch=null;
 const busyUi=()=>{const D=$('ficha');return (D&&D.open)||st.form||st.fpop||st.xpop||DRAG||(document.activeElement&&document.activeElement.matches('input,select,textarea'))};
 /* V16 · cambio de día con la página abierta (medianoche de Madrid): «hoy», avisos y plazos se recalculan sin recargar */
 function cambioDia(){const k=hoyMadrid();if(k===TK)return false;const era=TK;TK=k;now=fd(k);TOM=addD(k,1);ISS=new Map();AV=null;if(st.sd===era)st.sd=k;if(!busyUi())draw();return true}
+/* 4.3.1: las cuentas de fuera del CNG y de la RFEG no fichan en GolfManager */
+function externo(s){const m=String(s&&s.user&&s.user.email||'').toLowerCase();document.body.classList.toggle('externo',!!m&&!/@(cngolf|rfegolf)\.es$/.test(m))}
 function start(){const api=window.CNGCalendarioCompartido;if(!api||!api.sb)return;
- api.sb.auth.onAuthStateChange((ev,s)=>{document.body.classList.toggle('in',!!s);if(s){if(!LOADED&&!BUSY)setTimeout(load,0)}else{E=[];LOADED=null;ROL=null;ECO=false;EDIT=false;CAP={};document.body.classList.remove('eco','edit');dlgClose()}});
- api.sb.auth.getSession().then(r=>{const ok=!!(r&&r.data&&r.data.session);document.body.classList.toggle('in',ok);if(ok)load()}).catch(()=>{});
+ api.sb.auth.onAuthStateChange((ev,s)=>{externo(s);document.body.classList.toggle('in',!!s);if(s){if(!LOADED&&!BUSY)setTimeout(load,0)}else{E=[];LOADED=null;ROL=null;ECO=false;EDIT=DIR=ECOED=false;PT=[];CAP={};document.body.classList.remove('eco','edit');dlgClose()}});
+ api.sb.auth.getSession().then(r=>{const ok=!!(r&&r.data&&r.data.session);externo(ok?r.data.session:null);document.body.classList.toggle('in',ok);if(ok)load()}).catch(()=>{});
  /* Actualización automática cada 5 minutos con la página visible, sin ficha ni formulario abiertos y sin estar escribiendo. */
  clearInterval(watch);watch=setInterval(()=>{cambioDia();if(LOADED&&document.visibilityState==='visible'&&!busyUi())load()},5*60*1000);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')cambioDia()})}
@@ -1360,8 +1373,8 @@ const opt=(v,l,s)=>'<option value="'+esc(v)+'"'+(s?' selected':'')+'>'+esc(l)+'<
 const fld=(lab,html,cls)=>'<label class="f'+(cls?' '+cls:'')+'"><span>'+lab+'</span>'+html+'</label>';
 const inp=(id,v,extra)=>'<input id="'+id+'" value="'+esc(v??'')+'" '+(extra||'type="text"')+'>';
 const selKV=(id,lab,ops,v)=>fld(lab,'<select id="'+id+'">'+ops.map(([k,n])=>opt(k,n,String(v??'')===k)).join('')+'</select>');
-function kindsBar(cur){if(!st.form||st.form.kind!=='nuevo'||st.form.from)return '';
- return '<div class="kinds" role="group" aria-label="Qué quieres crear">'+[['torneo','Torneo',I.golf],['grupo','Extranjeros',I.group],['rest','Restaurante',I.meal],['mant','Mantenimiento',I.maint],['otro','Otro evento',I.other]].map(([k,n,i])=>'<button type="button" data-kind2="'+k+'" class="'+(k===cur?'active':'')+'"'+styT(k)+' aria-pressed="'+(k===cur)+'">'+i+'<span>'+n+'</span></button>').join('')+'</div>'}
+function kindsBar(cur){if(!st.form||st.form.kind!=='nuevo'||st.form.from||EVT.filter(x=>PT.includes(x)).length<2)return '';
+ return '<div class="kinds" role="group" aria-label="Qué quieres crear">'+[['torneo','Torneo',I.golf],['grupo','Extranjeros',I.group],['rest','Restaurante',I.meal],['mant','Mantenimiento',I.maint],['otro','Otro evento',I.other]].filter(x=>edT(x[0])).map(([k,n,i])=>'<button type="button" data-kind2="'+k+'" class="'+(k===cur?'active':'')+'"'+styT(k)+' aria-pressed="'+(k===cur)+'">'+i+'<span>'+n+'</span></button>').join('')+'</div>'}
 function gesCampos(e){const p=e.eco.pres||{i:0,g:0};
  return '<p class="eyebrow">Gestión económica</p>'+(e.t==='torneo'?'<div class="f2">'+fld('Modalidad comercial','<select id="gMod">'+MOD.map(m=>opt(KMOD[m],m,e.sub===m)).join('')+'</select>')+fld('Jugadores (participación real)',inp('gJug',e.jug,'type="number" min="0" step="1" inputmode="numeric"'))+'</div>'+(e.modProv?'<p class="cap">Ahora está con la clasificación provisional por código'+(e.codigo?' ('+esc(e.codigo)+')':'')+'. Al guardar queda fijada.</p>':''):'')+
  '<div class="f2">'+fld('Ingresos previstos (€)',inp('gPi',p.i||'','type="number" min="0" step="0.01" inputmode="decimal"'))+fld('Gastos previstos (€)',inp('gPg',p.g||'','type="number" min="0" step="0.01" inputmode="decimal"'))+'</div>'+
@@ -1399,7 +1412,7 @@ async function delApunte(id){const e=E.find(x=>x.id===st.sel);const l=e&&e.eco.i
  if(await write(sb=>sb.from('eventos_apuntes').delete().eq('id',id).select('id'),'Apunte quitado'))dlgRefresh()}
 
 /* ---------- V14 · alta de eventos y torneos, duplicar, nueva edición, cancelar y recuperar (solo Dirección; Supabase lo vuelve a comprobar con cal_rol) ---------- */
-function nuevo(k,tipo){if(!EDIT)return;st.form={kind:'nuevo',tipo:tipo||'torneo',fecha:/^\d{4}-\d{2}-\d{2}$/.test(k||'')?k:TK,extra:[]};st.sel=null;st.day=null;dlgOpen()}
+function nuevo(k,tipo){if(!EDIT)return;tipo=tipo||'torneo';if(!edT(tipo))tipo=['torneo','grupo','mant','rest','otro'].find(edT);if(!tipo)return;st.form={kind:'nuevo',tipo,fecha:/^\d{4}-\d{2}-\d{2}$/.test(k||'')?k:TK,extra:[]};st.sel=null;st.day=null;dlgOpen()}
 function camposNT(){const C={};let err='';const t=(id,k)=>{const v=val(id);if(v!=='')C[k]=v};
  [['nRes','responsable'],['nOrg','organizador'],['nSal','salida_tipo'],['nFor','formula'],['nFma','forma'],['nBc','barras_cab'],['nBs','barras_sen'],['nCat','categorias'],['nHcp','hcp_limites'],['nPrs','precios'],['nIns','inscripciones_nota'],['nDoc','documentacion'],['nNot','notas'],['nOcu','ocupacion'],['nEsp','espacio'],['nEst','estado_plan']].forEach(([i,k])=>t(i,k));
  const hh=(id,k,l)=>{const v=val(id);if(v){if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(v))err='Revisa la hora de '+l+'.';else C[k]=v}};hh('nH1','salida_hora','primera salida');hh('nH2','ultima_salida','última salida');hh('nHf','fin_ocupacion','fin de ocupación');
@@ -1441,10 +1454,10 @@ async function saveDup(){const e=E.find(x=>x.id===st.form.id);if(!e)return;const
  if(nom.length<2)return m.textContent='Escribe el nombre.';if(!/^\d{4}-\d{2}-\d{2}$/.test(ini))return m.textContent='Falta la fecha de inicio.';if(fin&&fin<ini)return m.textContent='El último día es anterior al primero.';
  let nid=null;const ok=await write(async sb=>{const r=await sb.rpc('tor_duplicar',{p_id:e.ref,p:{modo,nombre:nom,fecha_inicio:ini,fecha_fin:fin||null}});if(r&&!r.error&&r.data)nid=r.data.id;return r},modo==='edicion'?'Nueva edición creada':'Torneo duplicado');
  if(ok){st.form=null;st.sd=ini;st.y=+ini.slice(0,4);st.m=+ini.slice(5,7)-1;if(nid&&E.find(x=>x.id==='c:'+nid)){st.sel='c:'+nid;st.ft='res';dlgOpen()}else dlgClose();draw()}}
-async function cambiaCancel(id,cancel){const e=E.find(x=>x.id===id);if(!e||!EDIT)return;
+async function cambiaCancel(id,cancel){const e=E.find(x=>x.id===id);if(!e||!edE(e))return;
  if(!confirm(cancel?'¿Cancelar «'+e.short+'»? Sigue en el calendario, tachado, y se puede recuperar.':'¿Recuperar «'+e.short+'»?'))return;
  const ok=e.src==='competicion'?await write(sb=>sb.rpc('tor_editar',{p_id:e.ref,p_campos:Object.assign({},e.man||{},{estado_plan:cancel?'cancelado':'provisional'}),p_rev:e.manRev||0}),cancel?'Torneo cancelado':'Torneo recuperado')
-  :await write(sb=>sb.from('eventos_cng').update({estado:cancel?'cancelado':'programado'}).eq('id',e.ref).select('id'),cancel?'Evento cancelado':'Evento recuperado');
+  :await write(sb=>evUp(sb,e.ref,{estado:cancel?'cancelado':'programado'}),cancel?'Evento cancelado':'Evento recuperado');
  if(ok&&E.find(x=>x.id===id)){st.sel=id;st.form=null;dlgOpen()}}
 
 /* ---------- V16 · alta y edición de eventos: ficha del grupo (si existe eventos_cng.detalle), personal y repetición ---------- */
@@ -1452,7 +1465,8 @@ const REP={'':'No se repite',semanal:'Cada semana',quincenal:'Cada 2 semanas',me
 function repeticiones(ini,rep,hasta){if(!rep||!/^\d{4}-\d{2}-\d{2}$/.test(ini))return[ini];const out=[ini];if(!/^\d{4}-\d{2}-\d{2}$/.test(hasta||'')||hasta<=ini)return out;const[y,m,d]=ini.split('-').map(Number);
  for(let i=1;i<=400&&out.length<52;i++){let k;if(rep==='mensual'){const dt=new Date(y,m-1+i,d);if(dt.getDate()!==d)continue;k=key(dt.getFullYear(),dt.getMonth(),d)}else k=addD(ini,(rep==='semanal'?7:14)*i);if(k>hasta)break;out.push(k)}return out}
 function formEvento(e,ges){const f=st.form||{};const src=!e&&f.from?E.find(x=>x.id===f.from):null;
- const x=e?Object.assign({},e.raw):src?Object.assign({},src.raw,{id:undefined,estado:'propuesta',nombre:String(src.raw.nombre||'')+' (copia)'}):{tipo:TIPO_DB[f.tipo]||'otro',estado:'propuesta',publico:false,fecha_inicio:f.fecha||TK};
+ if(e&&f.visto===undefined)f.visto=e.upd||null;
+ const x=e?Object.assign({},e.raw):src?Object.assign({},src.raw,{id:undefined,estado:'propuesta',nombre:String(src.raw.nombre||'')+' (copia)'}):{tipo:TIPO_DB[f.tipo]||'otro',estado:'propuesta',publico:!DIR&&!ECO,fecha_inicio:f.fecha||TK};
  if(src&&x.detalle&&typeof x.detalle==='object'){x.detalle=Object.assign({},x.detalle);delete x.detalle.tareas}/* al duplicar no se copian tareas */
  if(!e&&f.draft){if(f.draft.nombre)x.nombre=f.draft.nombre;if(f.draft.ini)x.fecha_inicio=f.draft.ini;if(f.draft.fin)x.fecha_fin=f.draft.fin}
  if(x.tipo==='ocio')x.tipo='otro';const tk=TIPO[x.tipo]||'otro',mant=x.tipo==='mantenimiento',nuevoK=!e&&!src,D=x.detalle&&typeof x.detalle==='object'?x.detalle:{},cd=capD();
@@ -1463,8 +1477,8 @@ function formEvento(e,ges){const f=st.form||{};const src=!e&&f.from?E.find(x=>x.
   fld('Salidas (días y horas)','<textarea id="gdSa" rows="2" maxlength="1000"'+dis+'>'+esc(D.salidas||'')+'</textarea>','wide')+fld('Restaurante','<textarea id="gdRe" rows="1" maxlength="500"'+dis+'>'+esc(D.restaurante||'')+'</textarea>','wide')+'</div>';
  const per='<p class="eyebrow">Personal y necesidades'+(cd?'':' <small class="nd16">V16</small>')+'</p><div class="f3">'+fld('Personas necesarias',inp('gdPn',D.personal_necesario,'type="number" min="0" max="500" step="1" inputmode="numeric"'+dis))+fld('Personas asignadas',inp('gdPa',D.personal_asignado,'type="number" min="0" max="500" step="1" inputmode="numeric"'+dis))+'</div>'+fld('Necesidades','<textarea id="gdNe" rows="2" maxlength="1000"'+dis+'>'+esc(D.necesidades||'')+'</textarea>','wide')+(cd?'':'<p class="cap">'+esc(SIN16)+'</p>');
  const rep=nuevoK||src?'<details'+(f.rep?' open':'')+'><summary>Se repite <small>opcional</small></summary><div class="f2">'+fld('Repetición','<select id="fRep">'+Object.entries(REP).map(([k,n])=>opt(k,n,(f.rep||'')===k)).join('')+'</select>')+fld('Hasta',inp('fRepH',f.repH||'','type="date"'))+'</div><p class="cap">Crea un evento por fecha (máximo 52), cada uno independiente: se pueden mover o cancelar por separado.</p></details>':'';
- return '<form class="frm" id="fEv" novalidate><div class="modalhead slim">'+(e||src?'<button type="button" class="back" data-back aria-label="Volver a la ficha">'+I.l+'</button>':'')+'<div class="intro"><p class="cap">Calendario de eventos'+(e?'':' · se guarda en Supabase')+'</p><h2 id="fichaTit">'+esc(tit)+'</h2>'+(e&&e.hist?'<div class="subline">Evento histórico de «Cultura y ocio»: al guardar queda como Otros eventos, sin perder nada.</div>':'')+'</div>'+closeB+'</div><div class="inside">'+kindsBar(tk)+'<div class="block">'+
- (nuevoK?'<input type="hidden" id="fTipo" value="'+esc(x.tipo)+'">':'<div class="f2">'+fld('Tipo','<select id="fTipo">'+[['grupo','Grupo de extranjeros'],['restaurante','Restaurante'],['mantenimiento','Mantenimiento del campo'],['otro','Otro evento']].map(([v,l])=>opt(v,l,x.tipo===v)).join('')+'</select>')+'</div>')+
+ return '<form class="frm" id="fEv" novalidate><div class="modalhead slim">'+(e||src?'<button type="button" class="back" data-back aria-label="Volver a la ficha">'+I.l+'</button>':'')+'<div class="intro"><p class="cap">Calendario de eventos</p><h2 id="fichaTit">'+esc(tit)+'</h2>'+(e&&e.hist?'<div class="subline">Evento histórico de «Cultura y ocio»: al guardar queda como Otros eventos, sin perder nada.</div>':'')+'</div>'+closeB+'</div><div class="inside">'+kindsBar(tk)+'<div class="block">'+
+ (nuevoK?'<input type="hidden" id="fTipo" value="'+esc(x.tipo)+'">':'<div class="f2">'+fld('Tipo','<select id="fTipo">'+[['grupo','Grupo de extranjeros'],['restaurante','Restaurante'],['mantenimiento','Mantenimiento del campo'],['otro','Otro evento']].filter(([v])=>PT.includes(v)||x.tipo===v).map(([v,l])=>opt(v,l,x.tipo===v)).join('')+'</select>')+'</div>')+
  fld(tk==='grupo'?'Nombre del grupo *':'Nombre *',inp('fNom',x.nombre,'type="text" maxlength="160" required placeholder="Escribe el nombre"'))+
  '<div class="f2">'+fld('Fecha de inicio *',inp('fIni',x.fecha_inicio,'type="date" required'))+fld('Último día',inp('fFin',x.fecha_fin,'type="date"'))+'</div>'+
  '<div class="f3">'+fld('Hora de inicio',inp('fHora',x.hora_inicio,'type="time"'))+fld(mant?'Fin de los trabajos':'Hora de fin',inp('fHf',x.hora_fin,'type="time"'))+fld('Estado','<select id="fEst">'+Object.keys(PLAN).map(k=>opt(EV_DE_PLAN[k],PLAN[k],x.estado===EV_DE_PLAN[k])).join('')+'</select>')+'</div>'+
@@ -1475,9 +1489,9 @@ function formEvento(e,ges){const f=st.form||{};const src=!e&&f.from?E.find(x=>x.
  (tk!=='rest'?grp+per:'')+
  fld('Enlace (https)',inp('fEnl',x.enlace,'type="url" maxlength="500" placeholder="https://"'))+
  fld('Descripción','<textarea id="fDesc" maxlength="2000" rows="2">'+esc(x.descripcion||'')+'</textarea>')+
- fld('Notas internas (solo Dirección)','<textarea id="fNot" maxlength="2000" rows="2">'+esc(x.notas_internas||'')+'</textarea>')+
- '<label class="chk"><input id="fPub" type="checkbox"'+(x.publico?' checked':'')+'> Visible para los invitados del calendario</label>'+rep+(ges&&e&&e.t!=='rest'&&ECO?gesCampos(e):'')+
- '<div id="conflicts" aria-live="polite"></div><p class="msg" id="fMsg" role="alert"></p><div class="acts form"><button class="btn pri" type="submit" id="fSubmit">'+(e?'Guardar cambios':'Crear '+(tk==='grupo'?'grupo':tk==='mant'?'mantenimiento':'evento'))+'</button>'+(e?'<button type="button" id="fDel" class="btn dng">Borrar evento</button>':'<button type="button" class="btn" data-close>Cancelar</button>')+'</div></div></div>'+
+ (DIR?fld('Notas internas (solo Dirección)','<textarea id="fNot" maxlength="2000" rows="2">'+esc(x.notas_internas||'')+'</textarea>'):'')+
+ '<label class="chk"><input id="fPub" type="checkbox"'+(x.publico?' checked':'')+'> Visible para los invitados del calendario</label>'+rep+(ges&&e&&e.t!=='rest'&&ECOED?gesCampos(e):'')+
+ '<div id="conflicts" aria-live="polite"></div><p class="msg" id="fMsg" role="alert"></p><div class="acts form"><button class="btn pri" type="submit" id="fSubmit">'+(e?'Guardar cambios':'Crear '+(tk==='grupo'?'grupo':tk==='mant'?'mantenimiento':'evento'))+'</button>'+(e?(DIR?'<button type="button" id="fDel" class="btn dng">Borrar evento</button>':''):'<button type="button" class="btn" data-close>Cancelar</button>')+'</div></div></div>'+
  '<datalist id="dlSub">'+['Cine','Música','Cena','Menú especial','Brunch','Cata','Evento de empresa','Formación','Institucional','Grupo de agencia'].map(v=>'<option value="'+v+'">').join('')+'</datalist></form>'}
 function leeDetalle(base,tipo){const d=Object.assign({},base||{});const n=(id,k,a,b)=>{const v=val(id);delete d[k];if(v==='')return '';const x=+v;if(!Number.isInteger(x)||x<a||x>b)return 'Revisa: '+k.replace(/_/g,' ')+' (entre '+a+' y '+b+').';d[k]=x;return ''};const t=(id,k)=>{const v=val(id);delete d[k];if(v)d[k]=v};
  let err='';if(tipo==='grupo'){t('gdAg','agencia');t('gdTo','turoperador');t('gdAl','alquileres');t('gdSa','salidas');t('gdRe','restaurante');err=n('gdIv','intervalo',5,30)||n('gdGf','green_fees',0,999)||n('gdBu','buggies',0,99)}
@@ -1489,12 +1503,12 @@ async function saveEvento(){const tipo=val('fTipo'),nombre=val('fNom'),ini=val('
  if(enl&&!/^https:\/\/[^\s<>"']+$/.test(enl))return m.textContent='El enlace tiene que empezar por https://';if(Number.isNaN(cupo)||cupo===0)return m.textContent='El cupo tiene que ser un número entero mayor que cero.';if(Number.isNaN(asis))return m.textContent='Los asistentes tienen que ser un número entero.';
  if(tipo==='mantenimiento'&&!MANT.includes(val('fSubM')))return m.textContent='Elige el tipo de trabajo de mantenimiento.';const hi=val('fHora'),hf2=val('fHf');if(hi&&hf2&&(!fin||fin===ini)&&hf2<=hi)return m.textContent='La hora de fin tiene que ser posterior a la de inicio.';
  const row={tipo,nombre,fecha_inicio:ini,fecha_fin:fin||null,hora_inicio:hi||null,hora_fin:hf2||null,espacio:val('fEsp')||null,ocupacion:val('fOcu')||null,estado:val('fEst'),subtipo:(tipo==='mantenimiento'?val('fSubM'):val('fSub'))||null,pais:tipo==='grupo'?(val('fPais')||null):null,lugar:val('fLug')||null,responsable:val('fResp')||null,cupo,asistentes:asis,enlace:enl||null,descripcion:val('fDesc')||null,notas_internas:val('fNot')||null,publico:$('fPub').checked};
- const ex=st.form.id?E.find(x=>x.id===st.form.id):null,id=ex?ex.ref:null;
+ if(!$('fNot'))delete row.notas_internas;const ex=st.form.id?E.find(x=>x.id===st.form.id):null,id=ex?ex.ref:null;
  if(capD()){const src=!ex&&st.form.from?E.find(x=>x.id===st.form.from):null;const {d,err}=leeDetalle(ex?ex.det:src?Object.assign({},src.det,{tareas:undefined}):{},tipo);if(err)return m.textContent=err;delete d.tareas;if(ex&&ex.det&&Array.isArray(ex.det.tareas))d.tareas=ex.det.tareas;row.detalle=d}
  const rep=!id?val('fRep'):'',F=rep?repeticiones(ini,rep,val('fRepH')):[ini];if(rep&&F.length<2)return m.textContent='Elige hasta qué fecha se repite (posterior a la de inicio).';
  const dur=fin?dd(ini,fin):0;const rows=F.map(k=>Object.assign({},row,{fecha_inicio:k,fecha_fin:fin?addD(k,dur):null}));
  const gr=ex&&$('gPi')&&gesTocado()?gesFila(ex):undefined;if(gr===null)return;
- const ok=await write(async sb=>{const r=await (id?sb.from('eventos_cng').update(row).eq('id',id).select('id'):sb.from('eventos_cng').insert(rows.length>1?rows:rows[0]).select('id'));if(r&&r.error||!gr)return r;return sb.from('eventos_cuentas').upsert(gr,{onConflict:'origen,ref'}).select('ref')},id?'Evento guardado':rows.length>1?rows.length+' eventos creados':'Evento creado');
+ const ok=await write(async sb=>{const r=await (id?evUp(sb,id,row,st.form.visto):evIn(sb,rows));if(r&&r.error||!gr)return r;return sb.from('eventos_cuentas').upsert(gr,{onConflict:'origen,ref'}).select('ref')},id?'Evento guardado':rows.length>1?rows.length+' eventos creados':'Evento creado');
  if(ok){st.sd=ini;st.y=+ini.slice(0,4);st.m=+ini.slice(5,7)-1;if(id){const ft=st.form.ft;st.form=null;st.sel=ex.id;if(ft)st.ft=ft;if(E.find(x=>x.id===ex.id))dlgOpen();else dlgClose()}else dlgClose()}}
 function previewEv(){const box=$('conflicts');if(!box||!$('fEv'))return;const ini=val('fIni'),fin=val('fFin');if(!/^\d{4}-\d{2}-\d{2}$/.test(ini)){box.innerHTML='';return}
  const f=st.form||{};f.rep=val('fRep');f.repH=val('fRepH');const F=f.rep&&!f.id?repeticiones(ini,f.rep,f.repH):[ini],dur=fin&&fin>=ini?dd(ini,fin):0;
@@ -1513,7 +1527,7 @@ function formNuevoTorneo(){const f=st.form,d=f.draft||{};f.extra=f.extra||[];con
  const T0=f.tpl?E.find(x=>x.id===f.tpl):null,P=tplDe(T0),v=k=>P[k]===undefined||P[k]===null?'':String(P[k]);
  const S0=[['','Sin indicar']],L=a=>a.map(x=>[x,x]);
  const tpl='<div class="tplbar">'+fld('Partir de un torneo anterior <small>opcional</small>','<select id="nTpl"><option value="">Torneo en blanco</option>'+plantillas().map(e=>opt(e.id,e.short+' · '+sd(e.a)+' '+e.a.slice(0,4),f.tpl===e.id)).join('')+'</select>')+(T0?'<p class="cap">Se copian organización, salidas, juego, barras, cupo y precio de «'+esc(T0.short)+'». No se copian inscritos, cobros, devoluciones, resultados, enlaces, documentos ni tareas.</p>':'<p class="cap">Elige un torneo para reutilizar su configuración como plantilla.</p>')+'</div>';
- return '<form class="frm" id="fNT" novalidate><div class="modalhead slim"><div class="intro"><p class="cap">Calendario de eventos · se guarda en Supabase</p><h2 id="fichaTit">Nuevo torneo</h2><div class="subline">Se crea con identificador propio, sin la hoja TORNEOS. No crea nada en GolfDirecto ni en GolfManager.</div></div>'+closeB+'</div><div class="inside">'+kindsBar('torneo')+'<div class="block">'+tpl+
+ return '<form class="frm" id="fNT" novalidate><div class="modalhead slim"><div class="intro"><p class="cap">Calendario de eventos</p><h2 id="fichaTit">Nuevo torneo</h2><div class="subline">Se crea con identificador propio, sin la hoja TORNEOS. No crea nada en GolfDirecto ni en GolfManager.</div></div>'+closeB+'</div><div class="inside">'+kindsBar('torneo')+'<div class="block">'+tpl+
  fld('Nombre del torneo *',inp('nNom',d.nombre||(T0?T0.hoja||T0.n:''),'type="text" maxlength="160" required placeholder="Escribe el nombre"'))+
  '<div class="f3">'+fld('Fecha de inicio *',inp('nIni',ini,'type="date" required'))+fld('Último día',inp('nFin',d.fin||'','type="date"'))+selKV('nEst','Estado',Object.keys(PLAN).filter(k=>k!=='celebrado'&&k!=='cancelado').map(k=>[k,PLAN[k]]),'planificacion')+'</div>'+
  '<div class="f3">'+selKV('nTip','Tipo de torneo *',MODORD.map(m=>[KMOD[m],MN[m]]),P.tipologia||'SC')+selKV('nOcu','Ocupación del campo',[['','Por definir'],['completa','Completa'],['parcial','Parcial'],['sin_bloqueo','Sin bloqueo']],v('ocupacion'))+selKV('nEsp','Espacio',[['','Por definir']].concat(L(ESPACIOS)),v('espacio')||'Campo')+'</div>'+
@@ -1526,7 +1540,7 @@ function formNuevoTorneo(){const f=st.form,d=f.draft||{};f.extra=f.extra||[];con
   '<div class="f2">'+fld('Apertura de inscripciones',inp('nAp','','type="datetime-local"'))+fld('Cierre de inscripciones',inp('nCi','','type="datetime-local"'))+'</div>'+fld('Precios (detalle)','<textarea id="nPrs" rows="1" maxlength="2000">'+esc(v('precios'))+'</textarea>')+fld('Inscripciones (cómo y dónde)','<textarea id="nIns" rows="1" maxlength="2000">'+esc(v('inscripciones_nota'))+'</textarea>')+
   '<div class="f2">'+fld('Circular (https)',inp('nUc','','type="url" maxlength="500" placeholder="https://"'))+fld('Reglamento (https)',inp('nUr','','type="url" maxlength="500" placeholder="https://"'))+'</div>'+fld('Otra documentación','<textarea id="nDoc" rows="1" maxlength="2000"></textarea>')+'</details>'+
  '<details'+(f.extra.length?' open':'')+'><summary>Varias pruebas: liga, circuito o serie <small>opcional</small></summary><p class="cap">Cada fecha crea una prueba con su propio identificador dentro de la misma serie, con la misma configuración. Inscritos, cobros y documentos van por prueba.</p><div class="f2">'+fld('Otra fecha de inicio',inp('nExtra','','type="date"'))+'<div class="f"><span>&nbsp;</span><button type="button" class="btn" id="nAdd">'+I.plus+'Añadir fecha</button></div></div><div class="tagrow" id="nX">'+f.extra.map(k=>'<button type="button" class="btn" data-rmx="'+k+'">'+esc(ld(k))+' ×</button>').join('')+'</div></details>'+
- fld('Observaciones (solo Dirección)','<textarea id="nNot" rows="2" maxlength="2000"></textarea>')+
+ (DIR?fld('Observaciones (solo Dirección)','<textarea id="nNot" rows="2" maxlength="2000"></textarea>'):'')+
  '<div id="conflicts" aria-live="polite"></div><p class="msg" id="fMsg" role="alert"></p><div class="acts form"><button class="btn pri" type="submit" id="nSubmit">'+(f.extra.length?'Crear '+(f.extra.length+1)+' pruebas':'Crear torneo')+'</button><button type="button" class="btn" data-close>Cancelar</button></div></div></div></form>'}
 /* ---------- V16.1 · revisar avisos: Dirección marca un crítico o una advertencia como solucionado o asumido, con explicación.
    Se guarda en Supabase (cal_aviso_revisar) y lo ve todo el que entra. La clave lleva una huella del texto del aviso: si cambian
@@ -1539,10 +1553,10 @@ const REVEST={solucionado:'Solucionado',asumido:'Revisado · se asume'};
 function marcaRev(L){L.forEach(x=>{if(x.n>1)return;x.k=avClave(x);x.rv=REV.get(x.k)||null});return L}
 const avisosRev=()=>todosAvisos().filter(x=>x.rv&&(vis(x.e)||(x.rel&&vis(x.rel))));
 function rvTxt(r){return (REVEST[r.estado]||'Revisado')+' · '+(r.por||'Dirección')+' · '+fmtM(r.at)}
-function avItem(x){const b=EDIT&&capA()&&x.n<=1&&x.e.src;
+function avItem(x){const b=DIR&&capA()&&x.n<=1&&x.e.src;
  return '<div class="avitem">'+avRow(x)+(b?'<button type="button" class="btn sm avbtn" data-avrev="'+esc(x.k)+'">'+I.check+'Revisar</button>':'')+'</div>'}
 function avItemRv(x){const r=x.rv;
- return '<div class="avitem rv">'+avRow(x)+'<div class="rvnote"><b>'+esc(rvTxt(r))+'</b><span>'+esc(r.nota||'')+'</span></div>'+(EDIT&&capA()?'<button type="button" class="btn sm avbtn" data-avreab="'+esc(x.k)+'">Reabrir</button>':'')+'</div>'}
+ return '<div class="avitem rv">'+avRow(x)+'<div class="rvnote"><b>'+esc(rvTxt(r))+'</b><span>'+esc(r.nota||'')+'</span></div>'+(DIR&&capA()?'<button type="button" class="btn sm avbtn" data-avreab="'+esc(x.k)+'">Reabrir</button>':'')+'</div>'}
 function revBloque(lim){const R=avisosRev().filter(x=>x.e.b>=TK&&x.e.a<=lim);if(!R.length)return '';
  return '<details class="vpaper avrev"><summary>Revisados <em>'+R.length+'</em> <span class="small">Avisos que Dirección ha dado por solucionados o asumidos. Vuelven solos si cambian los datos.</span></summary>'+R.map(avItemRv).join('')+'</details>'}
 const avPorClave=k=>todosAvisos().find(x=>x.k===k)||E.map(e=>avisosDe(e)).flat().find(x=>x.k===k)||null;
@@ -1560,10 +1574,10 @@ async function saveAvRev(){const f=st.form,x=avPorClave(f.k),m=$('fMsg');if(!x){
  if(nota.length>500){if(m)m.textContent='Máximo 500 caracteres.';return}
  const ok=await write(sb=>sb.rpc('cal_aviso_revisar',{p_clave:x.k,p_ref:x.e.id,p_cod:x.cod,p_nivel:x.n,p_estado:est,p_nota:nota,p_texto:x.txt.slice(0,300)}),'Aviso marcado como '+(REVEST[est]||'revisado').toLowerCase()+'.');
  if(ok){dlgClose();draw()}}
-async function reabrir(k){if(!EDIT||!capA())return;await write(sb=>sb.rpc('cal_aviso_reabrir',{p_clave:k}),'Aviso reabierto.');draw()}
+async function reabrir(k){if(!DIR||!capA())return;await write(sb=>sb.rpc('cal_aviso_reabrir',{p_clave:k}),'Aviso reabierto.');draw()}
 
 /* Para el banco de pruebas: funciones puras, sin datos. */
-window.CNGEventos={VERSION:'4.2.1',capacidad:x=>capacidad(x),corto:(n,o)=>corto({src:'competicion',n:o||n,hoja:n,oficial:o||''}),salidas:o=>salidas(o),solDe:k=>solDe(k),hoy:()=>TK,repeticiones:(a,r,h)=>repeticiones(a,r,h),
+window.CNGEventos={VERSION:'4.3.1',capacidad:x=>capacidad(x),corto:(n,o)=>corto({src:'competicion',n:o||n,hoja:n,oficial:o||''}),salidas:o=>salidas(o),solDe:k=>solDe(k),hoy:()=>TK,repeticiones:(a,r,h)=>repeticiones(a,r,h),
  /* Peticiones al equipo (peticiones.js) */
  ir:t=>goTab(t),tab:()=>st.tab,abrir:id=>open(id),alCargar:f=>{AlCargar=f},torneosHoy:()=>LOADED?E.filter(e=>e.t==='torneo'&&!e.can&&e.a<=TK&&e.b>=TK).map(e=>({id:e.id,nombre:e.short||e.n,salida:salidaTxt(e)||'Salida por confirmar',oficina:oficinaTxt(e)})):[]};
 draw();start();
