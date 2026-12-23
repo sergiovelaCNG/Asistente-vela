@@ -15,7 +15,8 @@
 'use strict';
 /* ---------- tipos, modalidades y colores ---------- */
 const TSN={torneo:'Torneos',grupo:'Grupos',rest:'Restaurante',mant:'Mantenim.',otro:'Otros'};
-const T={torneo:{n:'Torneos de golf',c:'#1857ac',t:'#dfedff'},grupo:{n:'Grupos de extranjeros',c:'#076b72',t:'#d8f3f1'},rest:{n:'Restaurante',c:'#93500c',t:'#ffedcf'},mant:{n:'Mantenimiento',c:'#935c06',t:'#fff1ce'},otro:{n:'Otros eventos',c:'#664492',t:'#efe5ff'}};
+/* V16.4 colores por tipo (Sr. Vela 23/12): torneos azul, mantenimiento verde, restaurante amarillo, grupos terracota, otros gris pizarra. */
+const T={torneo:{n:'Torneos de golf',c:'#1857ac',t:'#dfedff'},grupo:{n:'Grupos de extranjeros',c:'#a8452a',t:'#fde4da'},rest:{n:'Restaurante',c:'#7f5c00',t:'#fff1b8'},mant:{n:'Mantenimiento',c:'#1b7337',t:'#daf2e1'},otro:{n:'Otros eventos',c:'#4a5a6d',t:'#e6ebf1'}};
 const TK0=Object.keys(T);
 const AP='Abierto · propio del CNG',AE='Abierto · de empresa externa',FE='Federativo',PV='Privado · cierra el campo',PO='Pool · entre amigos',IC='Interclubes',ES='Escuela',OT='Otros';
 const SC='Sin clasificar';const MOD=[AP,AE,FE,PV,PO,IC,ES,OT,SC];
@@ -1562,7 +1563,7 @@ async function saveAvRev(){const f=st.form,x=avPorClave(f.k),m=$('fMsg');if(!x){
 async function reabrir(k){if(!EDIT||!capA())return;await write(sb=>sb.rpc('cal_aviso_reabrir',{p_clave:k}),'Aviso reabierto.');draw()}
 
 /* Para el banco de pruebas: funciones puras, sin datos. */
-window.CNGEventos={VERSION:'4.2.0',capacidad:x=>capacidad(x),corto:(n,o)=>corto({src:'competicion',n:o||n,hoja:n,oficial:o||''}),salidas:o=>salidas(o),solDe:k=>solDe(k),hoy:()=>TK,repeticiones:(a,r,h)=>repeticiones(a,r,h),
+window.CNGEventos={VERSION:'4.2.1',capacidad:x=>capacidad(x),corto:(n,o)=>corto({src:'competicion',n:o||n,hoja:n,oficial:o||''}),salidas:o=>salidas(o),solDe:k=>solDe(k),hoy:()=>TK,repeticiones:(a,r,h)=>repeticiones(a,r,h),
  /* Peticiones al equipo (peticiones.js) */
  ir:t=>goTab(t),tab:()=>st.tab,abrir:id=>open(id),alCargar:f=>{AlCargar=f},torneosHoy:()=>LOADED?E.filter(e=>e.t==='torneo'&&!e.can&&e.a<=TK&&e.b>=TK).map(e=>({id:e.id,nombre:e.short||e.n,salida:salidaTxt(e)||'Salida por confirmar',oficina:oficinaTxt(e)})):[]};
 draw();start();
