@@ -1274,7 +1274,7 @@
   function applyTab() {
     if (state.tab === 'pClientes') state.tab = 'pCorreo'; // V12 (P198): Clientes vive dentro de Correo («Clientes y equipo»)
     const cur = state.tab || 'pInicio';
-    ['pInicio', 'pTuyo', 'pCorreo', 'pCentro', 'pClientes', 'pReuniones', 'pTorneos', 'pAuditoria', 'pPeticiones'].forEach((t) => { const el = document.getElementById(t); if (el) el.hidden = t !== cur; }); // P211: + Auditoría
+    ['pInicio', 'pTuyo', 'pCorreo', 'pCentro', 'pClientes', 'pReuniones', 'pTorneos', 'pAuditoria', 'pPeticiones', 'pEquipo'].forEach((t) => { const el = document.getElementById(t); if (el) el.hidden = t !== cur; }); // P211: + Auditoría
     document.querySelectorAll('#dock [data-tab]').forEach((b) => { const on = state.view === 'cng' && b.dataset.tab === cur; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     const rp = document.getElementById('railPer'); if (rp) { rp.classList.toggle('on', state.view === 'personal'); if (state.view === 'personal') rp.setAttribute('aria-current', 'page'); else rp.removeAttribute('aria-current'); } // V9
   }

@@ -95,8 +95,8 @@
   const unidad = (o, k, f) => { const u = o && o[k]; return u && typeof u[f] === 'number' ? u[f] : null; };
 
   // ---------- estado de la vista ----------
-  const NAV = { home: 'Inicio', tasks: 'Asuntos', requests: 'Peticiones', mail: 'Correo', agenda: 'Agenda', field: 'Campo', staff: 'Fichajes', tournaments: 'Torneos', audit: 'Auditoría' };
-  const LEG = { home: 'pInicio', tasks: 'pTuyo', requests: 'pPeticiones', mail: 'pCorreo', agenda: 'pReuniones', field: 'pCentro', staff: 'pInicio', tournaments: 'pTorneos', audit: 'pAuditoria' };
+  const NAV = { home: 'Inicio', tasks: 'Asuntos', requests: 'Peticiones', mail: 'Correo', agenda: 'Agenda', field: 'Campo', staff: 'Fichajes', tournaments: 'Torneos', team: 'Equipo', audit: 'Auditoría' };
+  const LEG = { home: 'pInicio', tasks: 'pTuyo', requests: 'pPeticiones', mail: 'pCorreo', agenda: 'pReuniones', field: 'pCentro', staff: 'pInicio', tournaments: 'pTorneos', team: 'pEquipo', audit: 'pAuditoria' };
   const V = { page: 'home', dayKey: null, dept: 'all', stateKey: 'all', needle: '', unitFilter: 'all', trend: 'Golf', barIndex: null, agendaDate: null, edicion: null, seen: '' };
   try { const p = sessionStorage.getItem('dp13.page'); if (p && (NAV[p] || p === 'personal')) V.page = p; } catch (e) { /* */ }
   const ORDEN = ['field', 'tournaments', 'staff', 'mail', 'audit', 'sales'];
@@ -158,7 +158,7 @@
   // ---------- carril, cabecera y barra móvil ----------
   function nombre() { const g = ($('#greet') && $('#greet').textContent) || ''; const m = g.match(/,\s*([^\s,.!]+)/); return m ? m[1] : 'Sergio'; }
   function counts() {
-    return { requests: (window.DPPET || {}).pendientes || 0, tasks: prioridades().length, mail: correo().mios, staff: (() => { const m = teamModel('hoy'); return m && m.read ? totals(m.items).alerts : 0; })(), audit: auditoria().pend || 0 };
+    return { requests: (window.DPPET || {}).pendientes || 0, team: (window.DPEQUIPO || {}).pendientes || 0, tasks: prioridades().length, mail: correo().mios, staff: (() => { const m = teamModel('hoy'); return m && m.read ? totals(m.items).alerts : 0; })(), audit: auditoria().pend || 0 };
   }
   function navbtn(k, c) {
     const n = c[k]; const act = V.page === k;
@@ -169,7 +169,7 @@
     rail.innerHTML = K('<aside aria-label="Barra lateral"><div class="brand row">' + seal + '<div><b>Despacho</b><small>Dirección Deportiva</small></div></div>' +
       btn('search', icon('search', 18) + '<span>Buscar</span><kbd>Ctrl K</kbd>', 'searchbtn', 'Buscar en Despacho') +
       '<nav aria-label="Principal"><div class="group">Mi despacho</div>' + ['home', 'tasks', 'requests', 'mail', 'agenda'].map((k) => navbtn(k, c)).join('') +
-      '<div class="group">Gestión del CNG</div>' + ['field', 'staff', 'tournaments', 'audit'].map((k) => navbtn(k, c)).join('') + '</nav><div class="grow"></div>' +
+      '<div class="group">Gestión del CNG</div>' + ['field', 'staff', 'tournaments', 'team', 'audit'].map((k) => navbtn(k, c)).join('') + '</nav><div class="grow"></div>' +
       btn('personal', icon('user') + '<span class="navtxt">Personal</span>', 'navbtn ' + (V.page === 'personal' ? 'active' : ''), 'Personal') +
       btn('prefs', icon('settings') + '<span class="navtxt">Ajustes</span>', 'navbtn', 'Ajustes') +
       btn('profile', '<span class="avatar">' + esc(nm.slice(0, 1).toUpperCase()) + 'V</span><div class="grow"><b>' + esc(nm) + ' Vela</b><small>Dirección Deportiva</small></div>' + icon('switch', 16), 'account row', 'Perfil y acceso') + '</aside>');
@@ -333,6 +333,7 @@
     const inc = S.items.filter((it) => D.open(it) && D.isInc(it)); if (inc.length) L.push(['legacy:pCentro:dInc', 'alert', 'red', cantidad(inc.length, 'incidencia abierta', 'incidencias abiertas'), inc[0].titulo || '']);
     const al = (Array.isArray(S.vig) ? S.vig : []).filter((r) => r.activa && r.en_alerta); if (al.length) L.push(['legacy:pCentro:dVig', 'eye', 'red', cantidad(al.length, 'regla en alerta', 'reglas en alerta'), al[0].titulo || '']);
     const t = proximoTorneo(); if (t.ok && t.decisiones) L.push(['go:tournaments', 'tournaments', 'amber', cantidad(t.decisiones, 'decisión de torneos', 'decisiones de torneos'), 'Agente de Torneos']);
+    const ne = (window.DPEQUIPO || {}).pendientes; if (ne) L.push(['go:team', 'team', 'amber', cantidad(ne, 'necesidad del equipo por responder', 'necesidades del equipo por responder'), 'Equipo']);
     return L;
   }
   const firmaAvisos = () => avisos().map((x) => x[0] + x[3]).join('|');
@@ -733,7 +734,7 @@
     panel('Mi perfil', '<div class="row"><span class="avatar" style="width:60px;height:60px;font-size:20px">' + esc(nm.slice(0, 1)) + 'V</span><div><h2>' + esc(nm) + ' Vela</h2><small>Dirección Deportiva · Centro Nacional de Golf</small></div></div><div>' +
       row('go:home', 'home', 'blue', 'Despacho', 'Centro Nacional de Golf') + row('personal', 'user', 'violet', 'Personal', 'Libreta y asuntos separados del CNG') + row('prefs', 'settings', 'gray', 'Ajustes') + row('logout', 'out', 'gray', 'Cerrar sesión') + '</div>');
   }
-  function morePanel() { panel('Más', '<div>' + ['requests', 'agenda', 'field', 'staff', 'tournaments', 'audit'].map((k) => row('go:' + k, k, 'blue', NAV[k])).join('') + row('personal', 'user', 'violet', 'Personal') + row('profile', 'user', 'violet', 'Mi perfil y acceso') + row('prefs', 'settings', 'gray', 'Ajustes') + '</div>'); }
+  function morePanel() { panel('Más', '<div>' + ['requests', 'agenda', 'field', 'staff', 'tournaments', 'team', 'audit'].map((k) => row('go:' + k, k, 'blue', NAV[k], k === 'team' && counts().team ? cantidad(counts().team, 'necesidad espera su respuesta', 'necesidades esperan su respuesta') : '')).join('') + row('personal', 'user', 'violet', 'Personal') + row('profile', 'user', 'violet', 'Mi perfil y acceso') + row('prefs', 'settings', 'gray', 'Ajustes') + '</div>'); }
   function eventPanel(id) {
     const e = (S.events || []).find((x) => String(x.id) === String(id)); if (!e) return;
     const d = new Date(e.inicio).toLocaleDateString('en-CA', { timeZone: TZ });
@@ -943,7 +944,7 @@
     else requestAnimationFrame(() => { const el = document.getElementById(target); if (el) el.scrollIntoView({ block: 'start' }); });
   }
   // Las secciones conservadas pueden cambiar de pestaña por su cuenta (enlaces internos): se sigue su estado.
-  const LEG2V = { pPeticiones: 'requests', pTuyo: 'tasks', pCorreo: 'mail', pClientes: 'mail', pReuniones: 'agenda', pCentro: 'field', pTorneos: 'tournaments', pAuditoria: 'audit' };
+  const LEG2V = { pPeticiones: 'requests', pTuyo: 'tasks', pCorreo: 'mail', pClientes: 'mail', pReuniones: 'agenda', pCentro: 'field', pTorneos: 'tournaments', pEquipo: 'team', pAuditoria: 'audit' };
   function seguirLegacy() {
     if (V.page === 'personal') { if ($('#per') && $('#per').hidden) { V.page = 'home'; render(); } return; }
     const vis = Object.keys(LEG2V).find((id) => { const el = document.getElementById(id); return el && !el.hidden && !$('#cng').hidden; });
@@ -1032,6 +1033,7 @@
   new MutationObserver(arrancar).observe($('#appView'), { attributes: true, attributeFilter: ['hidden'] });
   const obs = new MutationObserver(() => { if (cont) seguirLegacy(); });
   ['pInicio', 'pTuyo', 'pCorreo', 'pCentro', 'pClientes', 'pReuniones', 'pTorneos', 'per', 'cng'].forEach((id) => { const el = document.getElementById(id); if (el) obs.observe(el, { attributes: true, attributeFilter: ['hidden'] }); });
+  { const pe = $('#pEquipo'); if (pe) obs.observe(pe, { attributes: true, attributeFilter: ['hidden'] }); }
   { const pp = $('#pPeticiones'); if (pp) obs.observe(pp, { attributes: true, attributeFilter: ['hidden'] }); }
   window.addEventListener('pet-cuenta', () => { if (cont) { pintado = ''; render(true); } });
   setTimeout(() => { const a = $('#pAuditoria'); if (a) obs.observe(a, { attributes: true, attributeFilter: ['hidden'] }); }, 0);

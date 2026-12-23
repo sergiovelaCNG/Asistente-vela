@@ -1,0 +1,6 @@
+/* despacho-equipo 1.0.0: marco de la plataforma del equipo dentro de Despacho */
+#equipoFrame { display: block; width: 100%; height: calc(100dvh - 170px); min-height: 520px; border: 0; border-radius: 16px; background: #f3f6f9; margin-bottom: 18px; }
+html.v13on #pEquipo .ev-bar { margin: 4px 0 10px; font-size: 13px; color: var(--muted); }
+html.v13on #pEquipo .ev-bar a, html.v13on #pEquipo .ev-bar button { border: 1px solid var(--line); background: var(--card); color: var(--ink); opacity: 1; padding: 6px 13px; }
+html.v13on #equipoFrame { height: calc(100dvh - 160px); border-radius: 22px; box-shadow: var(--shadow); }
+@media (max-width: 760px) { html.v13on #pEquipo .ev-bar { margin: 0 0 8px; } html.v13on #equipoFrame { height: calc(100dvh - 230px); min-height: 440px; border-radius: 18px; } }

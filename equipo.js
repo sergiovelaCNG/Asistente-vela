@@ -1,11 +1,13 @@
-/* Plataforma del equipo CNG · 1.0.0 (24/12/2026)
+/* Plataforma del equipo CNG · 1.1.0 (24/12/2026): también va dentro de Despacho (equipo.html?en=despacho), solo con las secciones nuevas.
    Calendario, Peticiones, Avisos, Planificación, Finanzas e Informes son las pantallas de calendario.html, sin cambios, dentro de un marco.
    Lo que cada persona ve y puede cambiar lo decide la base de datos con su cuenta (funciones eq_*): aquí solo se pinta lo que llega.
    No hay claves ni datos en este fichero. Sin modelos de IA. */
 (function () {
 'use strict';
 let arriba = false; try { arriba = window.top === window.self; } catch (e) { arriba = false; }
-if (!arriba) { document.body.textContent = 'Abra la plataforma en su propia página.'; return; }
+let enD = false; try { enD = !arriba && new URLSearchParams(window.location.search).get('en') === 'despacho' && window.parent === window.top && window.parent.location.origin === window.location.origin; } catch (e) { enD = false; }
+if (enD) document.body.classList.add('en-despacho');
+if (!arriba && !enD) { document.body.textContent = 'Abra la plataforma en su propia página.'; return; }
 const $ = (s) => document.querySelector(s), esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt() + ';');
 const O = window.location.origin, marco = $('#marco');
 
@@ -37,21 +39,23 @@ const llano = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\
 
 // ---------- Estado ----------
 let D = null, L = null, AG = [], tabs = [], nAv = '', datos = false, correo = '', dentro = null, sinInstalar = false, fallo = '';
-const nuevo = () => ({ v: 'hoy', fm: 'todas', qc: '', qd: '', fd: '', sem: 0, pz: { n: 'Iniciación', d: '', f: '' } });
+const INI = enD ? 'necesidades' : 'hoy';
+const nuevo = () => ({ v: INI, fm: 'todas', qc: '', qd: '', fd: '', sem: 0, pz: { n: 'Iniciación', d: '', f: '' } });
 let S = nuevo(), quiere = V[location.hash.slice(1)] ? location.hash.slice(1) : null, tt, turno = 0, ocupado = false, leido = 0;
 const api = () => marco.contentWindow.CNGCalendarioCompartido.sb, alMarco = (m) => marco.contentWindow.postMessage(m, O);
 const permiso = (s) => (D && D.permisos && D.permisos[s]) || 0, rol = () => (D && D.rol) || '';
-const puede = (v) => v === 'hoy' ? 1 : REAL[v] ? +tabs.includes(REAL[v]) : permiso(v), vistas = () => Object.keys(V).filter(puede);
+const puede = (v) => enD && (v === 'hoy' || REAL[v]) ? 0 : v === 'hoy' ? 1 : REAL[v] ? +tabs.includes(REAL[v]) : permiso(v), vistas = () => Object.keys(V).filter(puede);
 const interno = () => /@(cngolf\.es|centronacionalgolf\.com)$/i.test(correo);
 
 // ---------- Datos ----------
 const TXT = { 42501: 'Su cuenta no tiene permiso para hacer esto.', 23514: 'Revise los datos: falta algo o es demasiado largo.', 23502: 'Falta un dato obligatorio.' };
 async function pide(f, a) { try { const r = await api().rpc(f, a); return r.error ? { mal: r.error.code === '22023' ? r.error.message : TXT[r.error.code] || 'No se ha podido guardar. Compruebe la conexión e inténtelo de nuevo.', cod: r.error.code } : { d: r.data }; } catch (e) { return { mal: 'Sin conexión. Inténtelo de nuevo.' }; } }
 async function leer() {
-  const n = ++turno, [a, b] = await Promise.all([pide('eq_leer'), tabs.includes('pet') ? pide('pet_leer') : { d: null }]); if (n !== turno || !dentro) return;
+  const n = ++turno, [a, b] = await Promise.all([pide('eq_leer'), tabs.includes('pet') && !enD ? pide('pet_leer') : { d: null }]); if (n !== turno || !dentro) return;
   leido = Date.now(); K = hoyMadrid(); HOY = fecha(K);
   if (a.d) { D = a.d; sinInstalar = false; fallo = ''; } else if (a.cod === 'PGRST202') sinInstalar = true; else fallo = a.cod === '42501' ? 'Su cuenta no tiene acceso a las listas del equipo.' : 'No se han podido leer las listas. Se intentará de nuevo en un minuto.';
   if (b.d) L = b.d.peticiones || [];
+  if (enD && a.d) window.parent.postMessage({ eq: 'cuenta', n: necP().length }, O);
   document.body.classList.remove('espera'); agenda(); if (!$('#dlg').open) pinta(true);
 }
 const agenda = () => { try { AG = marco.contentWindow.CNGEventos.agenda() || []; } catch (e) { AG = []; } };
@@ -161,7 +165,7 @@ const fichar = () => `<a class="fichar" href="https://eu.golfmanager.com/cng/emp
 /* suave = refresco de datos: no toca lo que se está escribiendo */
 function pinta(suave) {
   if (quiere && puede(quiere)) { S.v = quiere; quiere = null; }
-  if (!puede(S.v)) { if (REAL[S.v]) quiere = S.v; S.v = 'hoy'; }
+  if (!puede(S.v)) { if (REAL[S.v] && !enD) quiere = S.v; S.v = INI; }
   const n = petMias().length, nN = rol() === 'dir' ? necP().length : 0, bt = (v) => `<button data-a="ir" data-v="${v}" ${S.v === v ? 'aria-current="page"' : ''}>${ico(v)}<span>${V[v]}</span>${v === 'peticiones' && n ? `<b>${n}</b>` : v === 'necesidades' && nN ? `<b>${nN}</b>` : v === 'avisos' && +nAv ? `<b>${esc(nAv)}</b>` : ''}</button>`, vs = vistas();
   const foco = document.activeElement, sel = foco && foco.id && $('#main').contains(foco) ? [foco.id, foco.selectionStart] : null;
   $('#nav').innerHTML = vs.map(bt).join('');
@@ -169,7 +173,7 @@ function pinta(suave) {
   $('#movil').innerHTML = mv.map(bt).join('') + (interno() ? fichar() : '') + `<button data-a="mas" ${otras.includes(S.v) ? 'aria-current="page"' : ''}>${ico('mas')}<span>Más</span></button>`;
   $('#quien').textContent = D ? [D.nombre, D.area].filter(Boolean).join(' · ') : '';
   const rv = REAL[S.v]; $('#app').classList.toggle('real', !!rv);
-  if (rv) { if (!suave) alMarco({ ir: rv }); } else { $('#main').innerHTML = vis[S.v](); if (sel) { const c = document.getElementById(sel[0]); if (c) { c.focus({ preventScroll: true }); if (c.type === 'search') c.setSelectionRange(sel[1], sel[1]); } } }
+  if (rv) { if (!suave) alMarco({ ir: rv }); } else { $('#main').innerHTML = enD && !D ? `<p class="vacio">${sinInstalar ? 'Las listas del equipo todavía no están activadas.' : esc(fallo || 'Abriendo…')}</p>` : vis[S.v](); if (sel) { const c = document.getElementById(sel[0]); if (c) { c.focus({ preventScroll: true }); if (c.type === 'search') c.setSelectionRange(sel[1], sel[1]); } } }
   $('#pieb').innerHTML = (interno() ? fichar() : '') + `<nav aria-label="Cuenta">${datos ? `<button data-a="datos">${ico('datos')}<span>Datos</span></button>` : ''}<button data-a="cuenta">${ico('clientes')}<span>Mi cuenta</span></button></nav>`;
   document.title = V[S.v] + ' · Equipo CNG'; if (!quiere && location.hash.slice(1) !== S.v) history.replaceState(null, '', '#' + S.v);
 }

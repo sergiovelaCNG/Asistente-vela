@@ -1,4 +1,4 @@
-/* Plataforma del equipo CNG · 1.0.0 (24/12/2026) */
+/* Plataforma del equipo CNG · 1.1.0 (24/12/2026) */
 @font-face{font-family:Inter;src:url(fonts/inter-100-500.woff) format("woff");font-weight:100 500}
 @font-face{font-family:Inter;src:url(fonts/inter-501-900.woff) format("woff");font-weight:501 900}
 :root{color-scheme:light;--navy:#102d47;--ink:#142e49;--sub:#52687d;--bg:#f3f6f9;--paper:#fff;--line:#dfe6ec;--acc:#00695a;--accs:#e2f1ed;--mal:#a83a1c;--mals:#fbe9e3;--ama:#7a5600;--amas:#fdf1cf;--azul:#1550a8;--azuls:#e3edfb}
@@ -116,3 +116,10 @@ body.acceso #app{grid-template-columns:minmax(0,1fr)}body.acceso aside,body.acce
 .bolsa .not{margin-top:6px;font-style:italic}.gran{width:100%;border-radius:12px;display:block;margin-top:14px}
 .aviso.fijo{margin-bottom:18px}
 @media(max-width:1080px){.labf .x{min-width:44px}.lab{min-height:44px}}
+
+/* dentro de Despacho: sin menú propio, con las secciones arriba */
+.en-despacho #app{display:flex;flex-direction:column}.en-despacho aside{display:block;background:var(--paper);border-bottom:1px solid var(--line);padding:8px 12px;overflow:visible;flex:none}
+.en-despacho .marca,.en-despacho #pieb,.en-despacho #movil,.en-despacho #cuerpo>header{display:none!important}
+.en-despacho #nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:thin}.en-despacho #nav button{width:auto;flex:none;color:var(--sub);min-height:44px;gap:8px;padding:0 13px}.en-despacho #nav button:hover{background:var(--bg);color:var(--ink)}.en-despacho #nav button[aria-current]{background:var(--navy);color:#fff}.en-despacho #nav b{margin-left:2px}
+.en-despacho #cuerpo{flex:1}.en-despacho main{padding-top:22px}.en-despacho.acceso aside{display:none}
+@media(max-width:860px){.en-despacho #toast{bottom:16px}.en-despacho main{padding:18px 14px 32px}}
