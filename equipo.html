@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://ykflueekyeqprolrblap.supabase.co; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>Equipo CNG · Centro Nacional de Golf</title>
+<meta name="equipo-version" content="1.0.0">
+<meta name="theme-color" content="#102d47">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="equipo.css">
+</head>
+<body class="espera">
+<div id="app">
+  <aside>
+    <div class="marca"><img src="escudo-blanco.png" alt="" width="34" height="34"><span>Centro Nacional de Golf</span></div>
+    <nav id="nav" aria-label="Secciones"></nav>
+    <div id="pieb"></div>
+  </aside>
+  <div id="cuerpo">
+    <header>
+      <div class="busca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg><input id="q" type="search" placeholder="Buscar" aria-label="Buscar en todas sus secciones" autocomplete="off"><div id="res" hidden></div></div>
+      <span id="quien"></span>
+    </header>
+    <main id="main" tabindex="-1"><p class="vacio">Abriendo…</p></main>
+    <iframe id="marco" title="Calendario y peticiones" src="calendario.html?en=equipo"></iframe>
+  </div>
+</div>
+<nav id="movil" aria-label="Secciones"></nav>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="equipo.js"></script>
+</body>
+</html>

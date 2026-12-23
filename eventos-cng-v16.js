@@ -164,7 +164,7 @@ async function load(){const api=window.CNGCalendarioCompartido;if(!api||!api.sb|
   CAP=cp||{};REV=new Map((rv||[]).filter(r=>r&&r.clave).map(r=>[r.clave,r]));CHG=new Map();(Array.isArray(c.cambios)?c.cambios:[]).forEach(x=>{if(!x||!x.competicion_id)return;const L=CHG.get(x.competicion_id)||[];L.push(x);CHG.set(x.competicion_id,L)});CHG.forEach(L=>L.sort((p,q)=>String(q.at).localeCompare(String(p.at))));ROL=d.rol;ECO=d.economia===true&&(ROL==='direccion'||ROL==='finanzas');permisosDe();E=build(c,d);GDG=c.golfdirecto&&typeof c.golfdirecto==='object'?c.golfdirecto:null;ISS=new Map();AV=null;LOADED=new Date();
   YEARS=[...new Set(E.map(e=>+e.a.slice(0,4)).concat([now.getFullYear()]))].sort()}
  catch(err){LOADERR=err&&err.message?err.message:'No se ha podido leer el calendario.'}
- BUSY=false;document.body.classList.toggle('eco',ECO);document.body.classList.toggle('edit',EDIT);if((!ECO&&(st.tab==='fin'||st.tab==='inf'))||(!ECO&&!EDIT&&(st.tab==='av'||st.tab==='pl'))){st.tab='cal';history.replaceState(null,'','#'+st.v)}draw()}
+ BUSY=false;document.body.classList.toggle('eco',ECO);document.body.classList.toggle('edit',EDIT);document.body.classList.toggle('plan',PT.includes('grupo'));if((!ECO&&(st.tab==='fin'||st.tab==='inf'))||(!ECO&&!EDIT&&(st.tab==='av'||st.tab==='pl'))){st.tab='cal';history.replaceState(null,'','#'+st.v)}draw()}
 const ym=e=>e.a.slice(0,7);
 const VIEWS=['ano','mes','semana','dia','agenda','plan'];
 let st={tab:'cal',v:'mes',sd:TK,focus:null,est:'',y:now.getFullYear(),m:now.getMonth(),on:Object.fromEntries(TK0.map(k=>[k,true])),q:'',pub:'',mod:'',resp:'',esp:'',colMod:false,sel:null,ft:'res',day:null,form:null,rt:'actividad',rtm:'',rm:now.getMonth(),ry:now.getFullYear(),iq:'',io:'fecha',fut:false,fpop:false,xpop:false,gpop:false,avn:'',avh:'30',avt:'',avc:'',pl:{jug:'',pp:'4',iv:'10',modo:'1',h1:'08:30',dur:'270',hoyos:'18',dobles:false,fecha:''},fl:{desde:'',hasta:'',dias:[5,6],nec:'campo',h1:'08:00',h2:'14:00'}};
@@ -1577,8 +1577,10 @@ async function saveAvRev(){const f=st.form,x=avPorClave(f.k),m=$('fMsg');if(!x){
 async function reabrir(k){if(!DIR||!capA())return;await write(sb=>sb.rpc('cal_aviso_reabrir',{p_clave:k}),'Aviso reabierto.');draw()}
 
 /* Para el banco de pruebas: funciones puras, sin datos. */
-window.CNGEventos={VERSION:'4.3.1',capacidad:x=>capacidad(x),corto:(n,o)=>corto({src:'competicion',n:o||n,hoja:n,oficial:o||''}),salidas:o=>salidas(o),solDe:k=>solDe(k),hoy:()=>TK,repeticiones:(a,r,h)=>repeticiones(a,r,h),
+window.CNGEventos={VERSION:'4.3.2',capacidad:x=>capacidad(x),corto:(n,o)=>corto({src:'competicion',n:o||n,hoja:n,oficial:o||''}),salidas:o=>salidas(o),solDe:k=>solDe(k),hoy:()=>TK,repeticiones:(a,r,h)=>repeticiones(a,r,h),
  /* Peticiones al equipo (peticiones.js) */
+ /* Para la portada de equipo.html: lo mismo que pinta el calendario, sin volver a leerlo */
+ agenda:()=>LOADED?E.filter(e=>!e.can&&!e.hist).map(e=>({f:e.a,ff:e.b,n:e.short||e.n,h:String(((e.fe||{}).salida||{}).hora||e.h||'').slice(0,5),tipo:{rest:'restaurante',mant:'mantenimiento'}[e.t]||e.t})):null,
  ir:t=>goTab(t),tab:()=>st.tab,abrir:id=>open(id),alCargar:f=>{AlCargar=f},torneosHoy:()=>LOADED?E.filter(e=>e.t==='torneo'&&!e.can&&e.a<=TK&&e.b>=TK).map(e=>({id:e.id,nombre:e.short||e.n,salida:salidaTxt(e)||'Salida por confirmar',oficina:oficinaTxt(e)})):[]};
 draw();start();
 

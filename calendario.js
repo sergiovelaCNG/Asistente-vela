@@ -1,4 +1,5 @@
-/* Calendario de competiciones compartible del CNG · calendario 1.2.0 (V14.1 · CAL-GOOGLE, 21/12/2026; 1.1.0 en V12.10; 1.0.0 en V12.9.2).
+/* Calendario de competiciones compartible del CNG · calendario 1.3.0 (23/12/2026: puede ir dentro de equipo.html, con la misma sesión).
+   1.2.0 (V14.1 · CAL-GOOGLE, 21/12/2026; 1.1.0 en V12.10; 1.0.0 en V12.9.2).
    1.2.0: «Entrar con Google» (flujo PKCE de Supabase). Solo cuentas del CNG: lo impiden la pantalla de Google de tipo Interno
    y el gancho hook_antes_alta de Supabase; qué ve cada uno lo sigue decidiendo cal_rol (dominio = lectura; cifras solo por lista).
    Página aparte de Despacho, solo lectura. Sesión propia (no comparte la de Despacho en este navegador).
@@ -16,6 +17,10 @@
   if (framed && !sameTop) { document.body.textContent = 'Abre el calendario en su propia página.'; return; }
   const enDespacho = sameTop && new URLSearchParams(window.location.search).get('en') === 'despacho';
   if (enDespacho) document.body.classList.add('en-despacho');
+  /* 1.3.0: dentro de la plataforma del equipo (equipo.html). La sesión es la de siempre del calendario. */
+  const enEquipo = sameTop && new URLSearchParams(window.location.search).get('en') === 'equipo';
+  if (enEquipo) document.body.classList.add('en-equipo');
+  const vieneDelEquipo = () => { try { return !framed && window.sessionStorage.getItem('cng-equipo') === '1'; } catch (e) { return false; } };
   /* 1.2.0: fuera de Despacho la página recoge la vuelta de Google (?code=…, PKCE). Dentro de Despacho no cambia nada. */
   const vuelta = new URLSearchParams(window.location.search), vueltaHash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
   const errVuelta = vuelta.get('error_description') || vueltaHash.get('error_description') || vuelta.get('error') || vueltaHash.get('error');
@@ -32,6 +37,7 @@
   window.CNGCalendarioCompartido = { sb, signedIn: () => !!session };
   function show() {
     const inside = !!session;
+    if (inside && vieneDelEquipo()) { window.sessionStorage.removeItem('cng-equipo'); window.location.replace('equipo.html'); return; }
     $('ccLogin').hidden = inside;
     $('ccUserBox').hidden = !inside;
     $('cngLiveCalendar').hidden = !inside;
@@ -68,8 +74,9 @@
       gBtn.disabled = true; msg.textContent = 'Abriendo Google…';
       try {
         const destino = new URL('calendario.html', window.location.href).toString();
-        const r = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: destino, queryParams: { prompt: 'select_account' } } });
+        const r = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: destino, skipBrowserRedirect: enEquipo, queryParams: { prompt: 'select_account' } } });
         if (r.error) { msg.textContent = textoError(r.error.message); gBtn.disabled = false; }
+        else if (enEquipo) { window.sessionStorage.setItem('cng-equipo', '1'); window.top.location.href = r.data.url; } /* Google no se abre dentro de un marco */
       } catch (err) { msg.textContent = 'Sin conexión o servicio no disponible. Inténtalo de nuevo.'; gBtn.disabled = false; }
     });
   }

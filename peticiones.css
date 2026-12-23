@@ -64,7 +64,9 @@ body[data-tab=pet] .pet-cal{display:block}body[data-tab=pet] :is(.tools,#main,.n
 @media(min-width:820px){.pet-cal{padding:26px 32px 60px}}
 .top .tabs [data-tab=pet]{display:none}body.pet-ok .top .tabs [data-tab=pet]{display:block}
 body.in.v16:not(.eco):not(.en-despacho) .top .tabs{display:flex}
-body:not(.eco) .top .tabs :is([data-tab=av],[data-tab=pl]){display:none}
+body:not(.eco) .top .tabs :is([data-tab=av],[data-tab=pl]){display:none}body.plan:not(.eco) .top .tabs [data-tab=pl]{display:block}
+/* Dentro de la plataforma del equipo el menú lo pone equipo.html */
+body.en-equipo .top,body.en-equipo .cc-foot{display:none!important}body.en-equipo.v16{padding-bottom:0}
 .petfichar{display:none;align-items:center;justify-content:center;gap:7px;color:#fff;font-weight:600;font-size:15px;text-decoration:none;white-space:nowrap}
 .petfichar svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 body.in:not(.en-despacho) .petfichar.arriba{display:flex;min-height:40px;padding:0 15px;border:1px solid #ffffff55;border-radius:12px}
