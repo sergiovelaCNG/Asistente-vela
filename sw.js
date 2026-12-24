@@ -1,6 +1,6 @@
 // Despacho V7 · service worker. Guarda la carcasa completa (también la librería de Supabase y las tipografías, que ahora van en la
 // propia carpeta) para que la app abra sin cobertura. Los datos vienen de Supabase; el último estado lo guarda la propia app.
-const CACHE = 'despacho-v104'; // «Equipo» dentro de Despacho (24/12/2026): despacho-equipo.js/.css, equipo 1.1.0. Marcha atrás: caché v105.
+const CACHE = 'despacho-v106'; // Finanzas con gráficos (24/12/2026): eventos-cng-v16.js 4.4.0 y calendario-v16.css. Marcha atrás: caché v107. // «Equipo» dentro de Despacho (24/12/2026): despacho-equipo.js/.css, equipo 1.1.0. Marcha atrás: caché v105.
 // v102: plataforma del equipo 1.0.0.
 // v100: V16.5 (23/12/2026): permisos de edición por área.
 // v98: V16.4 (23/12/2026): colores por tipo (mantenimiento verde, restaurante amarillo, grupos terracota, otros gris) · eventos-cng-v16.js 4.2.1. Marcha atrás: caché v99.
