@@ -1,4 +1,5 @@
-/* Cancha, buggies y Aurora en el Inicio de Despacho · despacho-fuentes 1.1.0 (25/12/2026).
+/* Cancha, buggies y Aurora en el Inicio de Despacho · despacho-fuentes 1.1.1 (25/12/2026).
+   1.1.1: el Inicio de V13 pinta sus clases con el prefijo k- (función K de v13.js); la 1.1.0 buscaba «.desk5 > .status5» y no encontraba dónde ponerse.
    Añade una tarjeta bajo «El centro de un vistazo» con tres bloques: cancha (Toptracer), buggies (Pace) y Aurora (GolfPilot).
    Los datos están en la tabla panel_fuentes de Supabase y solo se leen con la sesión iniciada (RLS: Dirección). En la web
    pública NO hay ninguna cifra (la 1.0.0, que las llevaba en un fichero, no llegó a subirse). Hoy se cargan a mano; cada bloque
@@ -6,7 +7,7 @@
 (function () {
   'use strict';
   if (window.DPFUENTES) return;
-  var VERSION = '1.1.0', TABLA = 'panel_fuentes', DIAS_VIEJO = 10, TZ = 'Europe/Madrid';
+  var VERSION = '1.1.1', TABLA = 'panel_fuentes', DIAS_VIEJO = 10, TZ = 'Europe/Madrid';
   var ESTADOS = { real: 'Datos reales', pruebas: 'En pruebas', nd: 'No disponible' };
   var datos = null, fallo = false, pedido = false, pendiente = false, ocupado = false;
   var app = document.getElementById('appView');
@@ -41,13 +42,13 @@
   }
   function pinta() {
     pendiente = false;
-    var ref = document.querySelector('.desk5 > section.status5');
+    var ref = document.querySelector('.k-desk5 > section.k-status5');
     if (!ref || !dentro()) return;
     var s = document.getElementById('fuentes5');
-    var html = '<div class="line heading5"><h2>Cancha, buggies y Aurora</h2><span class="fz-carga">Carga manual</span></div>' + cuerpo();
+    var html = '<div class="k-line k-heading5"><h2>Cancha, buggies y Aurora</h2><span class="fz-carga">Carga manual</span></div>' + cuerpo();
     if (s && s.previousElementSibling === ref) { if (s.dataset.h !== String(html.length) + (datos ? 'd' : fallo ? 'f' : 'c')) { s.innerHTML = html; s.dataset.h = String(html.length) + (datos ? 'd' : fallo ? 'f' : 'c'); } return; }
     if (s) s.remove();
-    s = document.createElement('section'); s.id = 'fuentes5'; s.className = 'card fuentes5'; s.setAttribute('aria-label', 'Cancha, buggies y Aurora');
+    s = document.createElement('section'); s.id = 'fuentes5'; s.className = 'k-card fuentes5'; s.setAttribute('aria-label', 'Cancha, buggies y Aurora');
     s.innerHTML = html; s.dataset.h = String(html.length) + (datos ? 'd' : fallo ? 'f' : 'c');
     ref.after(s);
     if (!pedido) lee();

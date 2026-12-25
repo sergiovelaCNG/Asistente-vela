@@ -1,4 +1,4 @@
-/* despacho-fuentes 1.1.0 · tarjeta «Cancha, buggies y Aurora» del Inicio de Despacho. Usa los colores de v13. */
+/* despacho-fuentes 1.1.1 · tarjeta «Cancha, buggies y Aurora» del Inicio de Despacho. Usa los colores de v13. */
 .fuentes5{margin-top:16px}
 .fuentes5 .fz-carga{font-size:12px;font-weight:600;color:var(--muted,#5b6779);border:1px solid var(--line,#dfe5ee);border-radius:999px;padding:3px 10px}
 .fz-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
