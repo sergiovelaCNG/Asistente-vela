@@ -1,4 +1,4 @@
-/* Ajustes del Smart Panel 1.1.0 (26/12/2026). Usa la sesión de Despacho de este navegador; Supabase solo deja pasar a Dirección. */
+/* Ajustes del Smart Panel 1.1.1 (26/12/2026). Usa la sesión de Despacho de este navegador; Supabase solo deja pasar a Dirección. */
 (function () {
   'use strict';
   var $ = function (i) { return document.getElementById(i); }, F = [['to', 'Ventas totales, €'], ['gf', 'Green fees, €'], ['es', 'Escuela, €'], ['fi', 'Fitting, €'], ['se', 'Servicios, €'], ['ti', 'Tienda, €'], ['go', 'Gourmet, €']];
@@ -47,8 +47,23 @@
   envia('fa', function (b) { manda({ op: 'ajustes', mensaje: $('mensaje').value, desde: $('desde').value, hasta: $('hasta').value, segundos: +$('segundos').value }, 'Ajustes guardados. El televisor los recoge en unos minutos.', b); });
   envia('fc', function (b) { manda({ op: 'autorizar', codigo: $('codigo').value, nombre: $('nombre').value || 'Oficina' }, 'Televisor autorizado. Empezará en unos segundos.', b).then(function (ok) { if (ok) $('codigo').value = $('nombre').value = ''; }); });
   $('mes').addEventListener('change', objetivos);
-  $('ver').addEventListener('click', function (e) { if (!e.target.dataset.s) return; sel = +e.target.dataset.s; marca(); vista(); });
+  $('ver').addEventListener('click', function (e) { if (!e.target.dataset.s) return; sel = +e.target.dataset.s; marca(); vista(); if (giro) rota(true); });
   function marca() { [].forEach.call($('ver').children, function (b) { b.setAttribute('aria-pressed', +b.dataset.s === sel); }); } marca();
+  // Rotación y pantalla completa de la vista previa. Mientras rota, vuelve a leer los datos cada 5 minutos.
+  var giro = 0, lectura = 0, luz = null;
+  function va(n) { sel = (sel - 1 + n + 7) % 7 + 1; marca(); vista(); }
+  function rota(si) {
+    clearInterval(giro); clearInterval(lectura); giro = 0;
+    if (si) { giro = setInterval(function () { va(1); }, R.ajustes.segundos * 1000); lectura = setInterval(function () { manda({ op: 'leer' }); }, 300000); }
+    $('rotar').setAttribute('aria-pressed', !!si); $('rotar').textContent = si ? 'Parar la rotación' : 'Rotar pantallas';
+  }
+  $('rotar').addEventListener('click', function () { rota(!giro); });
+  $('completa').addEventListener('click', function () {
+    if (!$('tv').requestFullscreen) { di('Este navegador no permite la pantalla completa. Pruebe con Chrome o Edge en un ordenador.', true); return; }
+    $('tv').requestFullscreen().then(function () { if (!giro) rota(true); if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (l) { luz = l; }).catch(function () {}); }).catch(function () { di('No se ha podido abrir la pantalla completa. Inténtelo de nuevo.', true); });
+  });
+  document.addEventListener('fullscreenchange', function () { if (document.fullscreenElement) return; rota(false); if (luz) { luz.release(); luz = null; } });
+  document.addEventListener('keydown', function (e) { if (document.fullscreenElement && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) va(e.key === 'ArrowRight' ? 1 : -1); });
   sb.auth.getSession().then(function (r) {
     if (!r.data || !r.data.session) { di('Entre primero en Despacho en este navegador y vuelva a abrir esta página.', true); return; }
     manda({ op: 'leer' }).then(function (ok) { if (!ok) return; $('app').hidden = false; meses(); objetivos(); ajustes(); vista(); });
