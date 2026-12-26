@@ -16,13 +16,14 @@
   <p id="est" role="status">Abriendo…</p>
   <div id="app" hidden>
     <div id="tv"><iframe id="marco" title="Vista previa de la pantalla" src="pantalla.html?vista=1"></iframe></div>
-    <div class="fila" id="ver"><button data-s="1">El mes</button><button data-s="2">El club</button><button data-s="3">Unidades</button><button data-s="4">Próximos días</button><button data-s="5">Alquileres y Gourmet</button><button data-s="6">Campo y torneos</button></div>
+    <div class="fila" id="ver"><button data-s="1">El mes</button><button data-s="2">El club</button><button data-s="3">Unidades</button><button data-s="4">Próximos días</button><button data-s="5">Alquileres y Gourmet</button><button data-s="6">Campo y torneos</button><button data-s="7">Cancha, buggies y Aurora</button></div>
+    <div class="fila modos"><button id="oscuro" type="button">Versión oscura</button><button id="visitas" type="button">Modo visitas: porcentajes, sin importes</button><p>Se aplican al momento en la vista previa y, en unos minutos, en el televisor.</p></div>
     <div class="dos">
       <form id="fo"><h2>Objetivos</h2><p>Deje en blanco lo que no tenga objetivo. El total cuenta las ventas sin IVA; las unidades, con IVA. En la pantalla no salen estos importes.</p>
         <label>Mes<select id="mes"></select></label><div class="g" id="obj"></div><button class="pri">Guardar objetivos</button></form>
       <form id="fa"><h2>Pantalla</h2><label>Mensaje<input id="mensaje" maxlength="70"></label>
         <div class="g"><label>Se enciende<input id="desde" type="time" required></label><label>Pasa a modo noche<input id="hasta" type="time" required></label><label>Segundos por pantalla<input id="segundos" type="number" min="10" max="300" required></label></div>
-        <label class="ch"><input id="oscuro" type="checkbox">Versión oscura</label><label class="ch"><input id="visitas" type="checkbox">Modo visitas: porcentajes en lugar de importes</label><button class="pri">Guardar ajustes</button></form>
+        <button class="pri">Guardar ajustes</button></form>
       <form id="fc"><h2>Autorizar un televisor</h2><p>Abra en el televisor <b id="dir"></b> y escriba aquí el código que salga.</p><div class="g"><label>Código<input id="codigo" maxlength="6" autocomplete="off" autocapitalize="characters" required></label><label>Nombre<input id="nombre" maxlength="40" placeholder="Oficina"></label></div><button class="pri">Autorizar</button></form>
       <section><h2>Televisores autorizados</h2><ul id="acc"></ul></section>
     </div>

@@ -1,4 +1,4 @@
-/* Ajustes del Smart Panel 1.0.0 (26/12/2026). Usa la sesión de Despacho de este navegador; Supabase solo deja pasar a Dirección. */
+/* Ajustes del Smart Panel 1.1.0 (26/12/2026). Usa la sesión de Despacho de este navegador; Supabase solo deja pasar a Dirección. */
 (function () {
   'use strict';
   var $ = function (i) { return document.getElementById(i); }, F = [['to', 'Ventas totales, €'], ['gf', 'Green fees, €'], ['es', 'Escuela, €'], ['fi', 'Fitting, €'], ['se', 'Servicios, €'], ['ti', 'Tienda, €'], ['go', 'Gourmet, €']];
@@ -30,19 +30,21 @@
       li.appendChild(t); li.appendChild(b); u.appendChild(li);
     });
   }
-  function ajustes() { var a = R.ajustes; $('mensaje').value = a.mensaje; $('desde').value = a.desde.slice(0, 5); $('hasta').value = a.hasta.slice(0, 5); $('segundos').value = a.segundos; $('oscuro').checked = a.oscuro; $('visitas').checked = a.visitas; }
+  function ajustes() { var a = R.ajustes; $('mensaje').value = a.mensaje; $('desde').value = a.desde.slice(0, 5); $('hasta').value = a.hasta.slice(0, 5); $('segundos').value = a.segundos; }
+  function modos() { ['oscuro', 'visitas'].forEach(function (k) { $(k).setAttribute('aria-pressed', !!R.ajustes[k]); }); }
+  ['oscuro', 'visitas'].forEach(function (k) { $(k).addEventListener('click', function () { var p = { op: 'ajustes' }; p[k] = !R.ajustes[k]; manda(p, (k === 'oscuro' ? 'Versión oscura' : 'Modo visitas') + (p[k] ? ' activado.' : ' desactivado.').replace('activado', k === 'oscuro' ? 'activada' : 'activado'), $(k)); }); });
   function manda(p, bien, boton) {
     if (boton) boton.disabled = true;
     return sb.rpc('panel_direccion', { p: p }).then(function (r) {
       if (boton) boton.disabled = false;
       if (r.error) { di(r.error.code === '42501' ? 'Esta cuenta no puede cambiar los ajustes del panel.' : 'No se ha podido completar. Inténtelo de nuevo.', true); return false; }
       if (!r.data.ok) { di('Ese código no vale o ha caducado. Escriba el que se ve ahora en el televisor.', true); return false; }
-      R = r.data; di(bien || ''); accesos(); vista(); return true;
+      R = r.data; di(bien || ''); accesos(); modos(); vista(); return true;
     }, function () { if (boton) boton.disabled = false; di('No hay conexión. Inténtelo de nuevo.', true); return false; });
   }
   function envia(id, f) { $(id).addEventListener('submit', function (e) { e.preventDefault(); f(e.target.querySelector('.pri')); }); }
   envia('fo', function (b) { var d = {}; F.forEach(function (f) { var v = $('o-' + f[0]).value.replace(/\D/g, ''); if (v) d[f[0]] = +v; }); manda({ op: 'objetivos', mes: $('mes').value, datos: d }, 'Objetivos de ' + $('mes').selectedOptions[0].textContent + ' guardados.', b); });
-  envia('fa', function (b) { manda({ op: 'ajustes', mensaje: $('mensaje').value, desde: $('desde').value, hasta: $('hasta').value, segundos: +$('segundos').value, oscuro: $('oscuro').checked, visitas: $('visitas').checked }, 'Ajustes guardados. El televisor los recoge en unos minutos.', b); });
+  envia('fa', function (b) { manda({ op: 'ajustes', mensaje: $('mensaje').value, desde: $('desde').value, hasta: $('hasta').value, segundos: +$('segundos').value }, 'Ajustes guardados. El televisor los recoge en unos minutos.', b); });
   envia('fc', function (b) { manda({ op: 'autorizar', codigo: $('codigo').value, nombre: $('nombre').value || 'Oficina' }, 'Televisor autorizado. Empezará en unos segundos.', b).then(function (ok) { if (ok) $('codigo').value = $('nombre').value = ''; }); });
   $('mes').addEventListener('change', objetivos);
   $('ver').addEventListener('click', function (e) { if (!e.target.dataset.s) return; sel = +e.target.dataset.s; marca(); vista(); });
