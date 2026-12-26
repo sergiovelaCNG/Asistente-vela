@@ -89,6 +89,20 @@
   // negocio_vivo 'reservas' (D4 · GolfManager cada hora): reservas por unidad, alquileres, turnos y fichajes, ventas de hoy.
   function vivo() { const v = S.vivo; const d = v && v.datos; return d && d.fecha === hoyYmd() && d.unidades ? d : null; }
   const vivoHora = () => { const d = vivo(); return d ? hm(d.generado || (S.vivo && S.vivo.at)) : ''; };
+  // P234 (27/12/2026 · Sr. Vela): de 00:00 a 08:00 lo del día nuevo aún no existe. Hasta que llega se enseña el cierre de AYER, siempre
+  // rotulado «ayer»; nunca se presenta como de hoy. En cuanto hay lectura, parte o informe de hoy, mandan ellos. Desde las 08:00, como siempre.
+  const madrugada = () => { const n = nowMin(); return n !== null && n < 8 * 60; };
+  const ayerYmd = () => addYmd(hoyYmd(), -1);
+  function cierreAyer() { const v = S.vivo, d = v && v.datos, w = S.vivoRaw && S.vivoRaw.datos; return madrugada() && d && d.deAyer && w && w.fecha === ayerYmd() && w.unidades ? w : null; }
+  const cierreHora = () => { const w = cierreAyer(); return w ? hm(w.generado) : ''; };
+  const selloVivo = () => { const d = vivo(); return d ? (d.deAyer ? 'ayer ' : '') + vivoHora() : ''; };
+  const ventasAyer = () => { const w = cierreAyer(), vh = w && w.unidades.ventas_hoy; return vh && vh.version === 'P86' && vh.fecha === w.fecha && typeof vh.total === 'number' ? vh : null; };
+  function informeAyer() { const s = S.sync; return madrugada() && s && s.datos && D.localDay(s.at) === ayerYmd() ? s.datos : null; }
+  function parteAyer() {
+    const p = S.campoParte; if (!madrugada() || !p || p.fecha !== ayerYmd()) return null;
+    const h = hm(p.at);
+    return { ayer: true, bandera: p.bandera || null, green: p.green ? String(p.green) : null, buggies: p.buggies || null, nota: p.otra || '', enlace: p.enlace || null, inst: Array.isArray(p.instalaciones) ? p.instalaciones : null, sinParte: false, aviso: '', fuente: 'Parte de campo de ayer' + (h ? ', ' + h : '') };
+  }
   const ventasHoy = () => { const d = vivo(); const vh = d && d.unidades.ventas_hoy; return vh && vh.version === 'P86' && vh.fecha === hoyYmd() && typeof vh.total === 'number' ? vh : null; };
   const syncHoy = () => (D.syncHoy ? D.syncHoy() : null);
   const campo = () => { try { return D.v12campoHoy ? D.v12campoHoy() : null; } catch (e) { return null; } };
@@ -181,7 +195,7 @@
   function pintarCabecera() {
     const home = V.page === 'home'; const t = V.page === 'personal' ? 'Personal' : NAV[V.page];
     const al = avisos().length;
-    const stamp = home ? (vivoHora() ? ' · GolfManager ' + vivoHora() : '') : '';
+    const stamp = home ? (vivoHora() ? ' · GolfManager ' + selloVivo() : '') : '';
     hdr.innerHTML = K('<header class="top line"><div class="row tit">' + (home ? btn('profile', seal + '<div><b>Despacho</b><small class="mobdate">' + esc(new Date().toLocaleDateString('es-ES', { timeZone: TZ, day: 'numeric', month: 'short' })) + esc(stamp) + '</small></div>', 'mobile mobrand', 'Perfil y acceso') : '') +
       '<h1 class="' + (home ? 'homeTitle' : '') + '">' + esc(t) + '</h1><span class="date">' + esc(fechaLarga()) + '<span class="fixedStamp">' + esc(stamp) + '</span></span></div><div class="actions">' +
       btn('ask', orb + 'Asistente', 'orbwrap') + ib('search', 'search', 'Buscar', 'mobile') + ib('theme', isDark() ? 'sun' : 'moon', isDark() ? 'Modo claro' : 'Modo oscuro') + ib('alerts', 'bell', 'Avisos' + (al ? ' · ' + al : ''), al && V.seen !== firmaAvisos() ? 'alert' : '') + '</div></header>');
@@ -308,17 +322,19 @@
     return { name: p.nombre || 'Sin nombre', role: p.rol || 'Sin puesto', start, end, off, planned, tin, tout, diff, late, status, alert: late || ['missing', 'review', 'none'].includes(status) };
   }
   function teamModel(key) {
-    key = key || V.dayKey || autoDay();
-    const d = vivo(); const info = d && d.unidades.turnos;
-    if (!info || info.version !== 'P81' || !info[key]) return null;
-    const groups = info[key], read = key === 'hoy' && info.fichajes === true, clock = read ? madridTime(info.fichajes_leidos) : '', at = toMinute(clock) ?? nowMin();
+    key = key || V.dayKey || (cierreAyer() ? 'ayer' : autoDay()); if (key === 'ayer' && !cierreAyer()) key = 'hoy';
+    const ayer = key === 'ayer', d = ayer ? cierreAyer() : vivo(); const info = d && d.unidades.turnos, campoT = ayer ? 'hoy' : key;
+    if (!info || info.version !== 'P81' || !info[campoT]) return null;
+    // P234: los fichajes leídos ayer no valen para los turnos de hoy (salían todos «sin registro»).
+    const groups = info[campoT], read = campoT === 'hoy' && !d.deAyer && info.fichajes === true, clock = read ? madridTime(info.fichajes_leidos) : '', at = toMinute(clock) ?? nowMin();
     if (at === null || typeof groups !== 'object' || !Object.values(groups).some(Array.isArray)) return null;
     const names = [...new Set(AREAS.concat(Object.keys(groups)))], items = [];
-    for (const a of names) { if (!Array.isArray(groups[a])) continue; const rows = groups[a].filter((x) => x && typeof x === 'object').map((x) => Object.assign(parsePunch(x, key, read, at), { area: a })); rows.sort((p, q) => (p.start ?? 1e5) - (q.start ?? 1e5)); items.push(...rows); }
+    for (const a of names) { if (!Array.isArray(groups[a])) continue; const rows = groups[a].filter((x) => x && typeof x === 'object').map((x) => Object.assign(parsePunch(x, campoT, read, at), { area: a })); rows.sort((p, q) => (p.start ?? 1e5) - (q.start ?? 1e5)); items.push(...rows); }
     items.forEach((p, i) => { p.id = i; });
     const known = names.filter((a) => Array.isArray(groups[a]));
-    return { items, names, known, read, at, clock, key, fichajes: info.fichajes, partial: known.length < names.length };
+    return { items, names, known, read, at, clock, key, fichajes: info.fichajes, partial: known.length < names.length, ayer };
   }
+  const equipoDia = () => teamModel('ayer') || teamModel('hoy'); // P234
   const autoDay = () => (nowMin() ?? 0) >= 19 * 60 ? 'manana' : 'hoy';
   function totals(items) {
     const n = (k) => items.filter((p) => p.status === k).length;
@@ -346,6 +362,8 @@
   const caido = () => !!S.loadErr && !S.snapAt;
   function estadoCampo() {
     const c = campo();
+    const pa = !c || c.sinParte ? parteAyer() : null;
+    if (pa) return { abierto: null, txt: 'Parte de hoy aún sin llegar · se muestra el de ayer', c: pa };
     if (!c || c.sinParte) return { abierto: null, txt: c && c.sinParte ? 'Parte de campo de hoy sin recibir' : 'Parte de campo sin recibir', c };
     const inst = (c.inst || []).find((i) => /campo de golf/i.test(i.nombre || '')) || null;
     const est = inst ? String(inst.estado || '').toLowerCase() : '';
@@ -359,14 +377,14 @@
   function conditions(esCampo) {
     const { c } = estadoCampo(); if (!c || c.sinParte) return '<div class="courseNotes"><span>' + icon('info', 18) + 'Bandera, green y buggies: sin parte de hoy</span></div>';
     const v = (x) => x ? esc(x) : 'sin dato';
-    const nota = !esCampo && c.nota ? '<span>' + icon('pin', 17) + esc(String(c.nota).replace(/\.$/, '').slice(0, 60)) + '</span>' : '';
+    const nota = !esCampo && c.nota && !c.ayer ? '<span>' + icon('pin', 17) + esc(String(c.nota).replace(/\.$/, '').slice(0, 60)) + '</span>' : '';
     return '<div class="courseNotes"><span>' + icon('golf', 18) + 'Bandera ' + v(c.bandera) + '</span><span>' + icon('speed', 18) + '<em class="velFull">Velocidad de green ' + v(c.green) + '</em><em class="velShort">Vel. green ' + v(c.green) + '</em></span><span>' + icon('cart', 20) + esc(lowBug(c.buggies) || 'Buggies: sin dato') + '</span>' + nota + '</div>';
   }
   function saludo() { const h = (nowMin() ?? 600) / 60; return h < 14 ? 'Buenos días' : h < 21 ? 'Buenas tardes' : 'Buenas noches'; }
   function hero(esCampo) {
     const e = estadoCampo(); const n = prioridades().length, m = citas().filter((x) => new Date(x.inicio).toLocaleDateString('en-CA', { timeZone: TZ }) === hoyYmd()).length;
     const beacon = e.abierto === true ? '' : e.abierto === false ? ' closed' : ' unknown';
-    const titulo = esCampo ? (e.c && e.c.nota ? String(e.c.nota).replace(/\.$/, '') : e.txt) : saludo() + ', ' + nombre();
+    const titulo = esCampo ? (e.c && e.c.nota && !e.c.ayer ? String(e.c.nota).replace(/\.$/, '') : e.txt) : saludo() + ', ' + nombre();
     return '<section class="hero arHero ' + (esCampo ? 'courseBanner' : '') + '"><div class="arTop"><span class="arOpen"><i class="beacon' + beacon + '"></i>' + esc(e.txt) + '</span>' + btn('part', 'Ver parte ' + icon('right', 15), 'toPart') + '</div>' +
       '<div class="arHeadline"><h2>' + esc(titulo) + '</h2>' + (esCampo ? '' : '<p>' + btn('go:tasks', n ? cantidad(n, 'asunto pendiente', 'asuntos pendientes') : caido() ? 'Asuntos no disponibles' : 'Sin asuntos pendientes', 'jumpNote') + ' · ' + btn('go:agenda', m ? cantidad(m, 'cita por delante', 'citas por delante') : caido() ? 'Agenda no disponible' : 'Sin más citas hoy', 'jumpNote') + '</p>') + '</div>' + conditions(esCampo) + '</section>';
   }
@@ -375,7 +393,7 @@
     const golfT = unidad(u && u.hoy, 'Golf', 'reservas'), golfH = unidad(u && u.hoy_hechas, 'Golf', 'reservas') ?? (golfT !== null ? 0 : null);
     const escT = unidad(u && u.hoy, 'Escuela', 'reservas'), escH = unidad(u && u.hoy_hechas, 'Escuela', 'reservas') ?? (escT !== null ? 0 : null);
     const hv = vivoHora();
-    const field = d ? { icon: 'golf', label: 'Campo y escuela', title: golfT === null ? 'Golf: ' + ND.toLowerCase() : cantidad(Math.max(0, golfT - golfH), 'salida pendiente', 'salidas pendientes'), note: (escT === null ? 'Clases: no disponible' : cantidad(Math.max(0, escT - escH), 'clase pendiente', 'clases pendientes')) + ' · ' + hv, a: 'p:field' }
+    const field = d ? { icon: 'golf', label: 'Campo y escuela', title: golfT === null ? 'Golf: ' + ND.toLowerCase() : cantidad(Math.max(0, golfT - golfH), 'salida pendiente', 'salidas pendientes'), note: (escT === null ? 'Clases: no disponible' : cantidad(Math.max(0, escT - escH), 'clase pendiente', 'clases pendientes')) + ' · ' + selloVivo(), a: 'p:field' }
       : { icon: 'golf', label: 'Campo y escuela', title: 'Sin actualizar', note: 'GolfManager sin lectura de hoy', a: 'p:field', attention: true };
     const t = agendaTorneos();
     const nom = (L) => L.length === 1 ? nombreTorneo(L[0]) : cantidad(L.length, 'evento', 'eventos');
@@ -385,20 +403,22 @@
       : t.manana.length ? { icon: 'tournaments', label: 'Torneos', title: nom(t.manana), note: 'Mañana · ' + (t.manana.length === 1 ? modalidad(t.manana[0]) : t.manana.map(nombreTorneo).join(', ')) + ' · Hoy sin competiciones' + (t.decisiones ? ' · ' + cantidad(t.decisiones, 'decisión', 'decisiones') : ''), a: 'p:tournaments', attention: !!t.decisiones }
       : t.prox.length ? { icon: 'tournaments', label: 'Torneos', title: nombreTorneo(t.prox[0]), note: cap(shortDay(t.prox[0].fecha_inicio)) + ' · ' + modalidad(t.prox[0]) + (t.decisiones ? ' · ' + cantidad(t.decisiones, 'decisión', 'decisiones') : ''), a: 'p:tournaments', attention: !!t.decisiones }
         : { icon: 'tournaments', label: 'Torneos', title: 'Sin fechas próximas', note: 'Ver el calendario de eventos', a: 'p:tournaments' };
-    const m = teamModel('hoy');
+    const m = equipoDia();
     let staff;
     if (!m) staff = { icon: 'staff', label: 'Equipo', title: 'Turnos no disponibles', note: 'Sin lectura válida del cuadrante', a: 'p:staff', attention: true };
     else if (!m.read) staff = { icon: 'staff', label: 'Equipo', title: 'Fichajes no disponibles', note: 'Solo cuadrante · ' + cantidad(totals(m.items).all, 'turno', 'turnos'), a: 'p:staff', attention: true };
     else { const z = totals(m.items); const al = [z.missing ? z.missing + ' sin fichar' : '', z.late ? cantidad(z.late, 'retraso', 'retrasos') : '', z.review ? z.review + ' por comprobar' : '', z.absent ? cantidad(z.absent, 'ausencia', 'ausencias') : ''].filter(Boolean).join(' · ');
-      staff = { icon: 'staff', label: 'Equipo', title: z.alerts ? cantidad(z.alerts, 'fichaje por revisar', 'fichajes por revisar') : z.inside + ' en el centro', note: (al || 'Sin avisos') + ' · ' + m.clock, a: 'p:staff', attention: !!z.alerts }; }
+      staff = { icon: 'staff', label: 'Equipo', title: z.alerts ? cantidad(z.alerts, 'fichaje por revisar', 'fichajes por revisar') : z.inside + ' en el centro', note: (al || 'Sin avisos') + ' · ' + m.clock, a: 'p:staff', attention: !!z.alerts };
+      if (m.ayer) { staff.title = z.alerts ? staff.title : 'Jornada sin avisos'; staff.note = 'Ayer · ' + staff.note; } }
     const c = correo();
     const mail = !c.ok ? { icon: 'mail', label: 'Correo', title: caido() ? 'No disponible' : 'Sin revisión del correo', note: caido() ? 'Sin conexión' : 'Aún sin datos de hoy', a: 'p:mail', attention: true }
       : { icon: 'mail', label: 'Correo', title: cantidad(c.mios, 'mensaje pendiente', 'mensajes pendientes'), note: (c.borr ? cantidad(c.borr, 'borrador', 'borradores') : 'Sin borradores') + (c.viejos ? ' · ' + c.viejos + ' con más de 2 días' : '') + (c.equipo ? ' · ' + c.equipo + ' del equipo' : ''), a: 'p:mail', attention: c.viejos > 0 };
     const a = auditoria();
     const audit = !a.ok ? { icon: 'audit', label: 'Auditoría', title: a.error ? 'No disponible' : 'Sin leer todavía', note: 'Caddy Master · control interno', a: 'p:audit' }
       : { icon: 'audit', label: 'Auditoría', title: a.pend ? cantidad(a.pend, 'caso por revisar', 'casos por revisar') : a.casos ? 'Todos con anotación' : 'Sin casos abiertos', note: (a.evaluado === false ? 'NO EVALUADA · ' : '') + (a.fecha ? 'Control del ' + a.fecha : 'Caddy Master'), a: 'p:audit', attention: a.pend > 0 || a.evaluado === false };
-    const vh = ventasHoy();
-    const sales = vh ? { icon: 'euro', label: 'Ventas', title: money(vh.total), note: 'Con IVA · corte ' + vivoHora() + (vh.completo === false ? ' · incompleto' : ''), a: 'p:sales' }
+    const vh = ventasHoy(), va = vh ? null : ventasAyer();
+    const sales = va ? { icon: 'euro', label: 'Ventas', title: money(va.total), note: 'Ayer · con IVA · corte ' + cierreHora() + (va.completo === false ? ' · incompleto' : ''), a: 'p:sales' }
+      : vh ? { icon: 'euro', label: 'Ventas', title: money(vh.total), note: 'Con IVA · corte ' + vivoHora() + (vh.completo === false ? ' · incompleto' : ''), a: 'p:sales' }
       : { icon: 'euro', label: 'Ventas', title: d ? ND : 'Sin actualizar', note: 'Ventas de hoy de GolfManager', a: 'p:sales', attention: true };
     return { field, tournaments, staff, mail, audit, sales };
   }
@@ -452,7 +472,7 @@
     const e = estadoCampo(), c = e.c, sy = syncHoy(), ci = sy && sy.campo;
     if (!c) { panel('Parte del campo', info('Sin parte de hoy', 'El parte de Caddy Master suele llegar entre las 8:00 y las 10:30. El lector lo busca cada 30 minutos de 7:00 a 11:30.') + secondary('go:field', 'Ir a Campo')); return; }
     const inst = (c.inst || []).map((i) => [i.nombre || 'Instalación', [cap(String(i.estado || '').toLowerCase()), i.detalle && !new RegExp('^' + String(i.estado || '').slice(0, 5), 'i').test(i.detalle) ? i.detalle : (i.detalle || '')].filter(Boolean).join(' · ').replace(/^(Abierto|Cerrado) · (Abierto|Cerrado)/i, '$1')]);
-    panel('Parte del campo', '<div class="minihero"></div><div><h2>' + esc(e.txt) + '</h2><small>' + esc(c.fuente || 'Informe diario') + ' · ' + esc(dayName(hoyYmd())) + '</small></div>' +
+    panel('Parte del campo', '<div class="minihero"></div><div><h2>' + esc(e.txt) + '</h2><small>' + esc(c.fuente || 'Informe diario') + ' · ' + esc(dayName(c.ayer ? ayerYmd() : hoyYmd())) + '</small></div>' +
       (c.sinParte ? info('Parte no recibido', c.aviso || 'El informe no localizó el parte de hoy.') : '') + (c.nota ? info('Nota del parte', c.nota) : '') +
       list([['Posición de bandera', c.bandera || 'Sin dato'], ['Velocidad de green', c.green || 'Sin dato'], ['Buggies', lowBug(c.buggies).replace(/^Buggies /, '') || 'Sin dato']].concat(inst)) +
       (ci && (ci.semaforo || ci.puntos) ? info('Informe de Dirección', [ci.semaforo ? 'Campo ' + cap(String(ci.semaforo).toLowerCase()) : '', typeof ci.puntos === 'number' ? ci.puntos + '/100' : '', ci.tendencia ? cap(ci.tendencia) : ''].filter(Boolean).join(' · ') + '. Lectura del Informe Diario de las ' + ((sy && sy.informe_hora) || '—') + '.') : '') +
@@ -494,7 +514,7 @@
   const FAM = { 'GREEN FEES': 'Green fees', 'TIENDA NUEVA': 'Tienda', 'SERVICIOS': 'Servicios', 'ESCUELA': 'Escuela', 'GOURMET': 'Gourmet', 'BONOS GREENFEES': 'Bonos de green fees', 'OTRAS': 'Otras', 'RECARGAS': 'Recargas' };
   const famTxt = (k) => FAM[k] || cap(String(k).toLowerCase());
   function ventasModelo() {
-    const vh = ventasHoy(); if (!vh) return null;
+    const vh = ventasHoy() || ventasAyer(); if (!vh) return null;
     const pf = vh.por_familia && typeof vh.por_familia === 'object' ? vh.por_familia : null;
     const fam = pf ? Object.entries(pf).filter((x) => typeof x[1] === 'number' && isFinite(x[1])).sort((a, b) => b[1] - a[1]) : [];
     const suma = fam.reduce((a, [, v]) => a + cents(v), 0), tot = cents(vh.total), completo = vh.completo !== false;
@@ -506,13 +526,13 @@
     return { vh, fam, suma, tot, completo, check };
   }
   function salesPanel() {
-    const M = ventasModelo(), d = vivo(), sy = syncHoy(), ng = sy && sy.negocio, hv = vivoHora(), st = D.gmStale ? D.gmStale() : '';
+    const M = ventasModelo(), ca = ventasHoy() ? null : ventasAyer() && cierreAyer(), d = ca || vivo(), sy = syncHoy() || informeAyer(), ng = sy && sy.negocio, hv = ca ? cierreHora() : vivoHora(), st = ca ? '' : D.gmStale ? D.gmStale() : '', diaV = ca ? 'ayer' : 'hoy';
     const otros = ng ? fold7('Otros indicadores económicos (no se suman a las ventas)',
       '<div class="p7group"><h4>Devengo · sin IVA, por fecha de uso</h4>' + kv7([['Día ' + (dm(ng.fecha_datos) || 'anterior'), euro0(ng.devengado_ayer)]]) + '<small>Lo prestado ese día (green fees jugados, clases dadas…) aunque se cobrara otro día. Sin IVA ni borradores.</small></div>' +
       '<div class="p7group"><h4>Cobros · caja</h4>' + kv7([['Cobrado el ' + (dm(ng.fecha_datos) || 'día anterior'), euro0(ng.cobrado_ayer)], ['Caja y cobros de hoy', 'No disponible en Despacho']]) + '<small>Movimientos de cobro. No coinciden con las ventas: hay ventas pendientes de pago y cobros de ventas de otros días.</small></div>' +
       '<div class="p7group"><h4>Anticipos</h4>' + kv7([['Venta anticipada del ' + (dm(ng.fecha_datos) || 'día anterior'), euro0(ng.venta_anticipada_ayer)]]) + '<small>Vendido ese día para usar otro día.</small></div>' +
       '<div class="p7group"><h4>Facturación</h4>' + kv7([['Facturas emitidas', 'No disponible en Despacho']]) + '<small>Business Central no está conectado.</small></div>' +
-      '<small>' + esc((ng.fuente || 'Informe Diario') + (sy.informe_hora ? ' · informe de las ' + sy.informe_hora : '')) + '</small>')
+      '<small>' + esc((ng.fuente || 'Informe Diario') + (sy.informe_hora ? ' · informe ' + (syncHoy() ? '' : 'de ayer ') + 'de las ' + sy.informe_hora : '')) + '</small>')
       : fold7('Otros indicadores económicos', note7('El Informe Diario de hoy no ha llegado todavía: devengo, cobros y anticipos no están disponibles.', 'warn'));
     const nav = '<div class="p7nav">' + primary('go:field', 'Abrir Campo') + secondary('sources', 'Fuentes y horas') + '</div>';
     if (!M) {
@@ -525,20 +545,20 @@
     const tienda = fam.find(([k]) => k === 'TIENDA NUEVA');
     const negativas = fam.filter(([, v]) => v < 0);
     const comp = [
-      typeof vh.anticipada === 'number' && vh.anticipada > 0 ? '<li><b>' + esc(money(vh.anticipada)) + '</b> del total son ventas de hoy para usar otro día. Están incluidas en el total.</li>' : '',
+      typeof vh.anticipada === 'number' && vh.anticipada > 0 ? '<li><b>' + esc(money(vh.anticipada)) + '</b> del total son ventas de ' + diaV + ' para usar otro día. Están incluidas en el total.</li>' : '',
       alq && typeof alq.importe === 'number' ? '<li>Alquileres: <b>' + esc(money(alq.importe)) + '</b> (buggies, carros y palos). Ya están dentro de sus familias: no se suman aparte.</li>' : '',
       tienda ? '<li>Tienda: <b>' + esc(importe(tienda[1])) + '</b>. Es la familia Tienda del desglose, ya incluida en el total.</li>' : '',
       negativas.map(([k, v]) => '<li class="neg">' + esc(famTxt(k)) + ': <b>' + esc(importe(v)) + '</b>. Saldo negativo de la familia en la lectura. La lectura no indica si viene de anulaciones, devoluciones u otro motivo.</li>').join('')
     ].filter(Boolean).join('');
-    const estado = [vh.completo === false ? ['Lectura incompleta', 'warn'] : ['Lectura completa', 'ok']].concat(st ? [[cap(st), 'warn']] : []);
+    const estado = [vh.completo === false ? ['Lectura incompleta', 'warn'] : ['Lectura completa', 'ok']].concat(ca ? [['Última lectura de ayer · las de hoy, desde las 07:20', 'info']] : []).concat(st ? [[cap(st), 'warn']] : []);
     panel('Ventas del centro',
-      top7({ eyebrow: 'Ventas de hoy · con IVA', big: money(vh.total), sub: cap(dayName(hoyYmd())) + ' · hasta las ' + hv + ' · ' + digits(vh.lineas) + ' líneas', chips: estado }) +
+      top7({ eyebrow: 'Ventas de ' + diaV + ' · con IVA', big: money(vh.total), sub: cap(dayName(ca ? ayerYmd() : hoyYmd())) + ' · hasta las ' + hv + ' · ' + digits(vh.lineas) + ' líneas', chips: estado }) +
       sec7('Desglose por familia', ledger7(rows, importe, { total: ['Total con IVA', money(vh.total)] }) || note7('Sin desglose por familia en esta lectura.', 'warn'), fam.length ? barsBtn() : '') +
       '<div class="p7check ' + check[1] + '">' + icon(check[1] === 'ok' ? 'check' : 'alert', 15) + '<span>' + esc(check[0]) + '</span></div>' +
       (comp ? sec7('Para leer bien el total', '<ul class="p7list">' + comp + '</ul>') : '') +
       fold7('Cómo se calcula', kv7([['Líneas de venta contadas', digits(vh.lineas)], ['Borradores excluidos', importe(vh.borradores)], ['Recargas de bonos y monedero excluidas', importe(vh.recargas)], ['Incluido: ventas para otro día', importe(vh.anticipada)], ['Suma de familias', money(M.suma / 100)], ['Total con IVA', money(vh.total)]]) +
-        '<p>GolfManager · ventas creadas hoy (hora de Madrid), con IVA. Se incluyen las pendientes de pago, las anulaciones restan por su importe y se excluyen los borradores (estado 0) y las recargas de bono o monedero. Es el mismo cálculo que «Ventas netas» del Informe Diario.</p>' +
-        kv7([['Fuente', 'GolfManager → flujo D4 (cada hora) → Supabase'], ['Criterio', 'P86 · ventas por fecha de creación'], ['Lectura', hv ? 'hoy a las ' + hv : ND], ['Comprobación', 'Suma de familias frente al total, en céntimos']])) +
+        '<p>GolfManager · ventas creadas ' + diaV + ' (hora de Madrid), con IVA. Se incluyen las pendientes de pago, las anulaciones restan por su importe y se excluyen los borradores (estado 0) y las recargas de bono o monedero. Es el mismo cálculo que «Ventas netas» del Informe Diario.</p>' +
+        kv7([['Fuente', 'GolfManager → flujo D4 (cada hora) → Supabase'], ['Criterio', 'P86 · ventas por fecha de creación'], ['Lectura', hv ? diaV + ' a las ' + hv : ND], ['Comprobación', 'Suma de familias frente al total, en céntimos']])) +
       otros + nav);
   }
 
@@ -547,7 +567,7 @@
     const d = vivo(), e = estadoCampo(), c = e.c, hv = vivoHora();
     const tonoCampo = e.abierto === true ? 'ok' : e.abierto === false ? 'bad' : 'warn';
     const nav = '<div class="p7nav">' + primary('go:field', 'Abrir Campo') + secondary('part', 'Parte completo') + '</div>';
-    const parte = c ? kv7([['Bandera', c.bandera || 'Sin dato'], ['Velocidad de green', c.green || 'Sin dato'], ['Buggies', lowBug(c.buggies).replace(/^Buggies /, '') || 'Sin dato']]) + (c.nota ? note7(esc(c.nota)) : '') : note7('El parte de Caddy Master de hoy no ha llegado.', 'warn');
+    const parte = c ? (c.ayer ? note7('Es el parte de <b>ayer</b>; el de hoy aún no ha llegado.', 'warn') : '') + kv7([['Bandera', c.bandera || 'Sin dato'], ['Velocidad de green', c.green || 'Sin dato'], ['Buggies', lowBug(c.buggies).replace(/^Buggies /, '') || 'Sin dato']]) + (c.nota ? note7(esc(c.nota)) : '') : note7('El parte de Caddy Master de hoy no ha llegado.', 'warn');
     if (!d) { panel('Campo y escuela', top7({ eyebrow: 'Campo y escuela · hoy', big: 'Sin actualizar', tone: 'muted', sub: 'No hay lectura de GolfManager de hoy. No se muestran cifras.', chips: [[e.txt, tonoCampo]] }) + sec7('Estado del campo', parte) + nav); return; }
     const u = d.unidades, val = (o, k, f) => unidad(o, k, f), hecho = (k, f) => val(u.hoy_hechas, k, f) ?? (val(u.hoy, k, f) !== null ? 0 : null);
     const gT = val(u.hoy, 'Golf', 'reservas'), gH = hecho('Golf', 'reservas');
@@ -555,20 +575,20 @@
     const cmp = d.comparativa && d.comparativa.hoy, ref = cmp && cmp.unidades && cmp.unidades.Golf;
     const compara = ref && typeof ref.semana_pasada === 'number' && cmp.fecha_ref === addYmd(hoyYmd(), -7) && cmp.ref && hm(cmp.ref) && gT !== null
       ? note7('Reservas de golf: <b>' + digits(gT) + '</b> hoy frente a <b>' + digits(ref.semana_pasada) + '</b> el ' + esc(shortDay(cmp.fecha_ref)) + ' en la lectura de las ' + esc(hm(cmp.ref)) + ' (' + (gT - ref.semana_pasada >= 0 ? '+' : '−') + digits(Math.abs(gT - ref.semana_pasada)) + ').' + (!hv || Math.abs(toMinute(hm(cmp.ref)) - toMinute(hv)) > 30 ? ' Las horas de lectura no coinciden: la comparación es orientativa.' : '')) : '';
-    const alq = u.alquileres && u.alquileres.version === 'P111' && u.alquileres.hoy ? u.alquileres : null;
+    const cw = cierreAyer(), ua = cw ? cw.unidades.alquileres : u.alquileres, alq = ua && ua.version === 'P111' && ua.hoy ? ua : null;
     const A = [['buggies', 'Buggies'], ['carros_electricos', 'Carros eléctricos'], ['carros_manuales', 'Carros manuales'], ['sets_palos', 'Sets de palos'], ['palos_sueltos', 'Palos sueltos']];
     const otras = [['Sesiones de fitting', val(u.hoy, 'Fitting', 'reservas')], ['Bahías de Gourmet', val(u.hoy, 'Gourmet Experience', 'reservas')], ['Personas en Gourmet', val(u.hoy, 'Gourmet Experience', 'personas')]].filter((x) => x[1] !== null && x[1] > 0);
     const mT = val(u.manana, 'Golf', 'reservas'), mC = val(u.manana, 'Escuela', 'reservas');
     panel('Campo y escuela',
-      top7({ eyebrow: 'Campo y escuela · hoy', big: gT === null ? ND : cantidad(Math.max(0, gT - gH), 'salida pendiente', 'salidas pendientes'), tone: gT === null ? 'muted' : '', sub: gT === null ? 'Golf sin dato en la lectura de las ' + hv : 'De ' + digits(gT) + ' reservas de golf · lectura de las ' + hv, chips: [[e.txt, tonoCampo]].concat(D.gmStale && D.gmStale() ? [[cap(D.gmStale()), 'warn']] : []) }) +
+      top7({ eyebrow: 'Campo y escuela · hoy', big: gT === null ? ND : cantidad(Math.max(0, gT - gH), 'salida pendiente', 'salidas pendientes'), tone: gT === null ? 'muted' : '', sub: gT === null ? 'Golf sin dato en la lectura de ' + (d.deAyer ? 'ayer a ' : '') + 'las ' + hv : 'De ' + digits(gT) + ' reservas de golf · lectura de ' + (d.deAyer ? 'ayer a ' : '') + 'las ' + hv, chips: [[e.txt, tonoCampo]].concat(D.gmStale && D.gmStale() ? [[cap(D.gmStale()), 'warn']] : []) }) +
       sec7('Golf', prog7('Reservas de golf', gH, gT, 'por hora de reserva', 'Con la hora ya pasada') + compara) +
       sec7('Escuela', prog7('Clases', cH, cT, '', 'Con la hora ya pasada') + prog7('Alumnos', aH, aT, '', 'Con la hora ya pasada')) +
       (otras.length ? sec7('Otras unidades', kv7(otras.map(([t, v]) => [t, digits(v)]))) : '') +
-      sec7('Alquileres de hoy', alq ? tiles7(A.map(([k, t]) => typeof alq.hoy[k] === 'number' ? [t, digits(alq.hoy[k]), 'unidades'] : null)) + '<small>Unidades vendidas en el TPV, no reservas.' + (typeof alq.importe === 'number' ? ' Importe: ' + esc(money(alq.importe)) + ', incluido en las ventas.' : '') + '</small>' : note7('Alquileres sin dato en esta lectura.', 'warn')) +
+      sec7(cw ? 'Alquileres de ayer' : 'Alquileres de hoy', alq ? tiles7(A.map(([k, t]) => typeof alq.hoy[k] === 'number' ? [t, digits(alq.hoy[k]), 'unidades'] : null)) + '<small>Unidades vendidas en el TPV, no reservas.' + (typeof alq.importe === 'number' ? ' Importe: ' + esc(money(alq.importe)) + ', incluido en las ventas.' : '') + '</small>' : note7('Alquileres sin dato en esta lectura.', 'warn')) +
       sec7('Mañana', kv7([['Reservas de golf', mT === null ? ND : digits(mT)], ['Clases', mC === null ? ND : digits(mC)]])) +
       sec7('Estado del campo', parte) +
       fold7('Cómo se calcula', '<p>Reservas activas de GolfManager: sin anuladas, sin extras, sin alquileres y sin borradores caducados. «Con la hora ya pasada» cuenta las reservas cuya hora de inicio ya ha llegado en la lectura: <b>no es control de asistencia</b> (check-in) ni confirma que el jugador haya salido.</p>' +
-        kv7([['Fuente', 'GolfManager → flujo D4 (cada hora)'], ['Lectura', 'hoy a las ' + hv], ['Versión', String(u.version || '—')], ['Franjas horarias y ocupación', 'Sin dato: la lectura no trae franjas ni capacidad, así que no se calcula ocupación']])) + nav);
+        kv7([['Fuente', 'GolfManager → flujo D4 (cada hora)'], ['Lectura', (d.deAyer ? 'ayer' : 'hoy') + ' a las ' + hv], ['Versión', String(u.version || '—')], ['Franjas horarias y ocupación', 'Sin dato: la lectura no trae franjas ni capacidad, así que no se calcula ocupación']])) + nav);
   }
 
   // ---------- TORNEOS ----------
@@ -623,7 +643,7 @@
   // ---------- EQUIPO Y FICHAJES ----------
   const GRUPO = { inside: 'ok', out: 'ok', past: 'ok', later: 'info', near: 'info', plan: 'info', scheduled: 'info', review: 'warn', none: 'warn', missing: 'bad', absent: 'mute', unknown: 'mute' };
   function staffPanel() {
-    const m = teamModel('hoy'), nav = '<div class="p7nav">' + primary('go:staff', 'Abrir Fichajes') + '</div>';
+    const m = equipoDia(), diaE = m && m.ayer ? 'ayer' : 'hoy', nav = '<div class="p7nav">' + primary('go:staff', 'Abrir Fichajes') + '</div>';
     if (!m) { panel('Equipo', top7({ eyebrow: 'Equipo · hoy', big: 'Turnos no disponibles', tone: 'muted', sub: 'No hay una lectura válida del cuadrante de hoy.' }) + nav); return; }
     const z = totals(m.items), items = m.items, n = (g) => items.filter((p) => GRUPO[p.status] === g).length;
     const seg = [['ok', 'Correcto', n('ok')], ['info', 'Previsto o por entrar', n('info')], ['warn', 'Por comprobar', n('warn')], ['bad', 'Sin fichar', n('bad')], ['mute', 'Ausencias y sin horario', n('mute')]];
@@ -632,13 +652,13 @@
     const motivo = (p) => p.status === 'missing' ? 'Sin fichar · turno desde ' + fmtTime(p.start) : p.late ? 'Entrada ' + fmtTime(p.tin) + ' · ' + p.diff + ' min tarde' : p.status === 'review' ? 'Registro por comprobar' : p.status === 'none' ? 'Turno terminado sin registro' : labels[p.status];
     const alertas = items.filter((p) => p.alert).sort((a, b) => (GRUPO[a.status] === 'bad' ? 0 : 1) - (GRUPO[b.status] === 'bad' ? 0 : 1));
     const areas = m.names.filter((a) => items.some((p) => p.area === a)).map((a) => { const L = items.filter((p) => p.area === a); const t2 = totals(L); return [a, t2.all, t2.inside, t2.alerts]; });
-    const man = teamModel('manana');
+    const man = teamModel(m.ayer ? 'hoy' : 'manana');
     panel('Equipo',
-      top7({ eyebrow: 'Equipo · hoy', big: m.read ? cantidad(z.inside, 'persona dentro', 'personas dentro') : 'Fichajes no disponibles', tone: m.read ? '' : 'muted', sub: (m.read ? 'Fichajes de las ' + m.clock : 'Solo cuadrante: sin lectura de fichajes') + ' · ' + cantidad(z.all, 'turno previsto', 'turnos previstos'), chips: m.read ? (z.alerts ? [[cantidad(z.alerts, 'situación requiere revisión', 'situaciones requieren revisión'), 'warn']] : [['Sin incidencias en la lectura', 'ok']]) : [['Un turno previsto no es una presencia', 'info']] }) +
+      top7({ eyebrow: 'Equipo · ' + diaE, big: m.read ? cantidad(z.inside, 'persona dentro', 'personas dentro') : 'Fichajes no disponibles', tone: m.read ? '' : 'muted', sub: (m.read ? 'Fichajes de ' + (m.ayer ? 'ayer a ' : '') + 'las ' + m.clock : 'Solo cuadrante: sin lectura de fichajes') + ' · ' + cantidad(z.all, 'turno previsto', 'turnos previstos'), chips: m.read ? (z.alerts ? [[cantidad(z.alerts, 'situación requiere revisión', 'situaciones requieren revisión'), 'warn']] : [['Sin incidencias en la lectura', 'ok']]) : [['Un turno previsto no es una presencia', 'info']] }) +
       (m.read ? sec7('Situación del equipo', barra) : '') +
-      (m.read ? sec7('Requieren intervención', alertas.length ? alertas.slice(0, 8).map((p) => btn('employee:hoy:' + p.id, '<span class="p7dot ' + GRUPO[p.status] + '"></span><span class="p7fx"><strong>' + esc(p.name) + '</strong><em>' + esc(p.area + ' · ' + motivo(p)) + '</em></span>' + trail, 'p7person')).join('') + (alertas.length > 8 ? '<small>Y ' + (alertas.length - 8) + ' más en Fichajes.</small>' : '') : note7('Nada que revisar ahora.', 'ok')) : '') +
+      (m.read ? sec7('Requieren intervención', alertas.length ? alertas.slice(0, 8).map((p) => btn('employee:' + m.key + ':' + p.id, '<span class="p7dot ' + GRUPO[p.status] + '"></span><span class="p7fx"><strong>' + esc(p.name) + '</strong><em>' + esc(p.area + ' · ' + motivo(p)) + '</em></span>' + trail, 'p7person')).join('') + (alertas.length > 8 ? '<small>Y ' + (alertas.length - 8) + ' más en Fichajes.</small>' : '') : note7('Nada que revisar ahora.', 'ok')) : '') +
       sec7('Por departamento', '<div class="p7kv">' + areas.map(([a, all, ins, al]) => '<div class="p7kvrow"><span>' + esc(a) + '</span><b>' + (m.read ? ins + ' dentro · ' : '') + cantidad(all, 'previsto', 'previstos') + (al ? ' · <em class="warn">' + al + ' por revisar</em>' : '') + '</b></div>').join('') + '</div>') +
-      sec7('Mañana', man ? kv7([['Turnos previstos (cuadrante)', digits(totals(man.items).all)], ['Ausencias previstas', digits(totals(man.items).absent)]]) : note7('Cuadrante de mañana no disponible.')) +
+      sec7(m.ayer ? 'Hoy' : 'Mañana', man ? kv7([['Turnos previstos (cuadrante)', digits(totals(man.items).all)], ['Ausencias previstas', digits(totals(man.items).absent)]]) : note7('Cuadrante de ' + (m.ayer ? 'hoy' : 'mañana') + ' no disponible.')) +
       fold7('Cómo se lee', '<p>«Dentro» exige un fichaje de entrada real. Un turno previsto nunca cuenta como presencia. «Por entrar» y «Previsto» salen del cuadrante. Los retrasos se cuentan a partir de 5 minutos sobre la hora del turno. Ámbar indica revisión y rojo, un turno ya empezado sin fichaje.</p>' + kv7([['Fuente', 'GolfManager · cuadrante (P81) y fichajes'], ['Lectura de fichajes', m.read ? m.clock : 'Sin lectura']])) +
       nav + (z.alerts ? secondary('staffissue', 'Ver solo lo que requiere revisión') : ''));
   }
@@ -770,16 +790,17 @@
   // ---------- CAMPO ----------
   function opDetail() {
     const d = vivo(); if (!d) return '<section class="card arCard operation4" id="v6operation"><div class="line"><h2>Actividad</h2><small>GolfManager</small></div>' + empty('Sin lectura de GolfManager de hoy. No se muestran cifras.') + '</section>';
-    const u = d.unidades, alq = u.alquileres; const f = V.unitFilter;
+    const u = d.unidades; const f = V.unitFilter;
     const R = [['Golf', 'golf', 'Golf', 'reservas'], ['Clases', 'agenda', 'Escuela', 'reservas'], ['Alumnos', 'team', 'Escuela', 'personas'], ['Fitting', 'fit', 'Fitting', 'reservas'], ['Bahías de Gourmet', 'food', 'Gourmet Experience', 'reservas'], ['Personas en Gourmet', 'food', 'Gourmet Experience', 'personas']];
     const val = (o, k, c) => unidad(o, k, c);
     let headers, rows, intro, caption, track = null;
+    const cw = f === 'gear' ? cierreAyer() : null, alq = cw ? cw.unidades.alquileres : u.alquileres;
     if (f === 'gear') {
       const A = [['Buggies', 'buggies'], ['Carros eléctricos', 'carros_electricos'], ['Carros manuales', 'carros_manuales'], ['Sets de palos', 'sets_palos'], ['Palos sueltos', 'palos_sueltos']];
       const ok = alq && alq.hoy; const tot = ok ? A.reduce((s, [, k]) => s + (alq.hoy[k] || 0), 0) : null;
-      headers = ['Material', 'Vendidos hoy']; rows = A.map(([n, k]) => '<tr><th scope="row"><span class="unitName">' + icon(k.indexOf('palo') >= 0 ? 'bag' : 'cart', 17) + esc(n) + '</span></th><td>' + (ok ? digits(alq.hoy[k] || 0) : '—') + '</td></tr>');
+      headers = ['Material', cw ? 'Vendidos ayer' : 'Vendidos hoy']; rows = A.map(([n, k]) => '<tr><th scope="row"><span class="unitName">' + icon(k.indexOf('palo') >= 0 ? 'bag' : 'cart', 17) + esc(n) + '</span></th><td>' + (ok ? digits(alq.hoy[k] || 0) : '—') + '</td></tr>');
       intro = ok ? '<strong>' + digits(tot) + '</strong><small>unidades · ' + money(alq.importe) + '</small>' : '<strong>' + ND + '</strong><small>alquileres</small>';
-      caption = 'Unidades vendidas hoy en el TPV. En el CNG los alquileres no se reservan: no hay devoluciones ni material disponible en esta lectura. Sin Gourmet, anuladas ni borradores.';
+      caption = 'Unidades vendidas ' + (cw ? 'ayer' : 'hoy') + ' en el TPV. En el CNG los alquileres no se reservan: no hay devoluciones ni material disponible en esta lectura. Sin Gourmet, anuladas ni borradores.';
     } else if (f === 'week') {
       headers = ['Unidad', '7 días']; rows = R.filter((r) => r[3] === 'reservas' || r[0] === 'Alumnos').map(([n, ic, k, c]) => '<tr><th scope="row"><span class="unitName">' + icon(ic, 17) + esc(n) + '</span></th><td>' + (val(u.d7, k, c) === null ? '—' : digits(val(u.d7, k, c))) + '</td></tr>');
       intro = '<strong>Previsión</strong><small>Hoy y los seis días siguientes</small>'; caption = 'Reservas activas de GolfManager. Reservas y personas son unidades distintas: no se suman.';
@@ -794,7 +815,7 @@
       intro = '<strong>' + digits(tot) + '</strong><small>' + digits(hech) + ' iniciadas · ' + digits(tot - hech) + ' pendientes</small>'; track = tot ? hech / tot : 0;
       caption = 'Golf cuenta jugadores, fitting cuenta sesiones y Gourmet cuenta bahías. ' + (u.criterio ? 'Criterio: ' + u.criterio + '.' : '') + (u.completo === false ? ' Lectura incompleta.' : '');
     }
-    return '<section class="card arCard operation4" id="v6operation"><div class="line"><h2>Actividad</h2><small>GolfManager · ' + esc(vivoHora()) + '</small></div>' +
+    return '<section class="card arCard operation4" id="v6operation"><div class="line"><h2>Actividad</h2><small>GolfManager · ' + esc(selloVivo()) + '</small></div>' +
       segments('units', { all: 'Reservas', people: 'Personas', gear: 'Alquileres', week: '7 días' }, f) + '<div class="briefNumber" aria-live="polite">' + intro + '</div>' +
       (track !== null ? '<div class="arTrack"><span style="width:' + (track * 100).toFixed(1) + '%"></span></div>' : '') +
       '<table class="opTable arTable"><thead><tr>' + headers.map((h) => '<th scope="col">' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table><small class="arNote">' + esc(caption) + '</small></section>';
@@ -810,34 +831,34 @@
     const bars = values.map((z, j) => { const t = wd(days[j]) + ' ' + (+days[j].slice(8)) + ' · ' + (z === null ? 'sin lectura' : z + ' reservas');
       return '<button type="button" class="barPick ' + (j === k ? 'chosen' : '') + '" data-v6a="pick:' + j + '" aria-label="' + esc(t) + '" aria-pressed="' + (j === k) + '" title="' + esc(t) + '"><span class="vSpace"><span class="pillar" style="height:' + (z === null ? 0 : z / top * 100) + '%"><span>' + (z === null ? '—' : z) + '</span></span></span><span class="xDay">' + esc(wd(days[j])) + '<b>' + (+days[j].slice(8)) + '</b></span></button>'; }).join('');
     const sinHist = !h;
-    return '<section id="v6fieldTrend" class="card arCard opInset trendPanel blue"><div class="opHead"><h2>Evolución</h2>' + segments('trend', { Golf: 'Golf', Escuela: 'Clases' }, unit) + '</div><div class="readBar"><span aria-live="polite"><b>' + (v === null ? 'Sin lectura' : v + ' reservas') + '</b> · ' + esc(wd(days[k]) + ' ' + (+days[k].slice(8))) + (k === 7 ? ' · ' + esc(vivoHora() || 'hoy') : ' · última lectura') + '</span></div><div class="barArea">' + bars + '</div><div class="opFoot"><small>' + (sinHist ? 'Histórico no disponible todavía.' : 'Última lectura guardada de cada día (reservas_historico). Hoy, la de las ' + esc(vivoHora() || '—') + '.') + ' Histórico de Tienda: no disponible en Despacho.</small></div></section>';
+    return '<section id="v6fieldTrend" class="card arCard opInset trendPanel blue"><div class="opHead"><h2>Evolución</h2>' + segments('trend', { Golf: 'Golf', Escuela: 'Clases' }, unit) + '</div><div class="readBar"><span aria-live="polite"><b>' + (v === null ? 'Sin lectura' : v + ' reservas') + '</b> · ' + esc(wd(days[k]) + ' ' + (+days[k].slice(8))) + (k === 7 ? ' · ' + esc(selloVivo() || 'hoy') : ' · última lectura') + '</span></div><div class="barArea">' + bars + '</div><div class="opFoot"><small>' + (sinHist ? 'Histórico no disponible todavía.' : 'Última lectura guardada de cada día (reservas_historico). Hoy, la de ' + (d && d.deAyer ? 'ayer a ' : '') + 'las ' + esc(vivoHora() || '—') + '.') + ' Histórico de Tienda: no disponible en Despacho.</small></div></section>';
   }
   function fieldSales() {
-    const vh = ventasHoy(); const tienda = vh && vh.por_familia && typeof vh.por_familia['TIENDA NUEVA'] === 'number' ? vh.por_familia['TIENDA NUEVA'] : null;
-    return '<section class="card arCard fieldSales"><div class="line"><h2>Ventas con IVA</h2><small>' + esc(vivoHora() || '—') + '</small></div>' +
+    const va = ventasHoy() ? null : ventasAyer(), vh = ventasHoy() || va; const tienda = vh && vh.por_familia && typeof vh.por_familia['TIENDA NUEVA'] === 'number' ? vh.por_familia['TIENDA NUEVA'] : null;
+    return '<section class="card arCard fieldSales"><div class="line"><h2>Ventas con IVA' + (va ? ' · ayer' : '') + '</h2><small>' + esc(va ? cierreHora() : vivoHora() || '—') + '</small></div>' +
       btn('sales', '<span>Centro<strong>' + esc(vh ? money(vh.total) : ND) + '</strong></span>' + icon('right', 17), 'saleLine') +
       btn('sales', '<span>Tienda <em>familia TIENDA NUEVA</em><strong>' + esc(tienda === null ? ND : money(tienda)) + '</strong></span>' + icon('right', 17), 'saleLine') +
       '<small class="arNote">Tienda está incluida en el total del centro. Mismo cálculo que Inicio (P86).</small></section>';
   }
   function seguimiento() {
-    const sy = syncHoy(), ci = sy && sy.campo, cl = sy && sy.clientes;
-    const inf = ci ? [ci.semaforo ? cap(String(ci.semaforo).toLowerCase()) : '', typeof ci.puntos === 'number' ? ci.puntos + '/100' : '', ci.tendencia ? cap(ci.tendencia) : '', sy.informe_hora || ''].filter(Boolean).join(' · ') : 'Sin Informe Diario de hoy';
+    const sy = syncHoy() || informeAyer(), ci = sy && sy.campo, cl = sy && sy.clientes, dA = sy && !syncHoy();
+    const inf = ci ? [dA ? 'Ayer' : '', ci.semaforo ? cap(String(ci.semaforo).toLowerCase()) : '', typeof ci.puntos === 'number' ? ci.puntos + '/100' : '', ci.tendencia ? cap(ci.tendencia) : '', sy.informe_hora || ''].filter(Boolean).join(' · ') : 'Sin Informe Diario de hoy';
     const rec = cl && typeof cl.reclamaciones_sin_respuesta === 'number' ? cl.reclamaciones_sin_respuesta : null;
     return '<section class="card arCard pulse"><h2>Seguimiento</h2>' + row('report4', 'field', ci && /rojo/i.test(ci.semaforo || '') ? 'red' : 'amber', 'Informe de Dirección', inf) +
-      row('clients4', 'team', rec ? 'amber' : 'green', 'Clientes', rec === null ? 'Sin dato de reclamaciones hoy' : rec ? cantidad(rec, 'reclamación sin respuesta', 'reclamaciones sin respuesta') : 'Sin reclamaciones pendientes de respuesta') + '</section>';
+      row('clients4', 'team', rec ? 'amber' : 'green', 'Clientes', rec === null ? 'Sin dato de reclamaciones hoy' : (dA ? 'Ayer: ' : '') + (rec ? cantidad(rec, 'reclamación sin respuesta', 'reclamaciones sin respuesta') : 'Sin reclamaciones pendientes de respuesta')) + '</section>';
   }
   function report4() {
-    const sy = syncHoy(), ci = sy && sy.campo, ng = sy && sy.negocio;
+    const sy = syncHoy() || informeAyer(), ci = sy && sy.campo, ng = sy && sy.negocio, dA = sy && !syncHoy();
     if (!sy) { panel('Informe de Dirección', info('Sin informe de hoy', 'El Informe Diario se lee a primera hora. No se muestran cifras de otro día.')); return; }
-    panel('Informe de Dirección', '<h2>' + esc(cap(dayName(hoyYmd()))) + '</h2><small>Informe Diario · ' + esc(sy.informe_hora || hm(S.sync.at)) + '</small>' + (ci && ci.semaforo ? badge('Campo · ' + cap(String(ci.semaforo).toLowerCase()) + (typeof ci.puntos === 'number' ? ' · ' + ci.puntos + '/100' : '') + (ci.tendencia ? ' · ' + cap(ci.tendencia) : ''), /rojo/i.test(ci.semaforo) ? 'red' : /verde/i.test(ci.semaforo) ? 'green' : 'amber') : '') +
-      (ng ? list([['Ocupación del campo (lectura del informe)', typeof ng.ocupacion_hoy === 'number' ? String(ng.ocupacion_hoy).replace('.', ',') + ' %' : ND], ['Jugadores previstos hoy (informe)', ng.jugadores_hoy ?? ND], ['Green fees de ayer', ng.green_fees_ayer ?? ND], ['Internacionales', typeof ng.cuota_internacional === 'number' ? String(ng.cuota_internacional).replace('.', ',') + ' %' : ND], ['Reservado próximos 7 días', euro0(ng.reservado_7d)]]) : '') +
+    panel('Informe de Dirección', '<h2>' + esc(cap(dayName(dA ? ayerYmd() : hoyYmd()))) + '</h2><small>' + (dA ? 'Informe de ayer; el de hoy llega hacia las 09:15' : 'Informe Diario') + ' · ' + esc(sy.informe_hora || hm(S.sync.at)) + '</small>' + (ci && ci.semaforo ? badge('Campo · ' + cap(String(ci.semaforo).toLowerCase()) + (typeof ci.puntos === 'number' ? ' · ' + ci.puntos + '/100' : '') + (ci.tendencia ? ' · ' + cap(ci.tendencia) : ''), /rojo/i.test(ci.semaforo) ? 'red' : /verde/i.test(ci.semaforo) ? 'green' : 'amber') : '') +
+      (ng ? list([['Ocupación del campo (lectura del informe)', typeof ng.ocupacion_hoy === 'number' ? String(ng.ocupacion_hoy).replace('.', ',') + ' %' : ND], [dA ? 'Jugadores previstos ese día (informe)' : 'Jugadores previstos hoy (informe)', ng.jugadores_hoy ?? ND], [dA ? 'Green fees del día anterior' : 'Green fees de ayer', ng.green_fees_ayer ?? ND], ['Internacionales', typeof ng.cuota_internacional === 'number' ? String(ng.cuota_internacional).replace('.', ',') + ' %' : ND], ['Reservado próximos 7 días', euro0(ng.reservado_7d)]]) : '') +
       info('Jugadores y green fees', 'Los jugadores del informe y los green fees son indicadores distintos y no se usan como equivalentes. Las reservas de Campo salen de GolfManager cada hora y pueden diferir de la lectura del informe.') +
       (ci && ci.resumen ? info('Resumen', ci.resumen) : '') + secondary('part', 'Ver parte del campo'));
   }
   function clients4() {
-    const sy = syncHoy(), cl = sy && sy.clientes;
+    const sy = syncHoy() || informeAyer(), cl = sy && sy.clientes;
     const v = (x) => typeof x === 'number' ? String(x) : ND;
-    panel('Atención al cliente', '<h2>Seguimiento de clientes</h2><small>' + esc(sy ? 'Informe de las ' + (sy.informe_hora || '') : 'Sin informe de hoy') + '</small>' + list([['Reclamaciones sin respuesta', v(cl && cl.reclamaciones_sin_respuesta)], ['Casos con dinero de clientes pendiente', v(cl && cl.dinero_pendiente)]]) + '<small>Las consultas generales de correo se miden por separado, en Correo · Clientes y equipo.</small>' + secondary('mailteam', 'Ver Clientes y equipo'));
+    panel('Atención al cliente', '<h2>Seguimiento de clientes</h2><small>' + esc(sy ? 'Informe ' + (syncHoy() ? '' : 'de ayer ') + 'de las ' + (sy.informe_hora || '') : 'Sin informe de hoy') + '</small>' + list([['Reclamaciones sin respuesta', v(cl && cl.reclamaciones_sin_respuesta)], ['Casos con dinero de clientes pendiente', v(cl && cl.dinero_pendiente)]]) + '<small>Las consultas generales de correo se miden por separado, en Correo · Clientes y equipo.</small>' + secondary('mailteam', 'Ver Clientes y equipo'));
   }
   function pageField() {
     return '<div class="arView fieldPage">' + hero(true) + '<div class="courseGrid"><div class="arColumn">' + opDetail() + seguimiento() + '</div><div class="arColumn">' + dailyGraph() + fieldSales() + '</div></div>' +
@@ -896,11 +917,11 @@
       (V.stateKey !== 'all' || V.dept !== 'all' ? '<div class="row resetfilters">' + badge([V.dept !== 'all' ? V.dept : null, V.stateKey !== 'all' ? ({ late: 'Entrada tarde', issue: 'Por revisar', out: 'Ya salieron' }[V.stateKey] || labels[V.stateKey] || 'Con turno') : null].filter(Boolean).join(' · '), 'blue') + btn('shiftclear', 'Quitar filtros', 'textbtn') + '</div>' : '') + timelineKey(m);
   }
   function pageStaff() {
-    const key = V.dayKey || autoDay(); const m = teamModel(key), z = m && totals(m.items);
+    let key = V.dayKey || (cierreAyer() ? 'ayer' : autoDay()); if (key === 'ayer' && !cierreAyer()) key = autoDay(); const m = teamModel(key), z = m && totals(m.items);
     const manana = addYmd(hoyYmd(), 1);
-    const message = !m ? 'Sin lectura válida' : key === 'manana' ? z.all + ' turnos previstos · ' + cap(dayName(manana)) : m.read ? cantidad(z.inside, 'persona dentro', 'personas dentro') : cantidad(z.planned, 'persona en horario previsto', 'personas en horario previsto');
-    const subtitle = !m ? 'No se han calculado presencias.' : key === 'manana' ? 'Solo cuadrante · Sin fichajes de mañana' : m.read ? z.all + ' con turno hoy · ' + (m.clock ? 'Fichajes leídos a las ' + m.clock : 'Hora no disponible') : 'Fichajes no disponibles · Solo cuadrante';
-    return '<div class="staffPage"><div class="shiftCover"><div><div class="shiftTag">' + icon('team', 16) + ' Equipo · GolfManager ' + esc(vivoHora() || '') + '</div><h2>' + esc(message) + '</h2><div class="sampletime">' + esc(subtitle) + '</div></div><div class="shiftTools">' + segments('shift', { hoy: 'Hoy', manana: 'Mañana' }, key) + btn('askshift', icon('settings', 16) + '<span>Preguntar al asistente</span>', 'sourceMode', 'Preguntar al asistente por los turnos') + '</div></div>' +
+    const message = !m ? 'Sin lectura válida' : key === 'manana' ? z.all + ' turnos previstos · ' + cap(dayName(manana)) : m.ayer ? 'Jornada de ayer' : m.read ? cantidad(z.inside, 'persona dentro', 'personas dentro') : cantidad(z.planned, 'persona en horario previsto', 'personas en horario previsto');
+    const subtitle = !m ? 'No se han calculado presencias.' : key === 'manana' ? 'Solo cuadrante · Sin fichajes de mañana' : m.read ? z.all + ' con turno ' + (m.ayer ? 'ayer' : 'hoy') + ' · ' + (m.clock ? 'Fichajes leídos ' + (m.ayer ? 'ayer ' : '') + 'a las ' + m.clock : 'Hora no disponible') : 'Fichajes no disponibles · Solo cuadrante';
+    return '<div class="staffPage"><div class="shiftCover"><div><div class="shiftTag">' + icon('team', 16) + ' Equipo · GolfManager ' + esc(selloVivo() || '') + '</div><h2>' + esc(message) + '</h2><div class="sampletime">' + esc(subtitle) + '</div></div><div class="shiftTools">' + segments('shift', cierreAyer() ? { ayer: 'Ayer', hoy: 'Hoy' } : { hoy: 'Hoy', manana: 'Mañana' }, key) + btn('askshift', icon('settings', 16) + '<span>Preguntar al asistente</span>', 'sourceMode', 'Preguntar al asistente por los turnos') + '</div></div>' +
       shiftsSummary(m) + filters(m) + '<div id="v6staffList" class="stack" aria-live="polite">' + listShifts(m) + '</div><p class="source" style="text-align:center">' + (m && m.read ? 'Las entradas tardías también se cuentan en su estado de presencia. ' : '') + 'Cuadrante y fichajes de GolfManager (Caddy Master, Gestión de Juego y Fitting). Un turno previsto no acredita la presencia.</p></div>';
   }
   function worker(key, id) {
@@ -911,7 +932,7 @@
         if (p.diff !== null) pairs.push(['Respecto al inicio', p.diff === 0 ? 'A la hora prevista' : Math.abs(p.diff) + ' min ' + (p.diff > 0 ? 'después' : 'antes')]);
         if (p.tin !== null && p.status !== 'review') { const t = (p.tout ?? m.at) - p.tin; pairs.push([p.tout === null ? 'Desde la entrada' : 'Entre fichajes', Math.floor(t / 60) + ' h ' + t % 60 + ' min']); } } }
     const note = p.off ? 'La ausencia se muestra sin indicar el motivo.' : key === 'manana' ? 'Solo se muestra el turno previsto de mañana.' : !m.read ? 'Fichajes no disponibles. El horario previsto no acredita la presencia.' : p.status === 'missing' ? 'Han pasado más de cinco minutos desde el inicio del turno y no figura una entrada. Comprueba el registro antes de sacar conclusiones.' : p.late ? 'La entrada supera en más de cinco minutos el inicio previsto. Comprueba si hubo un cambio de turno.' : p.status === 'inside' ? 'Hay un fichaje de entrada y no se ha registrado una salida en la última lectura.' : p.status === 'later' ? 'El turno todavía no ha empezado.' : p.status === 'out' ? 'Hay una hora de entrada y otra de salida.' : 'Revisa el cuadrante y la última lectura disponible.';
-    panel('Detalle del turno', '<div class="row">' + box('team', 'violet') + '<div><h2>' + esc(p.name) + '</h2><small>' + esc(cap(dayName(key === 'hoy' ? hoyYmd() : addYmd(hoyYmd(), 1)))) + '</small></div></div>' + staffStatus(p) + list(pairs) + (p.off ? '' : '<div class="detailAxis">' + axes(m).tracks(p) + '</div>' + timelineKey(m)) + info('Lectura del registro', note) + '<small>GolfManager · ' + (m.read && m.clock ? 'Fichajes de las ' + m.clock : 'Cuadrante') + '</small>' + (V.page === 'staff' ? secondary('close', 'Volver al equipo') : primary('go:staff', 'Ver todos los turnos')));
+    panel('Detalle del turno', '<div class="row">' + box('team', 'violet') + '<div><h2>' + esc(p.name) + '</h2><small>' + esc(cap(dayName(key === 'ayer' ? ayerYmd() : key === 'hoy' ? hoyYmd() : addYmd(hoyYmd(), 1)))) + '</small></div></div>' + staffStatus(p) + list(pairs) + (p.off ? '' : '<div class="detailAxis">' + axes(m).tracks(p) + '</div>' + timelineKey(m)) + info('Lectura del registro', note) + '<small>GolfManager · ' + (m.read && m.clock ? 'Fichajes de las ' + m.clock : 'Cuadrante') + '</small>' + (V.page === 'staff' ? secondary('close', 'Volver al equipo') : primary('go:staff', 'Ver todos los turnos')));
   }
 
   // ---------- pintado ----------
@@ -1001,7 +1022,7 @@
       case 'changearea': V.dept = action.slice(11); close(); pintado = ''; return render(true);
       case 'findp': return panel('Buscar en el equipo', '<input type="search" autocomplete="off" id="v6findp" aria-label="Nombre o puesto" placeholder="Nombre o puesto" value="' + esc(V.needle) + '"><div id="v6findResults">' + staffSearchResults(V.needle) + '</div>', '#v6findp');
       case 'employee': return worker(b, +c);
-      case 'askshift': { const k = V.dayKey || autoDay(); close(); try { D.openChat(false, { tarjeta: 'turnos', rotulo: 'Turnos de ' + (k === 'manana' ? 'mañana' : 'hoy'), dia: k === 'manana' ? addYmd(hoyYmd(), 1) : hoyYmd() }); } catch (e) { legacyClick('#orb'); } return; }
+      case 'askshift': { const k = V.dayKey || (cierreAyer() ? 'ayer' : autoDay()); close(); try { D.openChat(false, { tarjeta: 'turnos', rotulo: 'Turnos de ' + (k === 'manana' ? 'mañana' : k === 'ayer' ? 'ayer' : 'hoy'), dia: k === 'manana' ? addYmd(hoyYmd(), 1) : k === 'ayer' ? ayerYmd() : hoyYmd() }); } catch (e) { legacyClick('#orb'); } return; }
       case 'units': V.unitFilter = b; pintado = ''; return render(true);
       case 'trend': V.trend = b; V.barIndex = null; pintado = ''; return render(true);
       case 'pick': V.barIndex = +b; pintado = ''; return render(true);
