@@ -160,6 +160,9 @@
   function counts() {
     return { requests: (window.DPPET || {}).pendientes || 0, team: (window.DPEQUIPO || {}).pendientes || 0, tasks: prioridades().length, mail: correo().mios, staff: (() => { const m = teamModel('hoy'); return m && m.read ? totals(m.items).alerts : 0; })(), audit: auditoria().pend || 0 };
   }
+  // Smart Panel de la oficina (26/12/2026): enlace a su página, en otra pestaña y con la misma sesión.
+  P.tele = 'M3 5h18v12H3ZM8 21h8M12 17v4';
+  const aPanel = (h) => h.replace(/^<button type="button"/, '<a href="panel-ajustes.html" target="_blank" rel="noopener" style="text-decoration:none"').replace(/ data-v6a="[^"]*"/, '').replace(/<\/button>$/, '</a>');
   function navbtn(k, c) {
     const n = c[k]; const act = V.page === k;
     return '<button type="button" data-go6="' + k + '" data-v6a="go:' + k + '" class="navbtn ' + (act ? 'active' : '') + '" ' + (act ? 'aria-current="page"' : '') + ' aria-label="' + NAV[k] + '" title="' + NAV[k] + '">' + icon(k) + '<span class="navtxt">' + NAV[k] + '</span>' + (n ? '<span class="num">' + n + '</span>' : '') + '</button>';
@@ -169,7 +172,7 @@
     rail.innerHTML = K('<aside aria-label="Barra lateral"><div class="brand row">' + seal + '<div><b>Despacho</b><small>Dirección Deportiva</small></div></div>' +
       btn('search', icon('search', 18) + '<span>Buscar</span><kbd>Ctrl K</kbd>', 'searchbtn', 'Buscar en Despacho') +
       '<nav aria-label="Principal"><div class="group">Mi despacho</div>' + ['home', 'tasks', 'requests', 'mail', 'agenda'].map((k) => navbtn(k, c)).join('') +
-      '<div class="group">Gestión del CNG</div>' + ['field', 'staff', 'tournaments', 'team', 'audit'].map((k) => navbtn(k, c)).join('') + '</nav><div class="grow"></div>' +
+      '<div class="group">Gestión del CNG</div>' + ['field', 'staff', 'tournaments', 'team', 'audit'].map((k) => navbtn(k, c)).join('') + aPanel(btn('', icon('tele') + '<span class="navtxt">Smart Panel</span>', 'navbtn', 'Smart Panel')) + '</nav><div class="grow"></div>' +
       btn('personal', icon('user') + '<span class="navtxt">Personal</span>', 'navbtn ' + (V.page === 'personal' ? 'active' : ''), 'Personal') +
       btn('prefs', icon('settings') + '<span class="navtxt">Ajustes</span>', 'navbtn', 'Ajustes') +
       btn('profile', '<span class="avatar">' + esc(nm.slice(0, 1).toUpperCase()) + 'V</span><div class="grow"><b>' + esc(nm) + ' Vela</b><small>Dirección Deportiva</small></div>' + icon('switch', 16), 'account row', 'Perfil y acceso') + '</aside>');
@@ -734,7 +737,7 @@
     panel('Mi perfil', '<div class="row"><span class="avatar" style="width:60px;height:60px;font-size:20px">' + esc(nm.slice(0, 1)) + 'V</span><div><h2>' + esc(nm) + ' Vela</h2><small>Dirección Deportiva · Centro Nacional de Golf</small></div></div><div>' +
       row('go:home', 'home', 'blue', 'Despacho', 'Centro Nacional de Golf') + row('personal', 'user', 'violet', 'Personal', 'Libreta y asuntos separados del CNG') + row('prefs', 'settings', 'gray', 'Ajustes') + row('logout', 'out', 'gray', 'Cerrar sesión') + '</div>');
   }
-  function morePanel() { panel('Más', '<div>' + ['requests', 'agenda', 'field', 'staff', 'tournaments', 'team', 'audit'].map((k) => row('go:' + k, k, 'blue', NAV[k], k === 'team' && counts().team ? cantidad(counts().team, 'necesidad espera su respuesta', 'necesidades esperan su respuesta') : '')).join('') + row('personal', 'user', 'violet', 'Personal') + row('profile', 'user', 'violet', 'Mi perfil y acceso') + row('prefs', 'settings', 'gray', 'Ajustes') + '</div>'); }
+  function morePanel() { panel('Más', '<div>' + ['requests', 'agenda', 'field', 'staff', 'tournaments', 'team', 'audit'].map((k) => row('go:' + k, k, 'blue', NAV[k], k === 'team' && counts().team ? cantidad(counts().team, 'necesidad espera su respuesta', 'necesidades esperan su respuesta') : '')).join('') + aPanel(row('', 'tele', 'blue', 'Smart Panel')).replace('text-decoration:none', 'text-decoration:none;color:inherit') + row('personal', 'user', 'violet', 'Personal') + row('profile', 'user', 'violet', 'Mi perfil y acceso') + row('prefs', 'settings', 'gray', 'Ajustes') + '</div>'); }
   function eventPanel(id) {
     const e = (S.events || []).find((x) => String(x.id) === String(id)); if (!e) return;
     const d = new Date(e.inicio).toLocaleDateString('en-CA', { timeZone: TZ });
