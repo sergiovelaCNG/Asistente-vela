@@ -109,8 +109,9 @@
   const unidad = (o, k, f) => { const u = o && o[k]; return u && typeof u[f] === 'number' ? u[f] : null; };
 
   // ---------- estado de la vista ----------
-  const NAV = { home: 'Inicio', tasks: 'Asuntos', requests: 'Peticiones', mail: 'Correo', agenda: 'Agenda', field: 'Campo', staff: 'Fichajes', tournaments: 'Torneos', team: 'Equipo', audit: 'Auditoría' };
-  const LEG = { home: 'pInicio', tasks: 'pTuyo', requests: 'pPeticiones', mail: 'pCorreo', agenda: 'pReuniones', field: 'pCentro', staff: 'pInicio', tournaments: 'pTorneos', team: 'pEquipo', audit: 'pAuditoria' };
+  P.super = 'M12 2.5 4 6v5.5c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10V6ZM8 12h2l1.5-3 2 6 1.2-3H17';
+  const NAV = { home: 'Inicio', super: 'Supervisor', tasks: 'Asuntos', requests: 'Peticiones', mail: 'Correo', agenda: 'Agenda', field: 'Campo', staff: 'Fichajes', tournaments: 'Torneos', team: 'Equipo', audit: 'Auditoría' };
+  const LEG = { home: 'pInicio', super: 'pInicio', tasks: 'pTuyo', requests: 'pPeticiones', mail: 'pCorreo', agenda: 'pReuniones', field: 'pCentro', staff: 'pInicio', tournaments: 'pTorneos', team: 'pEquipo', audit: 'pAuditoria' };
   const V = { page: 'home', dayKey: null, dept: 'all', stateKey: 'all', needle: '', unitFilter: 'all', trend: 'Golf', barIndex: null, agendaDate: null, edicion: null, seen: '' };
   try { const p = sessionStorage.getItem('dp13.page'); if (p && (NAV[p] || p === 'personal')) V.page = p; } catch (e) { /* */ }
   const ORDEN = ['field', 'tournaments', 'staff', 'mail', 'audit', 'sales'];
@@ -172,7 +173,7 @@
   // ---------- carril, cabecera y barra móvil ----------
   function nombre() { const g = ($('#greet') && $('#greet').textContent) || ''; const m = g.match(/,\s*([^\s,.!]+)/); return m ? m[1] : 'Sergio'; }
   function counts() {
-    return { requests: (window.DPPET || {}).pendientes || 0, team: (window.DPEQUIPO || {}).pendientes || 0, tasks: prioridades().length, mail: correo().mios, staff: (() => { const m = teamModel('hoy'); return m && m.read ? totals(m.items).alerts : 0; })(), audit: auditoria().pend || 0 };
+    return { super: (window.DPSUP || {}).pendientes || 0, requests: (window.DPPET || {}).pendientes || 0, team: (window.DPEQUIPO || {}).pendientes || 0, tasks: prioridades().length, mail: correo().mios, staff: (() => { const m = teamModel('hoy'); return m && m.read ? totals(m.items).alerts : 0; })(), audit: auditoria().pend || 0 };
   }
   // Smart Panel de la oficina (26/12/2026): enlace a su página, en otra pestaña y con la misma sesión.
   P.tele = 'M3 5h18v12H3ZM8 21h8M12 17v4';
@@ -185,7 +186,7 @@
     const c = counts(); const nm = nombre();
     rail.innerHTML = K('<aside aria-label="Barra lateral"><div class="brand row">' + seal + '<div><b>Despacho</b><small>Dirección Deportiva</small></div></div>' +
       btn('search', icon('search', 18) + '<span>Buscar</span><kbd>Ctrl K</kbd>', 'searchbtn', 'Buscar en Despacho') +
-      '<nav aria-label="Principal"><div class="group">Mi despacho</div>' + ['home', 'tasks', 'requests', 'mail', 'agenda'].map((k) => navbtn(k, c)).join('') +
+      '<nav aria-label="Principal"><div class="group">Mi despacho</div>' + ['home', 'super', 'tasks', 'requests', 'mail', 'agenda'].map((k) => navbtn(k, c)).join('') +
       '<div class="group">Gestión del CNG</div>' + ['field', 'staff', 'tournaments', 'team', 'audit'].map((k) => navbtn(k, c)).join('') + aPanel(btn('', icon('tele') + '<span class="navtxt">Smart Panel</span>', 'navbtn', 'Smart Panel')) + '</nav><div class="grow"></div>' +
       btn('personal', icon('user') + '<span class="navtxt">Personal</span>', 'navbtn ' + (V.page === 'personal' ? 'active' : ''), 'Personal') +
       btn('prefs', icon('settings') + '<span class="navtxt">Ajustes</span>', 'navbtn', 'Ajustes') +
@@ -352,6 +353,7 @@
     const inc = S.items.filter((it) => D.open(it) && D.isInc(it)); if (inc.length) L.push(['legacy:pCentro:dInc', 'alert', 'red', cantidad(inc.length, 'incidencia abierta', 'incidencias abiertas'), inc[0].titulo || '']);
     const al = (Array.isArray(S.vig) ? S.vig : []).filter((r) => r.activa && r.en_alerta); if (al.length) L.push(['legacy:pCentro:dVig', 'eye', 'red', cantidad(al.length, 'regla en alerta', 'reglas en alerta'), al[0].titulo || '']);
     const t = proximoTorneo(); if (t.ok && t.decisiones) L.push(['go:tournaments', 'tournaments', 'amber', cantidad(t.decisiones, 'decisión de torneos', 'decisiones de torneos'), 'Agente de Torneos']);
+    const ns = (window.DPSUP || {}).pendientes; if (ns) L.push(['go:super', 'super', 'amber', cantidad(ns, 'decisión del supervisor te espera', 'decisiones del supervisor te esperan'), 'Supervisor']);
     const ne = (window.DPEQUIPO || {}).pendientes; if (ne) L.push(['go:team', 'team', 'amber', cantidad(ne, 'necesidad del equipo por responder', 'necesidades del equipo por responder'), 'Equipo']);
     return L;
   }
@@ -757,7 +759,7 @@
     panel('Mi perfil', '<div class="row"><span class="avatar" style="width:60px;height:60px;font-size:20px">' + esc(nm.slice(0, 1)) + 'V</span><div><h2>' + esc(nm) + ' Vela</h2><small>Dirección Deportiva · Centro Nacional de Golf</small></div></div><div>' +
       row('go:home', 'home', 'blue', 'Despacho', 'Centro Nacional de Golf') + row('personal', 'user', 'violet', 'Personal', 'Libreta y asuntos separados del CNG') + row('prefs', 'settings', 'gray', 'Ajustes') + row('logout', 'out', 'gray', 'Cerrar sesión') + '</div>');
   }
-  function morePanel() { panel('Más', '<div>' + ['requests', 'agenda', 'field', 'staff', 'tournaments', 'team', 'audit'].map((k) => row('go:' + k, k, 'blue', NAV[k], k === 'team' && counts().team ? cantidad(counts().team, 'necesidad espera su respuesta', 'necesidades esperan su respuesta') : '')).join('') + aPanel(row('', 'tele', 'blue', 'Smart Panel')).replace('text-decoration:none', 'text-decoration:none;color:inherit') + row('personal', 'user', 'violet', 'Personal') + row('profile', 'user', 'violet', 'Mi perfil y acceso') + row('prefs', 'settings', 'gray', 'Ajustes') + '</div>'); }
+  function morePanel() { panel('Más', '<div>' + ['super', 'requests', 'agenda', 'field', 'staff', 'tournaments', 'team', 'audit'].map((k) => row('go:' + k, k, 'blue', NAV[k], k === 'team' && counts().team ? cantidad(counts().team, 'necesidad espera su respuesta', 'necesidades esperan su respuesta') : '')).join('') + aPanel(row('', 'tele', 'blue', 'Smart Panel')).replace('text-decoration:none', 'text-decoration:none;color:inherit') + row('personal', 'user', 'violet', 'Personal') + row('profile', 'user', 'violet', 'Mi perfil y acceso') + row('prefs', 'settings', 'gray', 'Ajustes') + '</div>'); }
   function eventPanel(id) {
     const e = (S.events || []).find((x) => String(x.id) === String(id)); if (!e) return;
     const d = new Date(e.inicio).toLocaleDateString('en-CA', { timeZone: TZ });
@@ -940,6 +942,7 @@
     if (V.page === 'home') return pageHome();
     if (V.page === 'field') return pageField();
     if (V.page === 'staff') return pageStaff();
+    if (V.page === 'super') return window.DPSUP ? window.DPSUP.pagina() : '';
     return pageLegacy(V.page);
   }
   let pintado = '';
@@ -964,6 +967,7 @@
       D.setTab(LEG[k], target);
     }
     try { sessionStorage.setItem('dp13.page', V.page); } catch (e) { /* */ }
+    if (k === 'super' && window.DPSUP) window.DPSUP.leer();
     pintado = ''; render(); if (!target) main.scrollTop = 0;
     else requestAnimationFrame(() => { const el = document.getElementById(target); if (el) el.scrollIntoView({ block: 'start' }); });
   }
@@ -973,7 +977,7 @@
     if (V.page === 'personal') { if ($('#per') && $('#per').hidden) { V.page = 'home'; render(); } return; }
     const vis = Object.keys(LEG2V).find((id) => { const el = document.getElementById(id); return el && !el.hidden && !$('#cng').hidden; });
     if (vis && LEG2V[vis] !== V.page) { V.page = LEG2V[vis]; pintado = ''; render(); }
-    else if (!vis && $('#pInicio') && !$('#pInicio').hidden && !['home', 'staff'].includes(V.page)) { V.page = 'home'; pintado = ''; render(); }
+    else if (!vis && $('#pInicio') && !$('#pInicio').hidden && !['home', 'staff', 'super'].includes(V.page)) { V.page = 'home'; pintado = ''; render(); }
     if ($('#per') && !$('#per').hidden && V.page !== 'personal') { V.page = 'personal'; render(); }
   }
 
@@ -1028,7 +1032,7 @@
       case 'pick': V.barIndex = +b; pintado = ''; return render(true);
       case 'week': { const d = V.agendaDate || hoyYmd(); V.agendaDate = addYmd(d, 7 * (+b)); pintado = ''; return render(true); }
       case 'date': V.agendaDate = b; pintado = ''; return render(true);
-      default: return undefined;
+      default: return /^sup/.test(a) && window.DPSUP ? window.DPSUP.act(action) : undefined;
     }
   }
   function staffSearchResults(q) { const m = teamModel(); if (!m) return ''; const f = m.items.filter((p) => norm(p.name + ' ' + p.role + ' ' + p.area).includes(norm(q))); return K(f.map((p) => row('employee:' + m.key + ':' + p.id, 'team', 'blue', p.name, p.area + ' · ' + rangeText(p) + (m.read && p.tin !== null ? ' · Entrada ' + fmtTime(p.tin) : ''))).join('') || '<p class="middleNote">No se han encontrado coincidencias.</p>'); }
@@ -1071,6 +1075,6 @@
     const f = [A.leido, A.at, (A.anot || []).length, A.error, E.cargado, E.at, (E.filas || []).length, E.error, JSON.stringify(S.campoParte || null).length, S.loaded, ($('#hAcc') || {}).textContent].join('|');
     if (f !== firma) { firma = f; if (!layer.firstChild) { pintado = ''; render(true); } }
   }, 1500);
-  window.DP13 = { V, render, go, act, prioridades, estadoInicio, teamModel, ventasHoy };
+  window.DP13 = { ui: { icon, btn, panel, close, toast, badge }, V, render, go, act, prioridades, estadoInicio, teamModel, ventasHoy };
   arrancar();
 })();
