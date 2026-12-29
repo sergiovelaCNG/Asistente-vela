@@ -5,7 +5,7 @@
   'use strict';
   const D = window.DP10, ref = document.getElementById('pTorneos'), app = document.getElementById('appView');
   if (!D || !D.sb || !ref || document.getElementById('pEquipo')) return;
-  const SRC = 'equipo.html?en=despacho', O = window.location.origin;
+  const SRC = 'equipo-despacho.html?en=despacho', O = window.location.origin;
   const s = document.createElement('section'); s.className = 'tab'; s.id = 'pEquipo'; s.setAttribute('aria-label', 'Equipo'); s.hidden = true;
   s.innerHTML = '<div class="ev-bar"><button type="button" id="equipoRecargar">Recargar</button><a href="equipo.html" target="_blank" rel="noopener">Abrir como lo ve el equipo ↗</a></div><iframe id="equipoFrame" title="Plataforma del equipo" referrerpolicy="same-origin"></iframe>';
   ref.after(s);

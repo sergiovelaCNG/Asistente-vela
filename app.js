@@ -1996,7 +1996,7 @@
     if (a.estado === 'ejecutando') return '<div class="chsale"><b class="chseg"></b><span>Enviando…</span></div>';
     if (a.estado === 'hecha') return '<div class="chrow suelta">' + chPunto('ok') + '<div class="tx"><b>' + esc(a.resultado || 'Enviado') + '</b><small>Queda en el registro de hoy</small></div></div>';
     if (a.estado === 'error') return '<div class="chrow suelta">' + chPunto('crit') + '<div class="tx"><b>No ha salido</b><small>' + esc(a.resultado || '') + '</small></div></div><div class="chacts"><button type="button" class="btn" data-ch="reintentar" data-id="' + id + '">Volver a intentarlo</button><a class="btn ghost" href="' + gm + '" target="_blank" rel="noopener">Abrir en Gmail</a></div>';
-    return '<p class="chsrc">Descartado. El borrador sigue en Gmail por si lo quiere.</p>';
+    return '<p class="chsrc">Descartado. El borrador sigue en Gmail por si lo quieres.</p>';
   }
   function chLibreta(id) {
     const n = (state.libreta || []).find((x) => x.id === id);
@@ -2007,7 +2007,7 @@
       const fecha = o.fecha_limite ? fmtShort(parseYmd(o.fecha_limite)) : '';
       let sub = '', est = 'ok';
       if (o.error) { sub = 'No se pudo: ' + o.error; est = 'crit'; }
-      else if (o.tipo === 'reunion') { sub = 'En su calendario · ' + [fecha, o.hora].filter(Boolean).join(' · ') + (o.invitados && o.invitados.length ? ' · ' + o.invitados.length + (o.invitados.length === 1 ? ' invitación enviada' : ' invitaciones enviadas') : '') + (o.ya_estaba ? ' · ya estaba' : ''); if (o.choca && o.choca.length) { sub += ' · Choca con «' + o.choca.join('», «') + '»'; est = 'aviso'; } if (o.sin_invitar && o.sin_invitar.length) { sub += ' · Sin invitar: ' + o.sin_invitar.join(', '); est = 'aviso'; } }
+      else if (o.tipo === 'reunion') { sub = 'En tu calendario · ' + [fecha, o.hora].filter(Boolean).join(' · ') + (o.invitados && o.invitados.length ? ' · ' + o.invitados.length + (o.invitados.length === 1 ? ' invitación enviada' : ' invitaciones enviadas') : '') + (o.ya_estaba ? ' · ya estaba' : ''); if (o.choca && o.choca.length) { sub += ' · Choca con «' + o.choca.join('», «') + '»'; est = 'aviso'; } if (o.sin_invitar && o.sin_invitar.length) { sub += ' · Sin invitar: ' + o.sin_invitar.join(', '); est = 'aviso'; } }
       else if (o.tipo === 'recordatorio') sub = 'Aviso en su calendario · ' + [fecha, o.hora].filter(Boolean).join(' · ');
       else if (o.sumado) sub = 'Añadido a «' + (o.relacionado || 'un asunto abierto') + '»';
       else if (o.tipo === 'idea') { sub = 'Idea guardada en la Libreta'; est = ''; }
@@ -2031,14 +2031,16 @@
     if (tj.tipo === 'aviso') return '<p class="chsrc">' + esc(tj.texto || '') + '</p>';
     return '';
   }
+  var LZAT={home:['Ponme al día','¿Qué es lo más urgente?','¿Qué correos esperan respuesta?'],tasks:['¿Qué es lo más urgente?','Cierra los dos primeros','Recuérdame mañana llamar a la federación'],mail:['¿Qué correos esperan respuesta?','Prepara una respuesta','¿Y los correos del equipo?'],staff:['¿Quién no ha fichado?','¿A qué hora ha fichado cada uno?','¿Quién trabaja mañana?'],field:['¿Cómo va el campo?','¿Cómo van las ventas?','¿Cuántas bolsas hay listas?'],tournaments:['¿Qué torneos hay esta semana?','Recuérdame el lunes revisar los horarios del torneo','¿Cómo va el campo?'],team:['¿Cuántas bolsas hay listas?','¿Qué delegué y sigue sin respuesta?','Pide a Caddy Master que revise los carros'],requests:['¿Qué delegué y sigue sin respuesta?','Pide a Caddy Master que revise los carros','¿Quién trabaja hoy?']};
   function chVacio() {
     const hoy = ymd(today());
     const hechas = Object.keys(chat.acc).map((k) => chat.acc[k]).filter((a) => a.estado === 'hecha' && a.hecha_at && ymd(new Date(a.hecha_at)) === hoy).sort((x, y) => String(y.hecha_at).localeCompare(String(x.hecha_at))).slice(0, 4);
-    const atajos = ['¿Qué tengo abierto?', '¿Qué delegué y sigue sin respuesta?', '¿Quién trabaja mañana?'];
-    return '<div class="chvacio"><p class="hola">Dígame.</p>' +
-      (hechas.length ? '<span class="lbl">REGISTRO DE HOY</span><div class="chcard">' + hechas.map((a) => '<div class="chrow">' + chPunto('ok') + '<div class="tx"><b>' + esc(a.resumen || 'Correo enviado') + '</b></div><span class="hrs">' + esc(chHora(a.hecha_at)) + '</span></div>').join('') + '</div>' : '') +
-      '<span class="lbl">ATAJOS</span><div class="chopts">' + atajos.map((t) => '<button type="button" data-ch="atajo">' + esc(t) + '</button>').join('') + '</div></div>';
+    const lzk = document.documentElement.getAttribute('data-v6page'); const atajos = LZAT[lzk] || LZAT.home;
+    return '<div class="chvacio"><p class="hola">¿En qué te ayudo?</p><p class="lz-hs">Pregunta por el día, pide que apunte o cierre algo, o que prepare un correo.</p>' +
+      (hechas.length ? '<span class="lbl">Enviado hoy</span><div class="chcard">' + hechas.map((a) => '<div class="chrow">' + chPunto('ok') + '<div class="tx"><b>' + esc(a.resumen || 'Correo enviado') + '</b></div><span class="hrs">' + esc(chHora(a.hecha_at)) + '</span></div>').join('') + '</div>' : '') +
+      '<span class="lbl">Prueba con</span><div class="chopts">' + atajos.map((t) => '<button type="button" data-ch="atajo">' + esc(t) + '</button>').join('') + '</div></div>';
   }
+  function lzSig(m, u) { const s = u && m.tarjeta && m.tarjeta.siguientes; return s && s.length ? '<div class="lz-sig">' + s.map((x) => typeof x === 'string' ? '<button type="button" data-ch="atajo">' + esc(x) + '</button>' : '<button type="button" class="ir"' + (x.go ? ' data-go="' + esc(x.go) + '"' : /^(p:sales|part)$/.test(x.v6 || '') ? ' data-v6="' + esc(x.v6) + '"' : '') + '>' + esc(x.t) + '</button>').join('') + '</div>' : ''; }
   function chatPintar(alFinal) {
     const log = $('#chLog'); if (!log) return;
     const abajo = alFinal || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
@@ -2050,9 +2052,9 @@
       if (m.rol === 'yo') {
         const t = m.texto || (m.contexto && m.contexto.eleccion ? 'Esa' : '');
         html += '<div class="chyo' + (m.estado === 'error' ? ' err' : '') + '">' + esc(t) + '</div>';
-        if (!contestado[m.id] && m.estado !== 'error' && m.estado !== 'listo') html += '<p class="chpens">' + (Date.now() - Date.parse(m.at) > 180000 ? 'Sin respuesta. Vuelva a intentarlo.' : '…') + '</p>';
+        if (!contestado[m.id] && m.estado !== 'error' && m.estado !== 'listo') html += '<p class="chpens">' + (Date.now() - Date.parse(m.at) > 180000 ? 'No ha llegado la respuesta. Vuelve a preguntármelo.' : '<span class="lz-pen" role="status"><i></i><i></i><i></i>Buscando en tus datos</span>') + '</p>';
       } else {
-        html += '<div class="chel">' + (m.texto ? '<p class="lead">' + esc(m.texto) + '</p>' : '') + chTarjeta(m.tarjeta, m, ultimoEl && ultimoEl.id === m.id) + '</div>';
+        html += '<div class="chel">' + (m.texto ? '<p class="lead">' + esc(m.texto) + '</p>' : '') + chTarjeta(m.tarjeta, m, ultimoEl && ultimoEl.id === m.id) + lzSig(m, ultimoEl && ultimoEl.id === m.id) + '</div>';
       }
     });
     log.innerHTML = html || chVacio();
@@ -2112,6 +2114,16 @@
     $('#chMic').setAttribute('aria-pressed', 'true');
     try { r.start(); } catch (e) { chat.rec = null; $('#chMic').setAttribute('aria-pressed', 'false'); }
   });
+  // P245 · pedir algo al equipo desde el asistente: la petición la crea esta app con la sesión de Dirección (pet_crear) y el motor lo comprueba después.
+  async function chPedir(b, o) {
+    const p = o.valor.pedir; b.disabled = true; chStatus('Pidiéndolo…');
+    if (!o.clave) o.clave = crypto.randomUUID(); // un segundo toque no la duplica
+    try {
+      const { data, error } = await sb.rpc('pet_crear', { p: { texto: p.texto, areas: p.areas, dia: p.dia, clave: o.clave } });
+      if (error || !data || !data.id) throw new Error((error && error.message) || 'sin respuesta');
+      chStatus(''); chatEnviar(o.rotulo, { eleccion: { continuar: 'pedido', id: data.id } });
+    } catch (e) { b.disabled = false; chStatus('No se ha podido pedir. Inténtalo otra vez o hazlo desde Peticiones.'); }
+  }
   function chMandar() { const t = $('#chTxt').value.trim(); if (!t) return; chStopMic(); $('#chTxt').value = ''; $('#chTxt').placeholder = 'Escribe o dicta…'; chAlto(); try { localStorage.removeItem('dp.chat'); } catch (e) {} chatEnviar(t); }
   $('#chEnviar').addEventListener('click', chMandar);
   $('#chTxt').addEventListener('input', (ev) => { if (chat.rec && ev.isTrusted) chStopMic(); /* V13.2.1: si escribe a mano, el dictado se para y no le pisa el texto */ chAlto(); try { localStorage.setItem('dp.chat', $('#chTxt').value); } catch (e) {} });
@@ -2129,7 +2141,7 @@
     else if (que === 'corregir') { const t = $('#chTxt'); t.placeholder = '¿Qué cambio? Más corto, añade que…'; t.focus(); }
     else if (que === 'atajo') chatEnviar(b.textContent);
     else if (que === 'sinctx') { chat.ctx = null; chCtx(); }
-    else if (que === 'elegir') { const m = chat.msgs.find((x) => x.id === b.dataset.m); const o = m && m.tarjeta && m.tarjeta.opciones && m.tarjeta.opciones[Number(b.dataset.i)]; if (o) chatEnviar(o.rotulo, { eleccion: o.valor }); }
+    else if (que === 'elegir') { const m = chat.msgs.find((x) => x.id === b.dataset.m); const o = m && m.tarjeta && m.tarjeta.opciones && m.tarjeta.opciones[Number(b.dataset.i)]; if (o && o.valor && o.valor.pedir) chPedir(b, o); else if (o) chatEnviar(o.rotulo, { eleccion: o.valor }); }
   });
   // Turnos de Centro: Hoy / Mañana, y «Preguntar» con la tarjeta como contexto (solo con la conversación encendida).
   function turnosBarra(cual) {
@@ -2174,7 +2186,7 @@
 
   // ---------- estados de las acciones ----------
   const V9G = [
-    { k: 'propuesta', t: 'Por confirmar', d: 'Propuestas: esperan su toque' },
+    { k: 'propuesta', t: 'Por confirmar', d: 'Propuestas: esperan tu toque' },
     { k: 'curso', t: 'En curso', d: 'Confirmadas o ejecutándose' },
     { k: 'hecha', t: 'Ejecutadas hoy', d: 'Hechas hoy' },
     { k: 'fallida', t: 'Fallidas', d: 'No han salido' },
@@ -2210,7 +2222,7 @@
     const lista = v9Lista(); const cuenta = {}; lista.forEach((a) => { cuenta[a.g] = (cuenta[a.g] || 0) + 1; });
     const e = $('#chEstado'); if (e) e.innerHTML = lista.length ? v9Chips(cuenta, false) : '';
     const h = $('#hAcc'); if (h) { const html = v9Chips(cuenta, true); h.innerHTML = html; h.hidden = !html; }
-    const s = $('#hAsistS'); if (s) s.textContent = chatOn() ? 'Escriba o dicte: cerrar asuntos, correos, reuniones…' : 'Suelte lo que tenga en la cabeza: va a la Libreta';
+    const s = $('#hAsistS'); if (s) s.textContent = chatOn() ? 'Escribe o dicta: cerrar asuntos, correos, reuniones…' : 'Suelta lo que tengas en la cabeza: va a la Libreta';
     const l = $('#chAcList');
     if (l) {
       if (!v9Filtro || !cuenta[v9Filtro]) { v9Filtro = cuenta[v9Filtro] ? v9Filtro : ''; l.hidden = true; l.innerHTML = ''; return; }
@@ -2328,7 +2340,7 @@
     const cs = (a.compromisos || []).map((c, i) => '<li><label><input type="checkbox" data-cleo-comp="' + i + '" checked> ' + esc(c.que) + ' <span class="muted">· ' + esc(c.quien || 'sin responsable') + ' · ' + esc(c.plazo ? 'plazo ' + relDate(c.plazo) : 'sin plazo') + ' · ' + (c.naturaleza === 'compromiso' ? 'compromiso' : 'tarea propuesta') + '</span></label><br><span class="muted cl-ev">«' + esc(c.evidencia || '') + '»</span></li>').join('');
     return '<div class="cl-dos">' + (a.resumen ? '<p class="cl-res">' + esc(a.resumen) + '</p>' : '') +
       ((a.decisiones || []).length ? '<h4>Decisiones</h4><ul>' + a.decisiones.map((x) => '<li>' + esc(x.texto) + ' <span class="cl-nat ' + (x.naturaleza === 'decision' ? 'ok">decisión' : 'rec">propuesta') + '</span><br><span class="muted cl-ev">«' + esc(x.evidencia || '') + '»</span></li>').join('') + '</ul>' : '') +
-      (cs ? '<h4>Compromisos (marque los que pasan a su lista)</h4><ul>' + cs + '</ul>' : '') +
+      (cs ? '<h4>Compromisos (marca los que pasan a tu lista)</h4><ul>' + cs + '</ul>' : '') +
       ((a.pendientes || []).length ? '<h4>Queda pendiente</h4><ul>' + a.pendientes.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') +
       ((a.borradores || []).length ? '<h4>Borradores de comunicación (no se envían)</h4><ul>' + a.borradores.map((x) => '<li><b>' + esc(x.asunto) + '</b> <span class="muted">· para ' + esc(x.para) + '</span><br>' + esc(x.cuerpo) + '</li>').join('') + '</ul>' : '') +
       (p.acta_confirmada ? '<p class="cl-pie">Acta confirmada.</p>' : '<p class="cl-acc"><button type="button" class="mini" data-cleo="confirmar" data-id="' + esc(p.id) + '">Confirmar acta</button></p>') + '</div>';
@@ -2413,7 +2425,7 @@
         if (filas.length) { const { error } = await sb.from('asuntos').upsert(filas, { onConflict: 'id', ignoreDuplicates: true }); if (error) throw error; }
         for (const iid of (p.acta.ideas_tratadas || [])) await sb.from('asuntos').update({ estado: 'hecho', hecho_at: ahora }).eq('id', iid).eq('origen', 'cleopoldo').eq('estado', 'pendiente');
         const { error: e2 } = await sb.from('prep').update({ acta_confirmada: true }).eq('id', p.id); if (e2) throw e2;
-        p.acta_confirmada = true; await loadTable('asuntos'); toast('Acta confirmada' + (filas.length ? ': ' + filas.length + ' compromiso' + (filas.length === 1 ? '' : 's') + ' en su lista.' : '.'));
+        p.acta_confirmada = true; await loadTable('asuntos'); toast('Acta confirmada' + (filas.length ? ': ' + filas.length + ' compromiso' + (filas.length === 1 ? '' : 's') + ' en tu lista.' : '.'));
       }
     } catch (e) { toast('No se ha podido guardar: ' + String((e && e.message) || e).slice(0, 80)); }
     finally { b.disabled = false; renderReuniones(); }

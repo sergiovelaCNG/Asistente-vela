@@ -5,7 +5,7 @@
 (function (win) {
   'use strict';
   const doc = win.document;
-  const SRC = 'calendario.html?en=despacho';
+  const SRC = 'calendario-despacho.html?en=despacho';
   const frame = doc.getElementById('cngEventosFrame');
   const tab = doc.getElementById('pTorneos');
   const app = doc.getElementById('appView');

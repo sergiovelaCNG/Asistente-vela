@@ -13,15 +13,16 @@
    Base histórica: 3.0.x (V14 · P230), 2.2.0 (V13.4 · P229), 2.1.0 (V13.3 · P228), 2.0.0 (V13.1). */
 (function () {
 'use strict';
+const LZC=(a,b)=>window.__LUZ?'light-dark('+a+','+b+')':a; // P245 · dentro de Despacho, color según claro u oscuro
 /* ---------- tipos, modalidades y colores ---------- */
 const TSN={torneo:'Torneos',grupo:'Grupos',rest:'Restaurante',mant:'Mantenim.',otro:'Otros'};
 /* V16.4 colores por tipo (Sr. Vela 23/12): torneos azul, mantenimiento verde, restaurante amarillo, grupos terracota, otros gris pizarra. */
-const T={torneo:{n:'Torneos de golf',c:'#1857ac',t:'#dfedff'},grupo:{n:'Grupos de extranjeros',c:'#a8452a',t:'#fde4da'},rest:{n:'Restaurante',c:'#7f5c00',t:'#fff1b8'},mant:{n:'Mantenimiento',c:'#1b7337',t:'#daf2e1'},otro:{n:'Otros eventos',c:'#4a5a6d',t:'#e6ebf1'}};
+const T={torneo:{n:'Torneos de golf',c:LZC('#1857ac','rgb(156,197,252)'),t:LZC('#dfedff','rgba(71,141,235,0.3)')},grupo:{n:'Grupos de extranjeros',c:LZC('#a8452a','rgb(252,176,156)'),t:LZC('#fde4da','rgba(235,106,71,0.3)')},rest:{n:'Restaurante',c:LZC('#7f5c00','rgb(252,226,156)'),t:LZC('#fff1b8','rgba(235,190,71,0.3)')},mant:{n:'Mantenimiento',c:LZC('#1b7337','rgb(156,252,186)'),t:LZC('#daf2e1','rgba(71,235,123,0.3)')},otro:{n:'Otros eventos',c:LZC('#4a5a6d','#dfe6f0'),t:LZC('#e6ebf1','rgba(255,255,255,.16)')}};
 const TK0=Object.keys(T);
 const AP='Abierto · propio del CNG',AE='Abierto · de empresa externa',FE='Federativo',PV='Privado · cierra el campo',PO='Pool · entre amigos',IC='Interclubes',ES='Escuela',OT='Otros';
 const SC='Sin clasificar';const MOD=[AP,AE,FE,PV,PO,IC,ES,OT,SC];
 /* Colores de la maqueta: federativo azul, abierto propio verde, pool morado, abierto de empresa naranja, privado granate, sin clasificar gris. */
-const MCC={[FE]:['#1857ac','#dfedff'],[AP]:['#026750','#d6f1e5'],[PO]:['#6542a1','#ede4fe'],[AE]:['#9b480c','#ffe6cc'],[PV]:['#8c3051','#fce0eb'],[IC]:['#156478','#dbf3fc'],[ES]:['#336688','#deeffc'],[OT]:['#5b5f86','#e8e9f6'],[SC]:['#53677d','#e9eff6']};
+const MCC={[FE]:[LZC('#1857ac','rgb(156,197,252)'),LZC('#dfedff','rgba(71,141,235,0.3)')],[AP]:[LZC('#026750','rgb(156,252,230)'),LZC('#d6f1e5','rgba(71,235,197,0.3)')],[PO]:[LZC('#6542a1','rgb(191,156,252)'),LZC('#ede4fe','rgba(132,71,235,0.3)')],[AE]:[LZC('#9b480c','rgb(252,196,156)'),LZC('#ffe6cc','rgba(235,140,71,0.3)')],[PV]:[LZC('#8c3051','rgb(252,156,190)'),LZC('#fce0eb','rgba(235,71,130,0.3)')],[IC]:[LZC('#156478','rgb(156,233,252)'),LZC('#dbf3fc','rgba(71,202,235,0.3)')],[ES]:[LZC('#336688','rgb(156,214,252)'),LZC('#deeffc','rgba(71,169,235,0.3)')],[OT]:[LZC('#5b5f86','#dfe6f0'),LZC('#e8e9f6','rgba(255,255,255,.16)')],[SC]:[LZC('#53677d','#dfe6f0'),LZC('#e9eff6','rgba(255,255,255,.16)')]};
 const MC=Object.fromEntries(MOD.map(m=>[m,MCC[m][0]]));
 const MS={[AP]:'Abiertos propios',[AE]:'Abiertos de empresas',[FE]:'Federativos',[PV]:'Privados',[PO]:'Pools',[IC]:'Interclubes',[ES]:'Escuela',[OT]:'Otros torneos',[SC]:'Por clasificar'};
 const MN={[AP]:'Abierto propio CNG',[AE]:'Abierto externo',[FE]:'Federativo',[PV]:'Privado',[PO]:'Pool',[IC]:'Interclubes',[ES]:'Escuela',[OT]:'Otros',[SC]:'Por clasificar'};
