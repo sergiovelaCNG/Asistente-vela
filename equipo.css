@@ -133,3 +133,7 @@ body.acceso #app{grid-template-columns:minmax(0,1fr)}body.acceso aside,body.acce
 /* correo sin contestar (P246) */
 .co h3{overflow-wrap:anywhere}.co .sub{margin-top:5px}.co .bts{flex-wrap:wrap}.co a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}.hco{align-self:center}.tco td,.tco th{white-space:nowrap}
 @media(max-width:560px){.co .bts{width:100%}.co .bts .btn{flex:1 1 auto;padding:0 10px}}
+
+/* tiempo de respuesta (P246 fase 4) */
+.kco{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 26px}.kco b{display:block;font-size:30px;line-height:1.15;font-variant-numeric:tabular-nums}.kco span{color:var(--sub);font-size:14px}.rco{margin:12px 0}.rco:last-child{margin-bottom:0}.fcg{align-self:center;font-size:14px;font-weight:600;color:var(--sub)}.fcg select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);padding:0 10px;font-size:16px;margin-left:6px}
+@media(max-width:560px){.kco{grid-template-columns:1fr}.kco div{display:flex;gap:12px;align-items:baseline}.kco b{min-width:86px;font-size:24px}}
