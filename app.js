@@ -957,7 +957,7 @@
     const { data, error } = await q;
     if (error) { state.loadErr = true; if (!state.snapAt && !state.loadedAt) showBanner('No se pudieron cargar tus datos (' + error.message + '). Comprueba la conexión.', true); return; }
     if (t === 'asuntos') state.items = data.map((x) => (enCurso.has(x.id) ? Object.assign(x, enCurso.get(x.id)) : x)); // P247: una lectura lanzada antes de guardar no resucita lo que se acaba de cerrar
-    else if (t === 'agenda') state.events = data;
+    else if (t === 'agenda') state.events = data.filter((e) => e.mi_respuesta !== 'declined'); // P253: lo que has dicho que no vas deja de salir
     else if (t === 'prep') { const m = {}; data.forEach((p) => { m[p.id] = p; }); state.prep = m; }
     else if (t === 'briefings') { state.briefing = data[0] || null; state.briefingPrev = data[1] || null; }
     else if (t === 'revisiones') state.revision = data[0] || null;
@@ -1276,6 +1276,25 @@
     const { error } = await sb.from('solicitudes').insert({ tipo: 'cerrar', asunto_id: null, enlace: p.enlace, instrucciones: [eqAsunto(p), motivo].filter(Boolean).join(' · ') || null });
     if (error) { toast('No se pudo pedir el cierre (' + error.message + ').'); return false; }
     await loadTable('solicitudes'); renderAll(); return true;
+  }
+  // P253: anular una reunión que convocas (modo «anular») o decir que no vas a la de otra persona (modo «declinar»).
+  // La hace Google Calendar a través de despacho-anular → n8n D1. Devuelve { ok, texto } cuando Google lo confirma o falla.
+  async function pedirAnular(e, modo) {
+    let id;
+    try {
+      const r = await sb.from('solicitudes').insert({ tipo: 'anular', evento: { id: e.id, inicio: e.inicio, titulo: e.titulo || '', modo } }).select('id').single();
+      if (r.error) return { ok: false, texto: 'No se ha podido pedir (' + r.error.message + ').' };
+      id = r.data.id;
+    } catch (x) { return { ok: false, texto: 'Sin conexión. No se ha tocado la reunión.' }; }
+    for (let i = 0; i < 30; i++) {
+      await new Promise((ok) => setTimeout(ok, 1500));
+      try {
+        const { data } = await sb.from('solicitudes').select('estado,resultado').eq('id', id).single();
+        if (data && data.estado === 'hecha') { await Promise.all([loadTable('agenda'), loadTable('prep')]); renderAll(); return { ok: true, texto: data.resultado || '' }; }
+        if (data && data.estado === 'error') return { ok: false, texto: data.resultado || 'No se ha podido hacer.' };
+      } catch (x) { /* se vuelve a mirar */ }
+    }
+    return { ok: false, texto: 'Google Calendar aún no lo ha confirmado. Compruébalo allí antes de repetirlo.' };
   }
   function cierrePedido(enlace) { return state.solicitudes.find((s) => s.tipo === 'cerrar' && (s.estado === 'pendiente' || s.estado === 'error') && s.enlace === enlace) || null; }
 
@@ -2743,7 +2762,7 @@
   // No añade lecturas ni escrituras: reutiliza las funciones existentes (abrir editor, aplazar, pedir borrador, pasar al equipo, Hecho).
   window.DP10 = Object.assign(window.DP10 || {}, { sb /* P197: lectura de respuestas_clientes */, state, esc, urlOk, cng, open, daysUntil, relDate, ymd, today, hhmm, localDay, isInc, setTab,
     firmaList, vencidosEnc, tituloDe /* P247 */, misAtrasados, pendingRequest, gmStale, informeStale, buzonStale, syncHoy,
-    openEditor, openLater, openFwd, markDone, pedirCierre, cierrePedido, eqAsunto, openMailAsunto: (it, tipo) => openMail(it, tipo), openChat, renderInicio, chatSw: () => (chat && chat.sw) || null, toggleTema: () => $('#btnTema').click(),
+    openEditor, openLater, openFwd, markDone, pedirCierre, cierrePedido, pedirAnular /* P253 */, eqAsunto, openMailAsunto: (it, tipo) => openMail(it, tipo), openChat, renderInicio, chatSw: () => (chat && chat.sw) || null, toggleTema: () => $('#btnTema').click(),
     /* V13 (P224): solo lectura, para pintar el diseño V6 con las mismas reglas */ blocker, snoozed, urgency, isTorneo, isReserva, isReunion, isRecordatorio, evName, eventsOn, tareasList, encargosList, chatOn: () => chatOn(), chAbierto: () => chAbierto() });
   if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
 })();

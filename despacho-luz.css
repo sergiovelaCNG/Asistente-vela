@@ -103,3 +103,9 @@ html .v11dlg .v11cSt.err{color:light-dark(#a3261c,#ffb4a9);font-weight:600}
 /* aviso de abajo: en oscuro salía blanco sobre blanco */
 html.v13on .toast{background:#fff;color:#0e2a52}html.v13on .toast span{white-space:normal}html.v13on .toast .mini{background:#0e2a52;color:#fff}
 @media(max-width:760px){.cl-campos label:first-child{flex:1 1 100%}.cl-campos label:nth-child(2){flex:1 1 auto}.cl-campos input[type=date]{width:100%}}
+/* P253 · anular una reunión */
+html.v13on .k-sheet .v13anular{display:flex;align-items:center;justify-content:center;width:100%;min-height:46px;border-radius:999px;border:1px solid currentColor;background:transparent;color:#b3261e;font-weight:600;font-size:15px;cursor:pointer}
+html.v13on .k-sheet .v13anular.lleno{background:#b3261e;border-color:#b3261e;color:#fff}
+html.v13on.v13dark .k-sheet .v13anular:not(.lleno){color:#ffb4ab}
+html.v13on .k-sheet .v13anular:disabled{opacity:.55;cursor:default}
+.v13anSt{margin:0;min-height:1.4em}.v13anSt.mal{font-weight:600}

@@ -778,7 +778,32 @@
     const asis = (e.asistentes || []).map((a) => (a.nombre || String(a.email || '').split('@')[0])).filter(Boolean);
     panel('Agenda y reuniones', '<h2>' + esc(D.evName ? D.evName(e) : e.titulo) + '</h2>' + list([['Día', cap(dayName(d))], ['Hora', e.todo_el_dia ? 'Todo el día' : hm(e.inicio) + (e.fin ? ' – ' + hm(e.fin) : '')], ['Lugar', e.ubicacion || 'Sin ubicación']].concat(asis.length ? [['Asistentes', String(asis.length)]] : [])) +
       (e.mi_respuesta === 'needsAction' ? info('Convocatoria', 'No has respondido todavía.') : '') + (pr && pr.texto ? info('Preparación', pr.texto) : '') +
-      (e.enlace ? '<a class="v13link" href="' + esc(D.urlOk(e.enlace)) + '" target="_blank" rel="noopener">Abrir en Google Calendar</a>' : '') + primary('go:agenda', 'Ver la agenda y las notas de reuniones'));
+      (e.enlace ? '<a class="v13link" href="' + esc(D.urlOk(e.enlace)) + '" target="_blank" rel="noopener">Abrir en Google Calendar</a>' : '') + primary('go:agenda', 'Ver la agenda y las notas de reuniones') + (modoAnular(e) ? btn('anular:' + e.id, modoAnular(e) === 'anular' ? 'Anular la reunión' : 'No voy a ir', '!v13anular') : ''));
+  }
+  // P253: solo citas con hora, sin terminar, que no sean torneos (mandan en su hoja) ni reservas (mandan en GolfManager).
+  function modoAnular(e) {
+    if (!e || !D.pedirAnular || e.todo_el_dia || !e.inicio || D.isTorneo(e) || D.isReserva(e) || new Date(e.fin || e.inicio).getTime() <= Date.now()) return '';
+    return e.organiza === true ? 'anular' : e.organiza === false && e.mi_respuesta ? 'declinar' : '';
+  }
+  let anulando = false;
+  function anularPanel(id) {
+    const e = (S.events || []).find((x) => String(x.id) === String(id)), modo = modoAnular(e); if (!modo) return;
+    const mia = modo === 'anular', d = new Date(e.inicio).toLocaleDateString('en-CA', { timeZone: TZ });
+    const n = Math.max(0, (e.asistentes || []).length - (e.mi_respuesta ? 1 : 0));
+    panel(mia ? 'Anular la reunión' : 'No voy a ir', '<h2>' + esc(D.evName ? D.evName(e) : e.titulo) + '</h2>' + list([['Día', cap(dayName(d))], ['Hora', hm(e.inicio) + (e.fin ? ' – ' + hm(e.fin) : '')]]) +
+      '<div class="tint"><div class="msg">' + esc(mia
+        ? 'Se anula en Google Calendar y desaparece de Despacho. ' + (n ? 'Google avisa por correo a ' + (n === 1 ? 'la persona convocada.' : 'las ' + n + ' personas convocadas.') : 'No hay nadie más convocado: no se avisa a nadie.')
+        : 'La convoca otra persona, así que la reunión sigue en pie. Google le comunica que no vas y deja de salir en Despacho.') + (e.serie ? ' La reunión se repite: solo cambia la de este día.' : '') + '</div></div>' +
+      '<p class="!v13anSt" role="status" aria-live="polite"></p>' + btn('anularsi:' + e.id, mia ? 'Sí, anular' : 'Sí, avisar de que no voy', '!v13anular !lleno') + secondary('event:' + e.id, 'Volver'));
+  }
+  async function anularYa(id) {
+    const e = (S.events || []).find((x) => String(x.id) === String(id)), modo = modoAnular(e); if (!modo || anulando) return;
+    anulando = true; const st = layer.querySelector('.v13anSt'), bs = [...layer.querySelectorAll('.v13anular,.k-secondary')];
+    bs.forEach((b) => { b.disabled = true; }); if (st) st.textContent = 'Enviando a Google Calendar…';
+    let r; try { r = await D.pedirAnular(e, modo); } catch (x) { r = { ok: false, texto: 'No se ha podido confirmar. Compruébalo en Google Calendar.' }; }
+    anulando = false; const sigue = st && st.isConnected;
+    if (r.ok) { if (sigue) close(); toast(modo === 'anular' ? 'Reunión anulada en Google Calendar.' : 'Hecho: consta que no vas.'); return; }
+    if (sigue) { st.textContent = r.texto; st.classList.add('mal'); bs.forEach((b) => { b.disabled = false; }); } else toast(r.texto);
   }
 
   // ---------- ASUNTOS / CORREO / TORNEOS / AUDITORÍA: secciones conservadas con su lógica ----------
@@ -1039,6 +1064,8 @@
       case 'newtask': return go('tasks', 'h-firma');
       case 'task': close(); return abrirAsunto(action.slice(5));
       case 'event': return eventPanel(action.slice(6));
+      case 'anular': return anularPanel(action.slice(7)); // P253
+      case 'anularsi': return anularYa(action.slice(9));
       case 'staffissue': V.page = 'staff'; go('staff'); V.stateKey = 'issue'; pintado = ''; return render(true);
       case 'shift': V.dayKey = b; V.stateKey = 'all'; pintado = ''; return render(true);
       case 'shiftstate': V.stateKey = V.stateKey === b ? 'all' : b; pintado = ''; return render(true);
