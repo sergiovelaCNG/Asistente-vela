@@ -1,8 +1,8 @@
-/* Ajustes del Smart Panel 1.1.1 (26/12/2026). Usa la sesión de Despacho de este navegador; Supabase solo deja pasar a Dirección. */
+/* Ajustes del Smart Panel 1.4.0 (30/12/2026). Usa la sesión de Despacho de este navegador; Supabase solo deja pasar a Dirección. */
 (function () {
   'use strict';
   var $ = function (i) { return document.getElementById(i); }, F = [['to', 'Ventas totales, €'], ['gf', 'Green fees, €'], ['es', 'Escuela, €'], ['fi', 'Fitting, €'], ['se', 'Servicios, €'], ['ti', 'Tienda, €'], ['go', 'Gourmet, €']];
-  var MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'], R = null, sel = 1;
+  var MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'], R = null, sel = 6;
   if (window.top !== window.self) { document.body.textContent = 'Abra los ajustes en su propia página.'; return; }
   function di(t, mal) { $('est').textContent = t; $('est').className = mal ? 'mal' : ''; }
   function nf(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
@@ -48,10 +48,10 @@
   envia('fc', function (b) { manda({ op: 'autorizar', codigo: $('codigo').value, nombre: $('nombre').value || 'Oficina' }, 'Televisor autorizado. Empezará en unos segundos.', b).then(function (ok) { if (ok) $('codigo').value = $('nombre').value = ''; }); });
   $('mes').addEventListener('change', objetivos);
   $('ver').addEventListener('click', function (e) { if (!e.target.dataset.s) return; sel = +e.target.dataset.s; marca(); vista(); if (giro) rota(true); });
-  function marca() { [].forEach.call($('ver').children, function (b) { b.setAttribute('aria-pressed', +b.dataset.s === sel); }); } marca();
+  function marca() { [].forEach.call($('ver').querySelectorAll('button'), function (b) { b.setAttribute('aria-pressed', +b.dataset.s === sel); }); } marca();
   // Rotación y pantalla completa de la vista previa. Mientras rota, vuelve a leer los datos cada 5 minutos.
   var giro = 0, lectura = 0, luz = null;
-  function va(n) { sel = (sel - 1 + n + 7) % 7 + 1; marca(); vista(); }
+  function va(n) { var m = $('marco').contentWindow, o = m && m.PANEL ? m.PANEL.orden() : [6]; sel = o[(o.indexOf(sel) + n + o.length) % o.length]; marca(); vista(); }
   function rota(si) {
     clearInterval(giro); clearInterval(lectura); giro = 0;
     if (si) { giro = setInterval(function () { va(1); }, R.ajustes.segundos * 1000); lectura = setInterval(function () { manda({ op: 'leer' }); }, 300000); }
