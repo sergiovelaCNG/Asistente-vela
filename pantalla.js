@@ -1,4 +1,4 @@
-/* Smart Panel de la oficina 1.4.0 (30/12/2026). Lee cada 5 minutos solo totales, con una clave propia de esta pantalla que Dirección autoriza y puede retirar.
+/* Smart Panel de la oficina 1.5.0 (30/12/2026). Lee cada 5 minutos solo totales, con una clave propia de esta pantalla que Dirección autoriza y puede retirar.
    No usa la sesión de Despacho, ni n8n, ni IA. Dentro de panel-ajustes.html (?vista=1) no lee nada: recibe los datos de esa página. */
 (function () {
   'use strict';
@@ -13,7 +13,7 @@
   var UN = [['gf', 'Green fees'], ['es', 'Escuela'], ['fi', 'Fitting'], ['se', 'Servicios'], ['ti', 'Tienda'], ['go', 'Gourmet'], ['ot', 'Otros']];
   var FAM = { 'GREEN FEES': 'Green fees', SERVICIOS: 'Servicios', 'TIENDA NUEVA': 'la Tienda', GOURMET: 'Gourmet', ESCUELA: 'la Escuela' };
   // Orden de paso. La pantalla 7 sale de la rotación cuando ninguno de sus datos tiene menos de ocho días.
-  var SEC = [['Hoy', [6, 2]], ['Ventas', [1, 3, 12, 5]], ['Campo', [4, 10, 7]], ['Clientes', [13, 11]]];
+  var SEC = [['Hoy', [6, 2]], ['Ventas', [1, 3, 14, 12, 5, 15]], ['Campo', [4, 10, 7]], ['Clientes', [13, 16, 11]]];
   function seccion() { return SEC.filter(function (e) { return e[1].indexOf(s) >= 0; })[0] || SEC[0]; }
   function orden() { var c = P && (P.fuentes || []).some(function (f) { return f.fecha && dif(P.hoy, f.fecha) < 8; }); return SEC.reduce(function (a, e) { return a.concat(e[1]); }, []).filter(function (k) { return k !== 7 || c; }); }
   function sig(n) { var o = orden(), i = o.indexOf(s); return o[(i + n + o.length) % o.length]; }
@@ -80,7 +80,7 @@
     $('esc').src = 'img/panel-escudo-' + (a.oscuro ? 'oscuro' : 'claro') + '.png';
     if (S.length) { tot = 0; S.forEach(function (e) { tot += +e.v; ac.push(tot); }); mx = Math.max.apply(null, S.map(function (e) { return +e.v; })); }
     if (hay(tot) && hay(P.tot)) tot = +P.tot;
-    var iva = hay(P.tot) ? 'con IVA' : 'sin IVA', em = estado(tot, T, D, n), va = T && hay(tot) ? tot / T * 100 : null;
+    var iva = String(P.version || '') >= '1.5' ? 'sin IVA' : 'con IVA', em = estado(tot, T, D, n), va = T && hay(tot) ? tot / T * 100 : null;
     // Sin objetivo se compara con el mes anterior completo.
     var pv = P.prev, ma = pv ? MES[dia(pv.mes).getUTCMonth()] : '', vp = va === null && pv && hay(tot) ? pv.pct : null;
 
@@ -93,7 +93,7 @@
     med = hay(tot) && D >= 5 && !cerrado;
     if (med) { var vh = dif(h, P.ref) === 1 ? +(V ? vivo.hoy_pc : vivo.ventas_hoy) || 0 : 0, m1 = tot / D, m2 = (tot - mx) / (D - 1), q1 = n - D - 1; alto = tot + Math.max(vh, m1) + m1 * q1; bajo = tot + Math.max(vh, m2) + m2 * q1; }
     var mil = function (v) { return nf(Math.round(v / 1000) * 1000); };
-    $('f3').innerHTML = [cerrado ? ['Mes cerrado', texto(P.ref)] : ['Cierre previsto', !med ? ND : V ? (nf(bajo) === nf(alto) ? '' : nf(bajo) + ' a ') + pc(alto) + (vp === null ? '' : ' de ' + ma) : (mil(bajo) === mil(alto) ? '' : mil(bajo) + ' a ') + mil(alto) + ' €']].concat(V ? [] : [['Vendido hoy', hay(vivo.ventas_hoy) ? eu(vivo.ventas_hoy) : ND, vivo.hoy_de ? eu(vivo.hoy_de.v) + ' son de ' + esc(FAM[vivo.hoy_de.u] || mayus(String(vivo.hoy_de.u).toLowerCase())) : '']]).concat(V || !hay(P.uso) ? [] : [['Por fecha de uso, sin IVA', eu(P.uso)]])
+    $('f3').innerHTML = [cerrado ? ['Mes cerrado', texto(P.ref)] : ['Cierre previsto', !med ? ND : V ? (nf(bajo) === nf(alto) ? '' : nf(bajo) + ' a ') + pc(alto) + (vp === null ? '' : ' de ' + ma) : (mil(bajo) === mil(alto) ? '' : mil(bajo) + ' a ') + mil(alto) + ' €']].concat(V ? [] : [['Vendido hoy', hay(vivo.ventas_hoy) ? eu(vivo.ventas_hoy) : ND, vivo.hoy_de ? eu(vivo.hoy_de.v) + ' son de ' + esc(FAM[vivo.hoy_de.u] || mayus(String(vivo.hoy_de.u).toLowerCase())) : '']]).concat(V || !hay(P.bruto) ? [] : [['Con IVA', eu(P.bruto)]])
       .map(function (e) { return '<div><span>' + e[0] + '</span><b>' + e[1] + '</b>' + (e[2] ? '<small>' + e[2] + '</small>' : '') + '</div>'; }).join('');
 
     // 2. El club de un vistazo
@@ -113,10 +113,11 @@
     var U = P.unidades || {}, E = UN.map(function (u) { var v = hay(U[u[0]]) ? +U[u[0]] : P.unidades && !V ? 0 : null, t = +o[u[0]] || 0; return { n: u[1], v: v, t: t, e: estado(v, t, D, n) }; });
     var lo = E.filter(function (e) { return e.e[0] === 'bad'; }), ob = E.some(function (e) { return e.e[0] !== 'none'; }), pu = (pv && pv.uni) || {}, cp = !ob && !!pv;
     if (!hay(U.ot)) E.pop();
-    E.forEach(function (e, i) { e.p = !e.t && hay(pu[UN[i][0]]) ? +pu[UN[i][0]] : null; if (e.p !== null) e.e = ['none', e.p >= 200 ? nf(Math.floor(e.p / 100)) + ' veces ' + ma : e.p > 100 ? 'Ya supera ' + ma : pc(e.p) + ' de ' + ma]; });
+    var UB = P.uni_b || {};
+    E.forEach(function (e, i) { var k = UN[i][0]; e.c = !V && hay(UB[k]) && Math.abs(UB[k] - U[k]) > 50 ? +UB[k] : null; e.p = !e.t && hay(pu[UN[i][0]]) ? +pu[UN[i][0]] : null; if (e.p !== null) e.e = ['none', e.p >= 200 ? nf(Math.floor(e.p / 100)) + ' veces ' + ma : e.p > 100 ? 'Ya supera ' + ma : pc(e.p) + ' de ' + ma]; });
     $('h3').textContent = !ob ? 'Ventas por unidad' : !lo.length ? 'Las unidades van bien' : lo.length === 1 ? lo[0].n + ' va por debajo del ritmo' : NUM[lo.length] + ' unidades van por debajo del ritmo';
-    $('u3').textContent = (P.parte ? 'Parte de las ventas de ' : 'Vendido en ') + (mes || 'el mes') + (V ? '' : ', con IVA' + (hay(P.tot) ? '. En total, ' + eu(P.tot) : '')) + (cp ? '. La barra compara con todo ' + ma + '; la marca señala el día de hoy' : ob ? '. La marca señala dónde habría que ir hoy' : '');
-    $('units').innerHTML = E.map(function (e) { return '<tr><td>' + e.n + '</td><td>' + (!hay(e.v) ? '–' : V ? pc(e.v) : eu(e.v)) + '</td><td>' + ((e.t && hay(e.v)) || e.p !== null ? '<div class="bar"><i style="width:' + Math.max(0, Math.min(100, e.p !== null ? e.p : e.v / e.t * 100)) + '%"></i><u style="left:' + D / n * 100 + '%"></u></div>' : '') + '</td><td>' + tag(e.e[0], e.e[1]) + '</td></tr>'; }).join('');
+    $('u3').textContent = (P.parte ? 'Parte de las ventas de ' : 'Vendido en ') + (mes || 'el mes') + (V ? '' : ', ' + iva + (hay(P.tot) ? '. En total, ' + eu(P.tot) : '')) + (cp ? '. La barra compara con todo ' + ma + '; la marca señala el día de hoy' : ob ? '. La marca señala dónde habría que ir hoy' : '');
+    $('units').innerHTML = E.map(function (e) { return '<tr><td>' + e.n + (e.c === null || e.c === undefined ? '' : '<small>' + eu(e.c) + ' con IVA</small>') + '</td><td>' + (!hay(e.v) ? '–' : V ? pc(e.v) : eu(e.v)) + '</td><td>' + ((e.t && hay(e.v)) || e.p !== null ? '<div class="bar"><i style="width:' + Math.max(0, Math.min(100, e.p !== null ? e.p : e.v / e.t * 100)) + '%"></i><u style="left:' + D / n * 100 + '%"></u></div>' : '') + '</td><td>' + tag(e.e[0], e.e[1]) + '</td></tr>'; }).join('');
 
     // 4. Ocupación de los próximos días
     var jj = P.juegan || {}, jm = jj.mes, ja = jj.ant;
@@ -134,18 +135,35 @@
       return '<div><span class="n' + (hay(e.oc) && !cerr ? '' : ' ni') + '">' + x + '</span><b' + (hay(e.oc) && !cerr ? '' : ' class="no"') + '><i style="height:' + (hay(e.oc) ? e.oc : 0) + '%"></i></b><p>' + (e.f === h ? 'Hoy' : mayus(DS[d.getUTCDay()]) + ' ' + d.getUTCDate()) + '<small>' + (!hay(e.libres) || cerr ? '' : e.libres === 0 ? 'Completo' : e.libres === 1 ? '1 plaza libre' : nf(e.libres) + ' plazas libres') + '</small></p></div>'; }).join('');
     $('r4').textContent = [jm && jm.dcap >= 5 ? 'En ' + mes + ' se ha llenado el ' + pc(jm.man / jm.cap * 100) + ' de media.' : '', V || !en ? '' : 'Ya hay reservados ' + eu(en) + ' en todo el club; no todo está cobrado.', cam === null ? '' : 'A siete días vista, ' + (Math.round(cam) === 0 ? 'lo mismo' : 'un ' + pc(Math.abs(cam)) + (cam > 0 ? ' más' : ' menos')) + ' que hace una semana.'].join(' ').trim();
 
-    // 5. Alquileres y Gourmet
-    var am = P.alq_mes || {}, ah = vivo.alq_hoy || {}, ae = am.eur || {};
-    $('e5').textContent = V ? 'Parte' : 'Importe';
-    $('u5').textContent = 'Unidades cobradas en caja' + (am.desde && am.desde.slice(8) !== '01' ? '. El mes cuenta desde el ' + texto(am.desde) : '');
-    $('alq').innerHTML = [['Buggies', 'buggies'], ['Carros eléctricos', 'carros_electricos'], ['Carros manuales', 'carros_manuales'], ['Sets de palos', 'sets_palos'], ['Palos sueltos', 'palos_sueltos']].map(function (e) {
-      return '<tr><td>' + e[0] + '</td>' + [ah[e[1]], am[e[1]], ae[e[1]]].map(function (v, i) { return '<td class="' + (hay(v) ? '' : 'ni') + '">' + (!hay(v) ? 'NO INFO' : i < 2 ? nf(v) : V ? pc(v) : eu(v)) + '</td>'; }).join('') + '</tr>'; }).join('');
+    // 5. Alquileres: ayer, hoy y este mes, en unidades e importe. Con visitas, solo unidades.
+    var am = P.alq_mes || {}, al = P.alq || {}, aA = al.ayer || {}, aH = al.hoy || {}, KA = [['Buggies', 'buggies'], ['Carros eléctricos', 'carros_electricos'], ['Carros manuales', 'carros_manuales'], ['Sets de palos', 'sets_palos'], ['Palos sueltos', 'palos_sueltos']];
+    var ta = function (z) { return z.eur ? KA.reduce(function (x, e) { return x + (+z.eur[e[1]] || 0); }, 0) : null; };
+    $('h5').textContent = V || ta(am) === null ? 'Alquileres' : 'Alquileres: ' + eu(ta(am)) + ' este mes';
+    $('u5').textContent = 'Unidades cobradas en caja' + (V ? '' : ' e importe. No llevan IVA') + (am.desde && am.desde.slice(8) !== '01' ? '. El mes cuenta desde el ' + texto(am.desde) : '');
+    $('alq').innerHTML = KA.map(function (e) { return '<tr><td>' + e[0] + '</td>' + [aA, aH, am].map(function (z) { var u = z[e[1]], q = z.eur && z.eur[e[1]]; return '<td class="' + (hay(u) ? '' : 'ni') + '">' + (hay(u) ? nf(u) : 'NO INFO') + '</td><td class="e">' + (V || !hay(q) ? '' : eu(q)) + '</td>'; }).join('') + '</tr>'; }).join('') +
+      (V ? '' : '<tr class="to"><td>Total</td>' + [aA, aH, am].map(function (z) { return '<td></td><td class="e">' + (ta(z) === null ? '' : eu(ta(z))) + '</td>'; }).join('') + '</tr>');
+    // Buggies que salen (Pace) frente a cobrados. La diferencia no prueba un impago: hay salidas gratuitas y buggies que salen dos veces.
+    var pa = P.pace, dA = hay(aA.pace) && hay(aA.buggies) ? aA.pace - aA.buggies : null;
+    $('bug').innerHTML = [['Buggies que salieron ayer', hay(aA.pace) ? nf(aA.pace) : null], ['Cobrados ayer', hay(aA.buggies) ? nf(aA.buggies) : null], ['Diferencia', dA === null ? null : nf(dA)]].map(function (e) { return '<div><span>' + e[0] + '</span><b class="' + (e[1] === null ? 'ni' : '') + '">' + (e[1] === null ? 'NO INFO' : e[1]) + '</b></div>'; }).join('') +
+      '<p>' + (pa && pa.dias > 1 ? 'Desde el ' + texto(pa.desde) + ' han salido ' + nf(pa.salen) + ' y se han cobrado ' + nf(pa.cobran) + '. ' : '') + 'Las salidas las cuenta Pace. Hay salidas gratuitas y buggies que salen dos veces.</p>';
+
+    // 14. Green fees ya jugados y vendidos
+    var gf = P.gf || {}, gy = gf.ayer || {}, g7 = gf.s7 || {}, gp = gf.p7 || {}, gm = gf.mes || {}, gA = gf.ant || {}, jA = P.juegan && P.juegan.ant, gd2 = gf.dias || [];
+    var va7 = function (x, y) { if (!hay(x) || !(+y > 0)) return ''; var q = Math.round((x / y - 1) * 100); return q === 0 ? 'igual que los 7 días anteriores' : pc(Math.abs(q)) + (q > 0 ? ' más' : ' menos') + ' que los 7 días anteriores'; };
+    $('u14').textContent = 'Jugadores con reserva' + (V ? '' : ' y green fees vendidos cada día. No llevan IVA');
+    $('k14').innerHTML = [[gy.f ? (dif(h, gy.f) === 1 ? 'Ayer, ' + DS[dia(gy.f).getUTCDay()] : mayus(DS[dia(gy.f).getUTCDay()])) + ' ' + dia(gy.f).getUTCDate() : 'Ayer', gy.n, gy.eur, ''], ['Últimos 7 días', g7.n, g7.eur, va7(g7.n, gp.n)], [mes ? mayus(mes) : 'Este mes', P.jug && P.jug.n, gm.eur, jA && jA.n ? 'Todo ' + MES[+jA.f.slice(5) - 1] + ': ' + nf(jA.n) + (V || !hay(gA.eur) ? '' : ' y ' + eu(gA.eur)) : '']].map(function (e) {
+      return '<div><p>' + e[0] + '</p><span class="n' + (hay(e[1]) ? '' : ' ni') + '">' + (hay(e[1]) ? nf(e[1]) : 'NO INFO') + '</span><b>' + (!hay(e[1]) ? '' : 'jugadores' + (V || !hay(e[2]) ? '' : ' y ' + eu(e[2]) + ' vendidos')) + '</b><small>' + e[3] + '</small></div>'; }).join('');
+    $('b14').textContent = gd2.length ? 'Jugadores de cada día de ' + mes : '';
+    var gx = Math.max.apply(null, gd2.map(function (e) { return +e.n; }).concat(0));
+    barras('c14', gd2.map(function (e, i) { return { v: +e.n, on: i === gd2.length - 1, t: gd2.length < 16 || +e.n === gx || i === gd2.length - 1 ? nf(e.n) : '', e: String(e.d) }; }), 1728, 300, 'Jugadores de cada día del mes');
+
+    // 15. Gourmet
     var G = P.gourmet || [], sig = G.filter(function (e) { return e.f >= h; })[0], gu = sig || G[G.length - 1];
-    $('h5').textContent = !gu ? 'Gourmet' : gu.f === h ? 'Gourmet, esta noche' : sig ? 'Gourmet, el ' + DS[dia(gu.f).getUTCDay()] : 'Gourmet, última noche';
+    $('h15').textContent = !gu ? 'Gourmet' : gu.f === h ? 'Gourmet, esta noche' : sig ? 'Gourmet, el ' + DS[dia(gu.f).getUTCDay()] : 'Gourmet, última noche';
     var ga = gu && G.filter(function (e) { return dif(gu.f, e.f) === 7; })[0], gd = ga ? gu.p - ga.p : null, gn = ga ? DS[dia(ga.f).getUTCDay()] + (sig ? ' pasado' : ' anterior') : '';
     $('g5').textContent = gd === null ? 'Personas con reserva' : gd === 0 ? 'Las mismas personas que el ' + gn : nf(Math.abs(gd)) + (Math.abs(gd) === 1 ? ' persona ' : ' personas ') + (gd > 0 ? 'más' : 'menos') + ' que el ' + gn;
     $('gou').className = 'n' + (gu ? '' : ' ni'); $('gou').textContent = gu ? nf(gu.p) : 'NO INFO';
-    barras('c6', G.map(function (e) { return { v: e.p, on: e === gu, t: nf(e.p), e: e.f === h ? 'Hoy' : corta(e.f) }; }), 700, 330, 'Personas en Gourmet cada noche');
+    barras('c6', G.map(function (e) { return { v: e.p, on: e === gu, t: nf(e.p), e: e.f === h ? 'Hoy' : corta(e.f) }; }), 1728, 400, 'Personas en Gourmet cada noche');
 
     // 6. Hoy en el campo: solo el parte de hoy
     var parte = c && c.fecha === h ? c : null, ins = parte && parte.inst || [], pl = !tarde && (P.dias || []).filter(function (e) { return e.f === h && hay(e.libres); })[0];
@@ -171,6 +189,14 @@
       return '<tr><td>' + e[0] + '</td>' + [jm, ja].map(function (z) { var v = z ? e[1](z) : null; return '<td class="' + (v ? '' : 'ni') + '">' + (v || 'NO INFO') + '</td>'; }).join('') + '</tr>'; }).join('');
     $('n13').textContent = P.ref && P.ref < '2027-01-02' ? 'Hay reservas registradas desde el 3 de noviembre: lo que repiten sale algo bajo hasta enero' : '';
 
+    // 16. Cómo reservan: App CNG, web y el resto
+    var xp = function (z, k) { return !z || !z.n || !hay(z.app) ? null : k === 'app' ? +z.app : k === 'web' ? z.on - z.app : z.n - z.on; }, xs = function (z, k) { var v = xp(z, k); return v === null ? null : pc(k === 'otro' ? 100 - Math.round(z.app / z.n * 100) - Math.round((z.on - z.app) / z.n * 100) : v / z.n * 100); };
+    var RV = [['App CNG', 'app'], ['Web', 'web'], ['Teléfono, correo o en el club', 'otro']];
+    $('h16').textContent = xo(jm) === null ? 'Cómo reservan' : 'El ' + pc(xo(jm)) + ' reserva por internet'; $('u16').textContent = (mes ? mayus(mes) + '. ' : '') + 'Parte de los jugadores según por dónde se hizo la reserva';
+    $('k16').innerHTML = RV.map(function (e) { var v = xs(jm, e[1]); return '<div><p>' + e[0] + '</p><span class="n' + (v ? '' : ' ni') + '">' + (v || 'NO INFO') + '</span><small>' + (v ? nf(xp(jm, e[1])) + ' jugadores' : '') + '</small></div>'; }).join('');
+    $('m16').textContent = $('m13').textContent; $('a16').textContent = $('a13').textContent;
+    $('res').innerHTML = RV.map(function (e) { return '<tr><td>' + e[0] + '</td>' + [jm, ja].map(function (z) { var v = xp(z, e[1]); return '<td class="' + (v === null ? 'ni' : '') + '">' + (v === null ? 'NO INFO' : nf(v) + '<small>' + xs(z, e[1]) + '</small>') + '</td>'; }).join('') + '</tr>'; }).join('');
+
     // 10. Próximos torneos
     $('evs').innerHTML = (P.eventos || []).slice(0, 6).map(function (e) { var d = dia(e.f), g = e.h && e.h !== e.f ? dia(e.h) : null, q = dif(e.f, h), m = function (z) { return MES[z.getUTCMonth()].slice(0, 3); };
       return '<tr><td>' + d.getUTCDate() + (g ? (g.getUTCMonth() === d.getUTCMonth() ? '' : ' ' + m(d)) + ' al ' + g.getUTCDate() + ' ' + m(g) : ' ' + m(d)) + '</td><td>' + esc(nombre(e.n)) + '</td><td>' + (q <= 0 ? 'En juego' : q === 1 ? 'Mañana' : 'Faltan ' + q + ' días') + '</td></tr>'; }).join('') || '<tr><td colspan="3">No hay torneos en el calendario</td></tr>';
@@ -188,12 +214,12 @@
     $('m11').textContent = xm ? mayus(nm(xm)) : 'Este mes'; $('a11').textContent = xa ? mayus(nm(xa)) + ' completo' : 'Mes anterior';
     $('ext').innerHTML = [['Jugadores', function (e) { return nf(e.n); }], ['Jugadores de turoperadores', function (e) { return nf(e.tn); }]].concat(V ? [] : [['Green fees, con turoperadores', function (e) { return eu(e.eur + e.teur); }], ['Alquileres', function (e) { return eu(e.alq); }], ['Tienda', function (e) { return eu(e.tienda); }]]).map(function (e) {
       return '<tr><td>' + e[0] + '</td>' + [xm, xa].map(function (z) { return '<td class="' + (z ? '' : 'ni') + '">' + (z ? e[1](z) : 'NO INFO') + '</td>'; }).join('') + '</tr>'; }).join('');
-    $('n11').textContent = V ? '' : 'Alquileres y tienda: solo lo cobrado en la ficha «CNG EXTRANJEROS» o con producto de extranjero';
+    $('n11').textContent = V ? '' : 'Importes sin IVA. Alquileres y tienda: solo lo cobrado en la ficha «CNG EXTRANJEROS» o con producto de extranjero';
 
     // 12. Gasto por jugador
     var g3 = gs ? [['Green fee', +gs.gf], ['Tienda', +gs.ti], ['Alquileres', +gs.alq]] : [['Green fee'], ['Tienda'], ['Alquileres']], gt = gs ? g3[0][1] + g3[1][1] + g3[2][1] : 0;
     $('h12').textContent = V ? 'En qué gasta cada jugador' : 'Gasto medio por jugador';
-    $('u12').textContent = (mes ? mayus(mes) + '. ' : '') + 'Todos los jugadores, nacionales y extranjeros' + (V ? '' : ', con IVA') + '. No cuenta Escuela, Fitting, bolas, bonos ni restaurante';
+    $('u12').textContent = (mes ? mayus(mes) + '. ' : '') + 'Todos los jugadores, nacionales y extranjeros' + (V ? '' : ', ' + iva) + '. No cuenta Escuela, Fitting, bolas, bonos ni restaurante';
     $('k12').className = 'n' + (gs ? '' : ' ni'); $('k12').textContent = gs ? (V ? pc(g3[0][1]) : dos(gt)) : 'NO INFO'; $('q12').textContent = V ? 'de su gasto es el green fee' : 'suma de green fee, tienda y alquileres';
     $('gas').innerHTML = g3.map(function (e) { return '<tr><td>' + e[0] + '</td><td class="' + (gs ? '' : 'ni') + '">' + (!gs ? 'NO INFO' : V ? pc(e[1]) : dos(e[1])) + '</td><td>' + (gs ? '<div class="bar"><i style="width:' + Math.max(0, e[1] / gt * 100) + '%"></i></div>' : '') + '</td></tr>'; }).join('');
 
@@ -205,7 +231,7 @@
     $('fu').style.gridTemplateColumns = 'repeat(' + zf.length + ',1fr)';
     $('fu').innerHTML = zf.map(function (z) {
       var f = (P.fuentes || []).filter(function (e) { return e.id === z[0]; })[0], cf = (f && f.cifras || []).slice(0, 4), sub = f ? mayus(String(f.periodo || '')) + '. Leído el ' + corta(f.fecha) : '';
-      if (z[0] === 'buggies') { cf = cf.filter(function (e) { return hay(e.v) && !/GolfManager|Duraci/.test(e.k); }).slice(0, 2).concat([{ k: 'Alquilados hoy', v: hay(ah.buggies) ? nf(ah.buggies) : null }, { k: 'Alquilados este mes', v: hay(am.buggies) ? nf(am.buggies) : null }]); sub = 'Alquileres al día' + (f ? '. Pace, leído el ' + corta(f.fecha) : ''); }
+      if (z[0] === 'buggies') { cf = [['Salieron ayer', aA.pace], ['Cobrados ayer', aA.buggies], ['Cobrados hoy', aH.buggies], ['Cobrados este mes', am.buggies]].map(function (e) { return { k: e[0], v: hay(e[1]) ? nf(e[1]) : null }; }); sub = 'Salidas según Pace; cobrados, en caja'; }
       if (z[0] === 'aurora' && f && f.estado === 'pruebas') sub += '. En pruebas';
       return '<div><h3>' + z[1] + '</h3><p>' + esc(sub) + '</p><table class="tb"><tbody>' + (cf.length ? cf : [{ k: 'Datos', v: null }]).map(function (e) { return '<tr><td>' + esc(e.k) + '</td><td class="' + (hay(e.v) ? '' : 'ni') + '">' + (hay(e.v) ? esc(e.v) : 'NO INFO') + '</td></tr>'; }).join('') + '</tbody></table></div>'; }).join('');
     $('msg').textContent = a.mensaje || '';
@@ -213,7 +239,7 @@
   }
   function ve(i) {
     s = i; var o = orden(); if (o.indexOf(s) < 0 && !vista) s = o[0];
-    for (var k = 1; k < 14; k++) $('s' + k).classList.toggle('on', enlazando ? k === 9 : noche() && !vista ? k === 8 : k === s);
+    for (var k = 1; k < 17; k++) $('s' + k).classList.toggle('on', enlazando ? k === 9 : noche() && !vista ? k === 8 : k === s);
     var z = seccion();
     $('sec').innerHTML = SEC.map(function (e) { return '<span' + (e === z ? ' class="on"' : '') + '>' + e[0] + '</span>'; }).join('');
     $('dots').innerHTML = o.filter(function (k) { return z[1].indexOf(k) >= 0; }).map(function (k) { return '<i' + (k === s ? ' class="on"' : '') + '></i>'; }).join('');

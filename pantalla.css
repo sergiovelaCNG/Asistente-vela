@@ -1,4 +1,4 @@
-/* Smart Panel de la oficina 1.4.0 (30/12/2026). Lienzo de 1920×1080 que se escala entero. Sin «inset» ni «gap» en flex: hay televisores con navegadores antiguos. */
+/* Smart Panel de la oficina 1.5.0 (30/12/2026). Lienzo de 1920×1080 que se escala entero. Sin «inset» ni «gap» en flex: hay televisores con navegadores antiguos. */
 @font-face{font-family:Jost;font-weight:300;src:url(fonts/jost-300.woff2) format("woff2")}
 @font-face{font-family:Jost;font-weight:400;src:url(fonts/jost-400.woff2) format("woff2")}
 :root{--st:#fff;--ink:#0b2347;--mute:#5a6a83;--line:#d5dce6;--soft:#c3cfde;--data:#0b2347;--ok:#1d7a4f;--warn:#a86a00;--bad:#b3261e}
@@ -61,3 +61,13 @@ svg text{font-family:inherit;fill:var(--mute);font-size:26px}
 /* 1.4.0: cuatro pestañas, ocupación y quién juega */
 header nav{display:flex;margin:0 auto}header nav span{font-size:30px;color:var(--mute);margin:0 30px;padding:8px 0 10px;border-bottom:3px solid transparent}header nav span.on{color:var(--ink);border-color:var(--ink)}header .d{margin-left:0;min-width:370px;text-align:right}
 #s13 .k .n{font-size:170px;margin:14px 0 8px -7px}#s13 .k .n.ni{font-size:60px;padding:55px 0;margin-left:0}#s13 tbody td{height:25%}
+
+/* 1.5.0: green fees, alquileres con importe, Gourmet y cómo reservan */
+#s3 td small{display:block;font-size:26px;line-height:1.1;color:var(--mute)}
+#s5,#s14,#s15,#s16{display:flex;flex-direction:column}#s5 .tb{margin-top:20px}
+#s5 td+td,#s5 td+td+td+td{width:170px}#s5 td.e{width:220px!important;font-size:38px!important;color:var(--mute);padding-left:24px}#s5 thead td{text-align:right}#s5 tbody tr{height:auto}#s5 tbody td{font-size:40px}#s5 tbody td+td{font-size:52px}#s5 .to td{border-top:2px solid var(--ink)}#s5 .to td.e{color:var(--ink)}
+#bug{display:flex;align-items:flex-end;margin-top:22px;padding-top:20px;border-top:1px solid var(--line)}#bug div{margin-right:70px;white-space:nowrap}#bug span{display:block;font-size:28px;color:var(--mute)}#bug b{font-weight:300;font-size:64px;line-height:1.1}#bug b.ni{font-size:34px}#bug p{font-size:27px;color:var(--mute);max-width:640px;margin-left:auto}
+#s14 .k,#s16 .k{display:flex;margin:30px 0 14px}#s14 .k div,#s16 .k div{width:33.33%}#s14 .k p,#s16 .k p{font-size:32px;color:var(--mute)}#s14 .k .n{display:block;font-size:150px;margin:8px 0 4px -6px}#s16 .k .n{display:block;font-size:170px;margin:14px 0 8px -7px}#s14 .k .n.ni,#s16 .k .n.ni{font-size:60px;padding:50px 0;margin-left:0;letter-spacing:0}#s14 .k b{display:block;font-weight:400;font-size:38px}#s14 .k small,#s16 .k small{display:block;font-size:28px;color:var(--mute);min-height:36px}
+#c14{flex:1;min-height:0;position:relative;margin-top:6px}#c14 svg{position:absolute;left:0;top:0;width:100%;height:100%}#c14 .v{fill:var(--ink)}
+#s16 .tb{flex:1}#s16 td{font-size:38px}#s16 thead td{font-size:28px;color:var(--mute);height:40px}#s16 td+td{text-align:right;width:420px}#s16 tbody td+td{font-size:52px;font-weight:300;letter-spacing:-.02em;white-space:nowrap}#s16 td small{display:inline-block;width:120px;font-size:32px;color:var(--mute)}#s16 tbody td.ni{font-size:32px}
+#s15 #gou{margin-top:24px}
