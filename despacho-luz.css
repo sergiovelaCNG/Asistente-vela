@@ -109,3 +109,24 @@ html.v13on .k-sheet .v13anular.lleno{background:#b3261e;border-color:#b3261e;col
 html.v13on.v13dark .k-sheet .v13anular:not(.lleno){color:#ffb4ab}
 html.v13on .k-sheet .v13anular:disabled{opacity:.55;cursor:default}
 .v13anSt{margin:0;min-height:1.4em}.v13anSt.mal{font-weight:600}
+
+/* P254 · cabeceras en recuadros */
+.lz-cab{display:grid!important;grid-template-columns:minmax(0,1fr);gap:16px;align-items:stretch;padding:0 0 24px!important}
+.lz-cab.lz-con{grid-template-columns:minmax(0,1.25fr) minmax(0,1.75fr)}
+.lz-recs{display:none}.lz-con .lz-recs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:16px}
+.lz-pral,.lz-rec,html[data-v6page=field] .v6 .k-hero.k-arHero,.v6 .k-shiftCover{background:linear-gradient(200deg,rgba(var(--luz),.08),rgba(var(--luz),0) 48%),rgba(var(--v),.82)!important;box-shadow:inset 0 1px 0 rgba(var(--luz),.24),inset 0 0 0 1px light-dark(rgba(14,42,82,.1),rgba(255,255,255,.08)),0 8px 24px light-dark(rgba(14,42,82,.08),rgba(3,10,26,.24))!important;border-radius:24px!important}
+.lz-pral{display:flex;align-items:center;gap:24px;padding:24px 32px;min-height:112px;box-sizing:border-box}
+.lz-cab .lz-pral p{padding:0;max-width:440px}
+.lz-rec{display:flex;flex-direction:column;justify-content:center;gap:4px;padding:16px 24px;min-width:0}
+.lz-cab .lz-rec b{font-size:32px!important;line-height:40px!important}
+.lz-rec span{font-size:14px;line-height:20px;color:light-dark(#4f6174,#b9c6d8)}
+.lz-rec.lz-ojo b{color:light-dark(#a3261a,#ff9d92)}
+html[data-v6page=field] .v6 .k-hero.k-arHero,.v6 .k-shiftCover{padding:24px 32px!important}
+html[data-v6page=tournaments] .lz-cab,html[data-v6page=team] .lz-cab{margin-bottom:-101px}
+html[data-v6page=tournaments] .lz-pral,html[data-v6page=team] .lz-pral{padding-right:360px}
+html[data-v6page=tournaments] #pTorneos .ev-bar,html[data-v6page=team] #pEquipo .ev-bar{position:relative;z-index:1;padding-right:24px;margin-bottom:57px}
+.pet .pet-kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;background:none!important;box-shadow:none!important;border:0!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;padding:0!important;overflow:visible!important}
+.pet .pet-kp>*{background:linear-gradient(200deg,rgba(var(--luz),.08),rgba(var(--luz),0) 48%),rgba(var(--v),.82)!important;box-shadow:inset 0 1px 0 rgba(var(--luz),.24),inset 0 0 0 1px light-dark(rgba(14,42,82,.1),rgba(255,255,255,.08)),0 8px 24px light-dark(rgba(14,42,82,.08),rgba(3,10,26,.24))!important;border:0!important;border-radius:24px!important;padding:16px 8px}
+@media(max-width:1000px){.lz-cab.lz-con{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.v6 .k-shiftCover .k-sourceMode{position:static!important}.lz-cab{gap:8px;padding-bottom:16px!important}.lz-recs,.lz-con .lz-recs{gap:8px}.lz-pral{padding:16px;gap:16px;min-height:0;border-radius:20px!important}.lz-cab .lz-pral b{font-size:48px!important;line-height:48px!important}.lz-cab .lz-pral p{font-size:15px;line-height:21px}.lz-rec{padding:12px;border-radius:16px!important;justify-content:flex-start}.lz-cab .lz-rec b{font-size:26px!important;line-height:32px!important}.lz-rec span{font-size:13px;line-height:17px}html[data-v6page=field] .v6 .k-hero.k-arHero,.v6 .k-shiftCover{padding:16px!important;border-radius:20px!important}
+.pet .pet-kp{gap:8px}.pet .pet-kp>*{border-radius:16px!important;padding:12px 4px}html[data-v6page=tournaments] .lz-cab,html[data-v6page=team] .lz-cab{margin-bottom:0}html[data-v6page=tournaments] .lz-pral,html[data-v6page=team] .lz-pral{padding-right:16px}html[data-v6page=tournaments] #pTorneos .ev-bar,html[data-v6page=team] #pEquipo .ev-bar{padding-right:0;margin-bottom:8px}}
