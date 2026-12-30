@@ -123,3 +123,13 @@ body.acceso #app{grid-template-columns:minmax(0,1fr)}body.acceso aside,body.acce
 .en-despacho #nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:thin}.en-despacho #nav button{width:auto;flex:none;color:var(--sub);min-height:44px;gap:8px;padding:0 13px}.en-despacho #nav button:hover{background:var(--bg);color:var(--ink)}.en-despacho #nav button[aria-current]{background:var(--navy);color:#fff}.en-despacho #nav b{margin-left:2px}
 .en-despacho #cuerpo{flex:1}.en-despacho main{padding-top:22px}.en-despacho.acceso aside{display:none}
 @media(max-width:860px){.en-despacho #toast{bottom:16px}.en-despacho main{padding:18px 14px 32px}}
+
+/* bonos regalo */
+.bono{display:grid;grid-template-columns:74px minmax(0,2fr) minmax(0,1fr) 140px;gap:6px 20px;align-items:center;padding:13px 0;border-top:1px solid var(--line)}.bono:first-child{border:0;padding-top:0}.bono:last-child{padding-bottom:0}.nb .lnk{font-size:17px;font-variant-numeric:tabular-nums}.ub{text-align:right}.ub .btn{padding:0 13px;font-size:14px}.bono .tag+.sub{margin-top:3px}
+.par{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.fb{margin-top:16px}.fb th{width:42%;color:var(--sub);font-weight:500}.fb td{overflow-wrap:anywhere}
+@media(max-width:700px){.bono{grid-template-columns:62px minmax(0,1fr) auto}.bono .ub{grid-column:2/-1;text-align:left}.ub:empty{display:none}.bono>div:nth-child(3){text-align:right}}
+@media(max-width:480px){.bono{grid-template-columns:62px minmax(0,1fr)}.bono>div:nth-child(3){grid-column:2;text-align:left;display:flex;gap:9px;align-items:center;flex-wrap:wrap}}
+
+/* correo sin contestar (P246) */
+.co h3{overflow-wrap:anywhere}.co .sub{margin-top:5px}.co .bts{flex-wrap:wrap}.co a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}.hco{align-self:center}.tco td,.tco th{white-space:nowrap}
+@media(max-width:560px){.co .bts{width:100%}.co .bts .btn{flex:1 1 auto;padding:0 10px}}

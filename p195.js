@@ -25,7 +25,7 @@
       dlg = document.createElement('div'); dlg.className = 'v11ov'; dlg.hidden = true;
       dlg.innerHTML = '<div class="v11dlg" role="dialog" aria-modal="true" aria-labelledby="v11cT"><h2 id="v11cT">Cerrar sin responder</h2><p class="v11cA"></p>' +
         '<p class="v11cTx">Pone la etiqueta «00 Cerrado» en el hilo de Gmail y deja de contar como pendiente. No se envía nada al cliente. Si el cliente vuelve a escribir, se reabre solo.</p>' +
-        '<fieldset><legend>Motivo (opcional)</legend><div class="v11chips">' + ['Hablado por teléfono', 'Resuelto en persona', 'Ya no procede'].map((m) => '<button type="button" aria-pressed="false" data-v11mot="' + m + '">' + m + '</button>').join('') + '</div>' +
+        '<fieldset><legend>Motivo</legend><div class="v11chips">' + ['Hablado por teléfono', 'Resuelto en persona', 'Contestado desde otro correo', 'Ya no procede'].map((m) => '<button type="button" aria-pressed="false" data-v11mot="' + m + '">' + m + '</button>').join('') + '</div>' +
         '<label class="v11lab" for="v11cOtro">Otro motivo</label><input id="v11cOtro" type="text" maxlength="140" autocomplete="off"></fieldset>' +
         '<p class="v11cSt" aria-live="polite"></p><div class="v11cBtns"><button type="button" class="v10b" data-v11c="no">Cancelar</button><button type="button" class="v10b pr" data-v11c="si">Cerrar hilo</button></div></div>';
       document.body.appendChild(dlg);
@@ -34,8 +34,10 @@
         const m = e.target.closest('[data-v11mot]'); if (m) { const on = m.getAttribute('aria-pressed') !== 'true'; dlg.querySelectorAll('[data-v11mot]').forEach((x) => x.setAttribute('aria-pressed', 'false')); m.setAttribute('aria-pressed', String(on)); return; }
         const c = e.target.closest('[data-v11c]'); if (!c) return;
         if (c.dataset.v11c === 'no') return cerrarDlg();
-        const si = dlg.querySelector('[data-v11c="si"]'); if (si.disabled) return; si.disabled = true; dlg.querySelector('.v11cSt').textContent = 'Pidiendo el cierre…';
+        const si = dlg.querySelector('[data-v11c="si"]'); if (si.disabled) return;
         const chip = dlg.querySelector('[data-v11mot][aria-pressed="true"]'); const otro = dlg.querySelector('#v11cOtro').value.trim();
+        if (!chip && !otro) { dlg.querySelector('.v11cSt').textContent = 'Elige el motivo o escríbelo.'; return; } // P246 (30/12/2026): sin motivo no se cierra
+        si.disabled = true; dlg.querySelector('.v11cSt').textContent = 'Pidiendo el cierre…';
         const ok = await D.pedirCierre(actual, [chip ? chip.dataset.v11mot : '', otro].filter(Boolean).join(' · '));
         si.disabled = false; if (ok) cerrarDlg(); else dlg.querySelector('.v11cSt').textContent = 'No se pudo pedir. Inténtalo de nuevo.';
       });
