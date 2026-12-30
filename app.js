@@ -582,7 +582,7 @@
     const res = Array.isArray(r.resueltos_equipo) ? r.resueltos_equipo : [];
     const cuando = r.at ? (localDay(r.at) === ymd(today()) ? 'hoy ' : fmtShort(localDay(r.at)) + ' ') + hhmm(r.at) : '';
     const viejo = pend.length ? pend.slice().sort((a, b) => (b.dias ?? -1) - (a.dias ?? -1))[0] : null;
-    $('#nEquipo').textContent = [pend.length ? pend.length + (pend.length === 1 ? ' cliente esperando' : ' clientes esperando') + (viejo && typeof viejo.dias === 'number' ? ' · el más antiguo ' + viejo.dias + ' d' : '') : 'al día', res.length ? res.length + (res.length === 1 ? ' resuelto hoy' : ' resueltos hoy') : '', cuando ? 'revisado ' + cuando : ''].filter(Boolean).join(' · ');
+    $('#nEquipo').textContent = [pend.length ? pend.length + (pend.length === 1 ? ' correo esperando' : ' correos esperando') + (pend.some(esMio) ? ', ' + pend.filter(esMio).length + ' en tu bandeja' : '') + (viejo && typeof viejo.dias === 'number' ? ' · el más antiguo ' + viejo.dias + ' d' : '') : 'al día', res.length ? res.length + (res.length === 1 ? ' resuelto hoy' : ' resueltos hoy') : '', cuando ? 'revisado ' + cuando : ''].filter(Boolean).join(' · ');
     defaultOpen('dEq', pend.length > 0);
     const porB = {}; pend.forEach((p) => { const k = p.bandeja || 'Sin bandeja'; porB[k] = (porB[k] || 0) + 1; });
     // V4: antigüedad a la vista (hoy · 1-2 d · 3 d o más) y después las bandejas.
@@ -1651,7 +1651,7 @@
     const R = cliBloque(c, 'reclamaciones'), D = cliBloque(c, 'dinero'); const rec = R.n, din = D.n;
     const r = state.revision; const pend = r && Array.isArray(r.pendientes_equipo) ? r.pendientes_equipo : null; const res = r && Array.isArray(r.resueltos_equipo) ? r.resueltos_equipo : null;
     const cel = (v, t, crit) => '<div><b' + (crit ? ' class="crit"' : '') + '>' + (v === null ? '—' : esc(String(v))) + '</b><span>' + esc(t) + '</span></div>';
-    $('#cliPulse').innerHTML = cel(rec, rec === 1 ? 'reclamación' : 'reclamaciones', rec > 0) + cel(din, din === 1 ? 'asunto de dinero' : 'asuntos de dinero') + cel(pend ? pend.length : null, 'esperando al equipo') + cel(res ? res.length : null, res && res.length === 1 ? 'resuelto hoy' : 'resueltos hoy');
+    $('#cliPulse').innerHTML = cel(rec, rec === 1 ? 'reclamación' : 'reclamaciones', rec > 0) + cel(din, din === 1 ? 'asunto de dinero' : 'asuntos de dinero') + cel(pend ? pend.filter((p) => !esMio(p)).length : null, 'esperando al equipo') + cel(res ? res.length : null, res && res.length === 1 ? 'resuelto hoy' : 'resueltos hoy');
     const hora = hs && hs.informe_hora ? 'informe de las ' + hs.informe_hora : '';
     const sinDet = (B) => B.motivo ? 'Sin detalle ahora (' + B.motivo + ').' : 'El detalle todavía no ha llegado; se actualiza con cada revisión del buzón.';
     $('#reclS').textContent = rec === null ? (stI || 'sin dato') : (rec ? plural(rec, 'sin respuesta', 'sin respuesta') : 'ninguna sin respuesta') + (R.leido || hora ? ' · ' + (R.leido || hora) : '');

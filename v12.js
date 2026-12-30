@@ -20,25 +20,9 @@
   function vivoHoy() { const vd = D.state.vivo && D.state.vivo.datos; return vd && vd.fecha === D.ymd(D.today()) ? vd : null; }
   function revision() { return D.state.revision || null; }
   function pendientes() { const r = revision(); return r && Array.isArray(r.pendientes_equipo) ? r.pendientes_equipo : null; }
-  // Clientes respondidos en 24 h (P197): últimos 7 días, mismo origen que «Respuestas a clientes».
-  const R = { filas: null, at: 0, err: null, cargando: false };
-  async function cargarR() {
-    if (R.cargando || !D.sb || Date.now() - R.at < 5 * 60000) return; R.cargando = true;
-    try {
-      const desde = new Date(Date.now() - 7 * 86400e3).toISOString();
-      const { data, error } = await D.sb.from('respuestas_clientes').select('thread_id,at,espera_min').gte('at', desde).limit(5000);
-      if (error) R.err = error.message; else { R.filas = data || []; R.err = null; }
-    } catch (e) { R.err = String(e); }
-    R.at = Date.now(); R.cargando = false; pintarInicio();
-  }
-  function resp24() {
-    if (!R.filas || !R.filas.length) return null;
-    const e = R.filas.map((x) => x.espera_min).filter((x) => typeof x === 'number').sort((a, b) => a - b);
-    if (!e.length) return null;
-    const dentro = e.filter((x) => x <= 1440).length; const med = e.length % 2 ? e[(e.length - 1) / 2] : (e[e.length / 2 - 1] + e[e.length / 2]) / 2;
-    const hoy = D.ymd(D.today()); const nHoy = R.filas.filter((x) => D.localDay(x.at) === hoy).length;
-    return { pct: Math.round(100 * dentro / e.length), n: e.length, med, nHoy };
-  }
+  // P246 fase 5: misma definición y misma lectura que Correo y que la lista del equipo (v11.js).
+  function cargarR() { if (D.correoTiempos) D.correoTiempos(); }
+  function resp24() { return D.correoTiempos ? D.correoTiempos() : null; }
   const dur = (m) => m === null || m === undefined ? '—' : m < 60 ? Math.round(m) + ' min' : m < 1440 ? Math.floor(m / 60) + ' h ' + String(Math.round(m % 60)).padStart(2, '0') : Math.round(m / 1440 * 10) / 10 + ' d';
 
   // ---------- Inicio ----------
@@ -102,8 +86,8 @@
     const AL = { buggies: 'Buggies', carros_electricos: 'Carros eléctricos', carros_manuales: 'Carros manuales', sets_palos: 'Juegos de palos', palos_sueltos: 'Palos sueltos' };
     const r24 = resp24();
     bl.push(bloque('Clientes y alquileres', null,
-      '<div class="v12kpi"><small>Clientes respondidos en 24 h · 7 días</small><b class="' + (r24 ? (r24.pct >= 90 ? 'ok' : r24.pct >= 75 ? 'am' : 'rj') : '') + '">' + (r24 ? r24.pct + ' %' : '—') + '</b>' +
-        (r24 ? '<span class="v12gauge"><i style="width:' + r24.pct + '%"></i><em style="left:90%"></em><em class="b" style="left:75%"></em></span><span class="v12t">Objetivo 90 % · mediana ' + esc(dur(r24.med)) + ' · ' + r24.nHoy + ' hoy · desde el 12/12/2026</span>' : '<span class="v12t">' + (R.err ? 'No se pudo leer.' : R.filas ? 'Aún sin respuestas registradas.' : 'Cargando…') + '</span>') + '</div>' +
+      '<div class="v12kpi"><small>Clientes contestados en 24 h · 7 días</small><b class="' + (r24 ? (r24.pct >= 90 ? 'ok' : r24.pct >= 75 ? 'am' : 'rj') : '') + '">' + (r24 ? r24.pct + ' %' : '—') + '</b>' +
+        (r24 ? '<span class="v12gauge"><i style="width:' + r24.pct + '%"></i><em style="left:90%"></em><em class="b" style="left:75%"></em></span><span class="v12t">Objetivo 90 % · ' + r24.en24 + ' de ' + r24.n + ' clientes' + (r24.sin ? ' · ' + r24.sin + ' sin respuesta más de 24 h' : '') + '</span>' : '<span class="v12t">' + ({ cargando: 'Cargando…', pocos: 'Pocos clientes para dar un porcentaje.' }[D.correoEstado ? D.correoEstado() : ''] || 'No se pudo leer.') + '</span>') + '</div>' +
       (al ? '<div class="v12al">' + Object.keys(AL).filter((k) => typeof al[k] === 'number').map((k) => '<span><b>' + al[k] + '</b>' + AL[k] + '</span>').join('') + '</div><p class="v12t">Alquileres vendidos hoy' + (typeof u.alquileres.importe === 'number' ? ' · ' + eur(u.alquileres.importe) : '') + '</p>' : ''), null));
     // V12.2 (12/12/2026 · Sr. Vela): «Trabajan ahora» va debajo de «Clientes y alquileres».
     const iT = bl.findIndex((x) => x.includes('<b>Trabajan ahora</b>')); if (iT >= 0) bl.push(bl.splice(iT, 1)[0]);
@@ -274,7 +258,7 @@
     D.setTab(g.dataset.v12go);
   });
   document.addEventListener('keydown', (e) => { if (e.key !== 'Enter' && e.key !== ' ') return; const g = e.target.closest && e.target.closest('.v12bl[data-go]'); if (g) { e.preventDefault(); g.click(); } });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { R.at = 0; cargarR(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) cargarR(); });
 
   const prev = D.render; D.render = function () { if (prev) prev.apply(this, arguments); D.decOn = false; try { if (D.renderInicio) D.renderInicio(); } catch (e) { /* */ } try { pintarInicio(); } catch (e) { console.error('V12', e); } try { moverDec(); } catch (e) { /* */ } try { pintarCorreo(); } catch (e) { console.error('V12 correo', e); } };
   try { pintarInicio(); pintarCorreo(); moverDec(); } catch (e) { /* */ }
