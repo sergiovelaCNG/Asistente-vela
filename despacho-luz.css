@@ -64,3 +64,10 @@ html.lz-lleno .v13wrap{padding-bottom:0}html.lz-lleno #appView{padding:0}
 html.lz-lleno.v13on #cngEventosFrame,html.lz-lleno.v13on #equipoFrame{height:calc(100dvh - 64px - env(safe-area-inset-top,0px));margin-bottom:0;border-radius:16px 16px 0 0}
 }
 @media(prefers-reduced-motion:reduce){html .v6 .k-dock,html.v13on #cngEventosFrame,html.v13on #equipoFrame{transition:none}}
+/* P246 fase 6 · el parte del correo */
+.v6 .k-correoHoy5{padding-bottom:8px;display:flex;flex-direction:column}
+.v6 a.k-correo5{text-decoration:none;color:inherit}
+.v6 .k-correoHoy5 .k-content5 strong,.v6 .k-focus5 .k-content5 strong{white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.v6 .k-pasado5{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:8px 25px;border:0;border-top:1px solid var(--line);background:none;color:var(--muted);font:inherit;text-align:left}
+.v10m.pcM .v10mt .pcF{display:block;width:fit-content;margin:0 0 4px}
+@media(max-width:760px){.v6 .k-pasado5{padding:8px 16px}.v6 .k-correoHoy5 .k-content5 strong{display:block;-webkit-line-clamp:none}.v6 .k-correoHoy5 .k-limit5{max-width:84px;white-space:normal}}

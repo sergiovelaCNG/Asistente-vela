@@ -212,7 +212,9 @@
     const cng = S.items.filter((it) => (it.ambito || 'cng') === 'cng' && D.open(it) && !D.snoozed(it));
     const firma = cng.filter((it) => (it.tipo === 'tarea' || !it.tipo) && !D.blocker(it) && !D.isInc(it))
       .filter((it) => it.prioridad === 'urgente' || it.prioridad === 'alta' || (D.daysUntil(it.fecha_limite) !== null && D.daysUntil(it.fecha_limite) <= 1));
-    const enc = cng.filter((it) => it.tipo === 'seguimiento' && D.daysUntil(it.fecha_limite) !== null && D.daysUntil(it.fecha_limite) <= 0);
+    // P246 fase 6: misma regla que el centro de decisiones (P247): lo que espera al equipo o al cliente no es prioridad tuya.
+    const ajeno = (it) => it.origen === 'agente_correo' && !!it.turno && it.turno !== 'sergio' && !it.pospuesto_hasta && !!(it.extra && it.extra.plazo_auto);
+    const enc = cng.filter((it) => it.tipo === 'seguimiento' && !ajeno(it) && D.daysUntil(it.fecha_limite) !== null && D.daysUntil(it.fecha_limite) <= 0);
     const vistos = new Set(); const L = [];
     firma.concat(enc).forEach((it) => { if (!vistos.has(it.id)) { vistos.add(it.id); L.push(it); } });
     return L.sort((a, b) => D.urgency(a) - D.urgency(b));
@@ -224,7 +226,7 @@
     const sub = [it.tema || ORIGEN[it.origen] || 'Despacho', req ? (req.tipo === 'borrador' ? 'Borrador pedido' : 'Petición en curso') : it.tipo === 'seguimiento' ? 'Seguimiento' : (it.prioridad === 'urgente' || it.prioridad === 'alta') ? 'A tu firma' : 'Plazo cercano'].join(' · ');
     const lim = n === null ? (it.prioridad ? cap(it.prioridad) : 'Sin plazo') : n === 0 ? 'Hoy' : n === 1 ? 'Mañana' : venc ? D.relDate(it.fecha_limite) : D.relDate(it.fecha_limite);
     const ic = it.tipo === 'seguimiento' ? 'team' : it.enlace ? 'mail' : /torneo|competic/i.test((it.tema || '') + ' ' + (it.titulo || '')) ? 'tournaments' : 'tasks';
-    return btn('task:' + it.id, '<span class="mark5">' + icon(ic, 19) + '</span><span class="content5"><strong>' + esc(it.titulo || 'Asunto sin título') + '</strong><small>' + esc(sub) + '</small></span><span class="limit5">' + esc(cap(lim)) + (venc ? '<em>Vencido</em>' : n === 0 ? '<em>Vence hoy</em>' : '') + '</span>' + icon('right', 15, 'go5'), 'decision5' + (venc ? ' late5' : ''));
+    return btn('task:' + it.id, '<span class="mark5">' + icon(ic, 19) + '</span><span class="content5"><strong>' + esc(it.origen === 'agente_correo' && it.detalle ? it.detalle : (D.tituloDe ? D.tituloDe(it) : it.titulo) || 'Asunto sin título') + '</strong><small>' + esc(sub) + '</small></span><span class="limit5">' + esc(cap(lim)) + (venc ? '<em>Vencido</em>' : n === 0 ? '<em>Vence hoy</em>' : '') + '</span>' + icon('right', 15, 'go5'), 'decision5' + (venc ? ' late5' : ''));
   }
 
   // ---------- agenda ----------
@@ -433,13 +435,22 @@
     const b = [...h.querySelectorAll('[data-v9g]')]; if (!b.length) return '';
     return '<div class="v13acc"><span>Asistente</span>' + b.map((x) => '<button type="button" data-v6a="acc:' + esc(x.dataset.v9g) + '">' + esc(x.textContent.trim()) + '</button>').join('') + '</div>';
   }
+  // P246 fase 6 · el parte del correo en Inicio: qué te piden, desde cuándo y lo que se le ha pasado al equipo.
+  function tarjetaCorreo() {
+    const L = D.miCorreo ? D.miCorreo() : null; if (!L) return '';
+    const pasado = S.revision.pendientes_equipo.filter((p) => p.bandeja !== 'Sergio' && typeof p.dias === 'number' && p.dias >= 3).length;
+    const fila = (x) => { const p = x.p, u = p.enlace ? D.urlOk(p.enlace) : ''; return '<a class="decision5 correo5"' + (u ? ' href="' + esc(u) + '" target="_blank" rel="noopener"' : ' href="#" data-v6a="go:mail"') + '><span class="mark5">' + icon('mail', 19) + '</span><span class="content5"><strong>' + esc(x.frase || p.asunto || 'Sin asunto') + '</strong><small>' + esc([x.frase ? p.asunto : p.area, x.prot ? 'datos protegidos' : ''].filter(Boolean).join(' · ')) + '</small></span><span class="limit5">' + esc(cap(x.hace)) + (x.fecha ? '<em>Fecha: ' + esc(x.fecha.txt) + '</em>' : '') + '</span>' + icon('right', 15, 'go5') + '</a>'; };
+    return '<section class="card focus5 correoHoy5"><div class="line heading5"><h2>Esperan tu respuesta</h2>' + navLink('mailmio', L.length > 3 ? 'Ver los ' + L.length : 'Ver correo') + '</div><div class="rows5">' +
+      (L.slice(0, 3).map(fila).join('') || '<div class="nothing5">' + icon('check', 24) + '<strong>Nadie espera respuesta tuya</strong></div>') + '</div>' +
+      (pasado ? btn('mailteam', '<span>Al equipo se le ' + (pasado === 1 ? 'ha pasado 1 correo' : 'han pasado ' + pasado + ' correos') + ' de más de 48 horas</span>' + icon('right', 15, 'go5'), 'pasado5') : '') + '</section>';
+  }
   function pageHome() {
-    const P5 = prioridades(), C5 = citas(), res = estadoInicio(), vis = portada();
+    const enCorreo = new Set(((D.miCorreo && D.miCorreo()) || []).map((x) => x.p.thread_id).filter(Boolean)), PT = prioridades(), P5 = PT.filter((it) => !it.hilo_id || !enCorreo.has(it.hilo_id)), C5 = citas(), res = estadoInicio(), vis = portada();
     const primera = C5[0]; const agLink = 'go:agenda';
     return '<div class="arView desk5">' + hero(false) + accAsistente() +
       '<section class="card status5"><div class="line heading5"><h2>El centro de un vistazo</h2>' + btn('layout5', icon('tune5', 16) + 'Personalizar', 'textbtn edit5') + '</div>' +
       '<div class="areas5 size5-' + vis.length + '">' + vis.map((k) => bloqueArea(k, res[k])).join('') + '</div></section>' +
-      '<div class="topRow5"><section class="card focus5"><div class="line heading5"><h2>Tus prioridades</h2>' + navLink('go:tasks', P5.length > 3 ? 'Ver los ' + P5.length : 'Ver asuntos') + '</div>' +
+      tarjetaCorreo() + '<div class="topRow5"><section class="card focus5"><div class="line heading5"><h2>Tus prioridades</h2>' + navLink('go:tasks', PT.length > 3 ? 'Ver los ' + PT.length : 'Ver asuntos') + '</div>' +
       '<div class="rows5">' + (P5.slice(0, 3).map(lineaAsunto).join('') || '<div class="nothing5">' + icon(caido() ? 'info' : 'check', 24) + '<strong>' + (caido() ? 'Asuntos no disponibles · sin conexión' : S.loaded ? 'Sin asuntos pendientes' : 'Cargando…') + '</strong>' + navLink('newtask', 'Crear asunto') + '</div>') + '</div></section>' +
       '<section class="card timing5"><div class="line heading5"><h2>Próximas citas</h2>' + navLink(agLink, 'Ver agenda') + '</div>' +
       '<div class="rows5 next5">' + (C5.slice(0, 3).map(lineaCita).join('') || '<div class="nothing5">' + icon('agenda', 22) + '<strong>' + (caido() ? 'Agenda no disponible · sin conexión' : S.loaded ? 'Sin próximas citas' : 'Cargando…') + '</strong>' + navLink('go:agenda', 'Ver agenda') + '</div>') + '</div></section></div>' +
@@ -1023,6 +1034,7 @@
       case 'acc': { const x = $('#hAcc [data-v9g="' + CSS.escape(b) + '"]'); if (x) x.click(); return; }
       case 'report4': return report4();
       case 'clients4': return clients4();
+      case 'mailmio': close(); go('mail'); try { if (D.v10Vista) D.v10Vista('mio'); } catch (e) { /* */ } return;
       case 'mailteam': close(); go('mail'); try { if (D.v10Vista) D.v10Vista('equipo'); } catch (e) { /* */ } return;
       case 'newtask': return go('tasks', 'h-firma');
       case 'task': close(); return abrirAsunto(action.slice(5));

@@ -117,6 +117,24 @@
   D.v10Vista = (k) => { if (k !== 'mio' && k !== 'equipo') return; C.vista = k; try { localStorage.setItem('dp10.correo', k); } catch (e) {} try { D.render(); } catch (e) { renderCorreo(); } }; // V12 (P198): repinta todo (V11 y P195 añaden su parte a Correo)
   D.v10VistaAct = () => C.vista;
   try { const v = localStorage.getItem('dp10.correo'); if (v === 'mio' || v === 'equipo') C.vista = v; /* V12: sin «Todo» */ } catch (e) {}
+  // P246 fase 6 · qué piden (la frase que ya escribe el agente de correo en Asuntos) y si hablan de una fecha de los próximos 7 días.
+  const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  function fechaCerca(t) {
+    const h = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' }), h0 = Date.parse(h + 'T00:00:00Z'), Y = +h.slice(0, 4); let mejor = null;
+    const mira = (d, m, a) => { d = +d; m = +m; if (!(d >= 1 && d <= 31 && m >= 1 && m <= 12)) return;
+      (a ? [+a < 100 ? 2000 + +a : +a] : [Y, Y + 1]).forEach((y) => { const f = new Date(Date.UTC(y, m - 1, d)); if (f.getUTCDate() !== d) return; const n = Math.round((f - h0) / 864e5); if (n >= 0 && n <= 7 && (mejor === null || n < mejor.n)) mejor = { n, txt: n === 0 ? 'hoy' : n === 1 ? 'mañana' : d + ' de ' + MESES[m - 1] }; }); };
+    String(t || '').replace(/(^|[^\d\/])(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?(?![\d\/])/g, (_, x, d, m, a) => { mira(d, m, a); return ''; })
+      .replace(new RegExp('(\\d{1,2}) de (' + MESES.join('|') + ')(?: de (\\d{4}))?', 'gi'), (_, d, m, a) => { mira(d, MESES.indexOf(m.toLowerCase()) + 1, a); return ''; });
+    return mejor;
+  }
+  function correoFicha(p) {
+    const L = (D.state.items || []).filter((x) => p.thread_id && x.hilo_id === p.thread_id && x.origen === 'agente_correo').sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
+    const u = L[0], prot = L.some((x) => /^Correo con datos protegidos/.test(x.titulo || ''));
+    const frase = !prot && u && u.detalle ? String(u.detalle).trim() : '';
+    return { p, frase, prot, fecha: prot ? null : fechaCerca((p.asunto || '') + ' · ' + frase), hace: typeof p.dias !== 'number' ? '' : p.dias <= 1 ? 'menos de 24 h' : 'hace ' + p.dias + ' días' };
+  }
+  // Primero lo que habla de una fecha cercana; después, lo más antiguo.
+  D.miCorreo = () => { const r = D.state.revision; return r && Array.isArray(r.pendientes_equipo) ? r.pendientes_equipo.filter((p) => p.bandeja === 'Sergio').map(correoFicha).sort((a, b) => (a.fecha ? a.fecha.n : 99) - (b.fecha ? b.fecha.n : 99) || (b.p.dias ?? -1) - (a.p.dias ?? -1)) : null; };
   function renderCorreo() {
     const el = $('#v10Correo'); if (!el) return;
     const r = D.state.revision;
@@ -136,6 +154,10 @@
         '<small>' + esc([p.area, p.bandeja && p.bandeja !== p.area ? 'bandeja ' + p.bandeja : '', preg ? 'pregunta abierta' : est ? 'sin respuesta' : ''].filter(Boolean).join(' · ')) + (pasada ? ' <span class="v10p a">fecha de servicio pasada: responder o cerrar</span>' : '') + '</small></span>' +
         '<span class="v10acts">' + (p.enlace ? '<a class="v10b" href="' + esc(D.urlOk(p.enlace)) + '" target="_blank" rel="noopener">Gmail</a><button type="button" class="v10b" data-v10fwd="' + k + '">Pasar</button>' : '') + '</span></li>';
     };
+    const filaMia = (x) => { const p = x.p, d = typeof p.dias === 'number' ? p.dias : null, k = r.pendientes_equipo.indexOf(p), t = x.frase || p.asunto || 'Sin asunto', u = p.enlace ? esc(D.urlOk(p.enlace)) : '';
+      return '<li class="v10m pcM"><span class="v10age ' + (d >= 3 ? 'r' : d >= 2 ? 'a' : '') + '">' + (d === null ? '—' : d + ' d') + '</span><span class="v10mt">' + (x.fecha ? '<span class="v10p a pcF">Fecha: ' + esc(x.fecha.txt) + '</span>' : '') + (u ? '<a href="' + u + '" target="_blank" rel="noopener">' + esc(t) + '</a>' : esc(t)) +
+        '<small>' + esc([x.frase ? p.asunto : '', p.area, x.prot ? 'datos protegidos: ábrelo en Gmail' : ''].filter(Boolean).join(' · ')) + '</small></span>' +
+        '<span class="v10acts">' + (u ? '<a class="v10b" href="' + u + '" target="_blank" rel="noopener">Gmail</a><button type="button" class="v10b" data-v10fwd="' + k + '">Pasar</button>' : '') + '</span></li>'; };
     const corta = (id, L, fn) => { const ab = C.abierto[id]; return '<ul class="v10ml">' + (ab ? L : L.slice(0, TOPE)).map(fn).join('') + '</ul>' + (L.length > TOPE ? '<button type="button" class="v10b v10mas-dec" data-v10abre="' + id + '">' + (ab ? 'Ver solo los ' + TOPE + ' primeros' : 'Ver los ' + L.length) + '</button>' : ''); };
     const grupo = (id, t, L, vacio, nota) => '<section class="v10card" data-v10g="' + id + '"><div class="v10h"><h2>' + t + '</h2><span class="v10n">' + L.length + '</span>' + (nota ? '<span class="v10src">' + nota + '</span>' : '') + '</div>' + (L.length ? corta(id, L, fila) : '<p class="v10vacio">' + vacio + '</p>') + '</section>';
     const porB = {}; (pend || []).forEach((p) => { const b = p.bandeja || 'Sin bandeja'; porB[b] = porB[b] || { n: 0, late: 0 }; porB[b].n++; if (typeof p.dias === 'number' && p.dias >= 2) porB[b].late++; });
@@ -143,7 +165,7 @@
     el.innerHTML = '<div class="v10top"><div><h1 class="v10t1">Correo</h1><p class="v10sub">Lo que espera respuesta de verdad. Un borrador no cuenta como respondido. ' + (r && r.at ? 'Comprobado en Gmail ' + esc(cuando(r.at)) + '.' : 'Aún sin revisión del correo.') + '</p></div>' +
       '<div class="v10seg" role="group" aria-label="Bandeja">' + [['mio', 'Mi correo'], ['equipo', 'Clientes y equipo']].map(([k, t]) => '<button type="button" data-v10vista="' + k + '" aria-pressed="' + (C.vista === k) + '">' + t + '</button>').join('') + '</div></div>' +
       (pend === null ? '<p class="v10vacio">Sin datos de correo todavía: el informe y las revisiones lo rellenan.</p>' :
-        '<div class="v10cols"><div class="v10col">' + grupo('urg', 'Urgente', urg, 'Nada urgente en esta bandeja.', 'más de 2 días o reclamación') + grupo('pend', 'Pendiente', resto, 'Nada más pendiente.', 'última palabra del cliente') +
+        '<div class="v10cols"><div class="v10col">' + (C.vista === 'mio' ? ((L) => '<section class="v10card" data-v10g="mios"><div class="v10h"><h2>Esperan tu respuesta</h2><span class="v10n">' + L.length + '</span><span class="v10src">primero lo que tiene fecha cercana</span></div>' + (L.length ? corta('mios', L, filaMia) : '<p class="v10vacio">Nadie espera respuesta tuya.</p>') + '</section>')(D.miCorreo() || []) : grupo('urg', 'Urgente', urg, 'Nada urgente en esta bandeja.', 'más de 2 días o reclamación') + grupo('pend', 'Pendiente', resto, 'Nada más pendiente.', 'última palabra del cliente')) +
         '<section class="v10card"><div class="v10h"><h2>Borradores y peticiones en curso</h2><span class="v10n">' + sol.length + '</span><span class="v10src">no cuentan como respuesta</span></div>' +
         (sol.length ? '<ul class="v10ml">' + sol.map((s) => '<li class="v10m"><span class="v10age ' + (s.estado === 'error' ? 'r' : 'a') + '">' + (s.estado === 'error' ? 'error' : 'sin enviar') + '</span><span class="v10mt">' + esc(solTxt(s)) + '<small>' + esc(cuando(s.at)) + '</small></span><span></span></li>').join('') + '</ul>' : '<p class="v10vacio">Ningún borrador ni reenvío pendiente.</p>') + '</section>' +
         '<section class="v10card"><div class="v10h"><h2>Resuelto</h2><span class="v10n">' + res.length + '</span><span class="v10src">desde el informe</span></div>' +
