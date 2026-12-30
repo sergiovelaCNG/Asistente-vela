@@ -11,3 +11,7 @@ html:root .v6 .k-sup-hero h2,html:root .v6 .k-sup-hero .lz-n,html:root .v6 .k-sh
 html:root .v6 .k-sup-hero .lz-n{font-size:64px!important;line-height:64px!important}
 html[data-v6page=requests] .lz-cab{display:none!important}
 html.lz-claro{--muted:#4f6174!important;--sub:#4f6174!important;--mut:#4f6174!important}
+
+/* P249 · móvil: las pestañas del calendario se esconden al bajar y no dejan ver el texto por debajo */
+@media(max-width:760px){body.en-despacho header.top{transition:transform .28s cubic-bezier(.2,.8,.2,1);background:light-dark(#f8fafd,#0f2044)!important;border-radius:0 0 12px 12px}
+html.lz-sube body.en-despacho header.top:not(:focus-within){transform:translateY(-110%)}}

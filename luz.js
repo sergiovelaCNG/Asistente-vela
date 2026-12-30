@@ -50,7 +50,17 @@ let antes='';
 function marco(k){const f=document.getElementById(k==='team'?'equipoFrame':'cngEventosFrame');if(!f)return false;let ok=false;try{const d=f.contentDocument;ok=!!d&&!!d.querySelector(k==='team'?'#main .cab,#main h1':'.vlayout,.tabs')&&d.body.innerText.length>200}catch(e){ok=true}f.classList.toggle('lz-carga',!ok);return ok}
 // Comparación de ventas: solo con dos lecturas guardadas (tabla ventas_historico); si no hay, no se enseña.
 function compara(){try{const d=window.DP10.state.vivo.datos,c=d.comparativa&&d.comparativa.ventas,h=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Madrid'}).format(new Date());if(!c||d.fecha!==h||!(c.semana_pasada>0)||typeof c.actual!=='number')return null;return Math.round((c.actual/c.semana_pasada-1)*100)}catch(e){return null}}
-function plega(){const m=$('#v6main');if(m)H.classList.toggle('lz-baja',m.scrollTop>72)}
+function plega(){const m=$('#v6main');if(m)H.classList.toggle('lz-baja',m.scrollTop>72||H.classList.contains('lz-lleno'))}
+// P249 · móvil: al bajar se esconden la barra de iconos y las pestañas de Torneos; al subir vuelven.
+const MV=matchMedia('(max-width:760px)'),YA=new WeakMap();let calla=0;
+function repone(){H.classList.remove('lz-sinbarra','lz-lleno');['cngEventosFrame','equipoFrame'].forEach(i=>{try{document.getElementById(i).contentDocument.documentElement.classList.remove('lz-sube')}catch(e){}});plega()}
+function desliza(el,doc){if(!MV.matches)return;const y=el.scrollTop,x=el.scrollHeight-el.clientHeight,a=YA.has(el)?YA.get(el):0;
+ if(Date.now()<calla){YA.set(el,y);return}
+ if(y>32&&Math.abs(y-a)<8)return;YA.set(el,y);if(y>=x-2&&y>32)return;
+ const baja=y>32&&y>a,lleno=H.classList.contains('lz-lleno');H.classList.toggle('lz-sinbarra',baja);
+ if(doc){doc.documentElement.classList.toggle('lz-sube',baja);if(baja&&!lleno&&x>400){calla=Date.now()+350;H.classList.add('lz-lleno');plega()}else if(y<=8&&lleno){calla=Date.now()+350;H.classList.remove('lz-lleno');plega()}}}
+function oye(f){try{const d=f.contentDocument;if(!d||d.__lzOye)return;d.__lzOye=1;d.addEventListener('scroll',e=>{const t=e.target===d?d.scrollingElement:e.target;if(t&&(t===d.scrollingElement||t.id==='cuerpo'))desliza(t,d)},{capture:true,passive:true});d.querySelectorAll('iframe').forEach(oye2=>{oye2.addEventListener('load',()=>oye(oye2));oye(oye2)})}catch(e){}}
+MV.addEventListener('change',()=>{if(!MV.matches)repone()});
 function menus(){
  document.querySelectorAll('.v10dec .v10acts:not([data-lz])').forEach(a=>{a.dataset.lz=1;const B=[...a.children];if(B.length<5)return;const r=document.createElement('span');r.className='lz-resto';B.slice(3).forEach(b=>r.append(b));const m=document.createElement('button');m.type='button';m.className='v10b lz-masb';m.textContent='···';m.setAttribute('aria-label','Más acciones: '+B.slice(3).map(b=>b.textContent.trim()).join(', '));m.title='Más acciones';m.setAttribute('aria-expanded','false');m.addEventListener('click',e=>{e.stopPropagation();a.classList.add('lz-abre');m.setAttribute('aria-expanded','true');r.querySelector('button').focus({preventScroll:true})});a.append(m,r)});
 }
@@ -60,7 +70,7 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.lz-sig .ir');if(!b)return;const c=document.getElementById('chCerrar');if(matchMedia('(max-width:1100px)').matches&&c)c.click();if(b.dataset.go)window.DP13.go(b.dataset.go);else if(b.dataset.v6)abre(b.dataset.v6);else bolsas()});
 function muelle(k){const b=$('.k-dock [data-v6a=more]');if(!b)return;const t=[...b.childNodes].find(n=>n.nodeType===3),x=TIT[k]||'Más';if(t&&t.textContent!==x){t.textContent=x;b.setAttribute('aria-label',TIT[k]?'Más secciones. Estás en '+x:'Más secciones');b.classList.toggle('lz-aqui',!!TIT[k]);const s=$('svg',b);if(s){if(!b._s)b._s=s.innerHTML;const n=$('.k-navbtn[data-go6='+k+'] svg');s.innerHTML=TIT[k]&&n?n.innerHTML:b._s}}}
 function pinta(){
- const kk=H.getAttribute('data-v6page');if(kk&&kk!==antes){antes=kk;H.classList.remove('lz-entra');void H.offsetWidth;H.classList.add('lz-entra');setTimeout(()=>H.classList.remove('lz-entra'),400);plega()}
+ const kk=H.getAttribute('data-v6page');if(kk&&kk!==antes){antes=kk;repone();H.classList.remove('lz-entra');void H.offsetWidth;H.classList.add('lz-entra');setTimeout(()=>H.classList.remove('lz-entra'),400);plega()}
  if(kk){menus();muelle(kk);repes()}
  const k=H.getAttribute('data-v6page');if(!k)return;
  const w=$('.v13wrap');if(!w)return;
@@ -89,8 +99,8 @@ tema(claro);pinta();setInterval(()=>{if(!mano&&hora()!==luz)pon(hora())},6e4);
 const RUTA={inicio:'home',supervisor:'super',asuntos:'tasks',peticiones:'requests',correo:'mail',agenda:'agenda',campo:'field',fichajes:'staff',torneos:'tournaments',equipo:'team',auditoria:'audit',personal:'personal'};
 function ruta(){const h=location.hash.slice(1);if(!h||!(h==='bolsas'||RUTA[h]))return;let n=0;const i=setInterval(()=>{if(window.DP13&&!document.getElementById('appView').hidden&&document.querySelector('.k-navbtn')){clearInterval(i);h==='bolsas'?bolsas():window.DP13.go(RUTA[h])}else if(++n>60)clearInterval(i)},200)}
 ruta();addEventListener('hashchange',ruta);
-document.addEventListener('scroll',e=>{if(e.target&&e.target.id==='v6main')plega()},{capture:true,passive:true});
+document.addEventListener('scroll',e=>{if(e.target&&e.target.id==='v6main'){plega();desliza(e.target)}},{capture:true,passive:true});
 addEventListener('load',()=>setTimeout(()=>['calendario-luz.css','equipo-luz.css','calendario-despacho.html','equipo-despacho.html'].forEach(h=>{const l=document.createElement('link');l.rel='prefetch';l.href=h;document.head.append(l)}),1500));
 (function(){let n=0;const i=setInterval(()=>{const l=document.getElementById('lzs');if(!l)return clearInterval(i);if((document.querySelector('.k-top')&&$('.k-hero,.lz-cab'))||(document.getElementById('loginView')&&!document.getElementById('loginView').hidden)||++n>80){clearInterval(i);dispatchEvent(new Event('resize'));l.classList.add('fin');setTimeout(()=>l.remove(),400)}},100)})();
-document.addEventListener('load',e=>{if(e.target.tagName==='IFRAME')tema(claro)},true);
+document.addEventListener('load',e=>{if(e.target.tagName==='IFRAME'){tema(claro);oye(e.target)}},true);
 })();

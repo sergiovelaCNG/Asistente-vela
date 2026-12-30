@@ -784,8 +784,18 @@
     const evs = delDia(date);
     const slot = (e) => btn('event:' + e.id, '<span class="time">' + esc(e.todo_el_dia ? 'Día' : hm(e.inicio)) + '</span><span class="bar"></span><span class="copy"><b>' + esc(D.evName ? D.evName(e) : e.titulo) + '</b><small>' + esc([e.ubicacion, D.isTorneo(e) ? 'Torneo' : D.isReserva(e) ? 'Reserva de juego' : '', e.mi_respuesta === 'needsAction' ? 'Sin responder' : ''].filter(Boolean).join(' · ') || 'Sin ubicación') + '</small></span>' + trail, 'item slot ' + (D.isTorneo(e) ? 'green' : D.isReserva(e) ? 'amber' : 'blue'));
     const pasado = date < hoy;
-    return '<div class="stack v13agenda"><div class="toolbar"><div class="row">' + ib('week:-1', 'left', 'Semana anterior') + btn('date:' + hoy, 'Hoy', 'chip') + ib('week:1', 'right', 'Semana siguiente') + '</div>' + btn('legacy:pReuniones:cleoMain', icon('team', 18) + 'Reuniones y notas', 'primary') + '</div>' +
-      '<div class="card week strip">' + week.map((d, i) => btn('date:' + d, ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'][i] + '<b>' + (+d.slice(8)) + '</b><em style="visibility:' + (delDia(d).length ? 'visible' : 'hidden') + '"></em>', 'day ' + (d === date ? 'selected' : ''), dayName(d))).join('') + '</div>' +
+    // P249: la agenda se puede ver por semana o por mes; se recuerda la última elegida.
+    let vista = 'semana'; try { if (localStorage.getItem('dp13.agenda') === 'mes') vista = 'mes'; } catch (e) { /* */ }
+    const mes = vista === 'mes', DL = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+    const rejilla = () => {
+      const m = date.slice(0, 7), a = new Date(m + '-01T12:00:00Z'), ini = addYmd(m + '-01', -((a.getUTCDay() + 6) % 7)), n = new Date(Date.UTC(a.getUTCFullYear(), a.getUTCMonth() + 1, 0)).getUTCDate();
+      const tot = Math.ceil(((a.getUTCDay() + 6) % 7 + n) / 7) * 7;
+      return '<div class="card month"><h2>' + esc(cap(a.toLocaleDateString('es-ES', { month: 'long', year: 'numeric', timeZone: 'UTC' }))) + '</h2><div class="mgrid">' + DL.map((d) => '<small class="mhead">' + d + '</small>').join('') +
+        Array.from({ length: tot }, (_, i) => { const d = addYmd(ini, i), L = d < hoy ? [] : delDia(d);
+          return btn('date:' + d, '<b>' + (+d.slice(8)) + '</b>' + L.slice(0, 3).map((e) => '<span class="mev ' + (D.isTorneo(e) ? 'green' : D.isReserva(e) ? 'amber' : 'blue') + '">' + esc((e.todo_el_dia ? '' : hm(e.inicio) + ' ') + (D.evName ? D.evName(e) : e.titulo)) + '</span>').join('') + (L.length > 3 ? '<i>+' + (L.length - 3) + '</i>' : ''),
+            'mday ' + (d.slice(0, 7) !== m ? 'fuera ' : '') + (d < hoy ? 'pasado ' : '') + (d === hoy ? 'hoy ' : '') + (d === date ? 'selected' : ''), dayName(d) + (L.length ? ', ' + L.length + (L.length === 1 ? ' cita' : ' citas') : '')); }).join('') + '</div></div>'; };
+    return '<div class="stack v13agenda"><div class="toolbar"><div class="row">' + ib(mes ? 'mes:-1' : 'week:-1', 'left', mes ? 'Mes anterior' : 'Semana anterior') + btn('date:' + hoy, 'Hoy', 'chip') + ib(mes ? 'mes:1' : 'week:1', 'right', mes ? 'Mes siguiente' : 'Semana siguiente') + segments('agvista', { semana: 'Semana', mes: 'Mes' }, vista) + '</div>' + btn('legacy:pReuniones:cleoMain', icon('team', 18) + 'Reuniones y notas', 'primary') + '</div>' +
+      (mes ? rejilla() : '<div class="card week strip">' + week.map((d, i) => btn('date:' + d, DL[i] + '<b>' + (+d.slice(8)) + '</b><em style="visibility:' + (delDia(d).length ? 'visible' : 'hidden') + '"></em>', 'day ' + (d === date ? 'selected' : ''), dayName(d))).join('') + '</div>') +
       group(cap(dayName(date)), pasado ? empty('Despacho solo carga la agenda desde hoy.') : (evs.map(slot).join('') || empty('No hay citas previstas.')), '', '', pasado ? '' : evs.length) + '</div>';
   }
 
@@ -1031,6 +1041,8 @@
       case 'trend': V.trend = b; V.barIndex = null; pintado = ''; return render(true);
       case 'pick': V.barIndex = +b; pintado = ''; return render(true);
       case 'week': { const d = V.agendaDate || hoyYmd(); V.agendaDate = addYmd(d, 7 * (+b)); pintado = ''; return render(true); }
+      case 'mes': { const d = (V.agendaDate || hoyYmd()).slice(0, 7).split('-').map(Number), x = new Date(Date.UTC(d[0], d[1] - 1 + (+b), 1)).toISOString().slice(0, 10), h = hoyYmd(); V.agendaDate = x.slice(0, 7) === h.slice(0, 7) ? h : x; pintado = ''; return render(true); }
+      case 'agvista': try { localStorage.setItem('dp13.agenda', b); } catch (e) { /* */ } pintado = ''; return render(true);
       case 'date': V.agendaDate = b; pintado = ''; return render(true);
       default: return /^sup/.test(a) && window.DPSUP ? window.DPSUP.act(action) : undefined;
     }
