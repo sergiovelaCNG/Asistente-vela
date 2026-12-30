@@ -71,3 +71,15 @@ html.lz-lleno.v13on #cngEventosFrame,html.lz-lleno.v13on #equipoFrame{height:cal
 .v6 .k-pasado5{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:8px 25px;border:0;border-top:1px solid var(--line);background:none;color:var(--muted);font:inherit;text-align:left}
 .v10m.pcM .v10mt .pcF{display:block;width:fit-content;margin:0 0 4px}
 @media(max-width:760px){.v6 .k-pasado5{padding:8px 16px}.v6 .k-correoHoy5 .k-content5 strong{display:block;-webkit-line-clamp:none}.v6 .k-correoHoy5 .k-limit5{max-width:84px;white-space:normal}}
+
+/* P246 fase 8 · ventana «Cerrar» opaca (con el tema de vidrio --paper es casi transparente) y lo resuelto al final */
+html .v11ov{background:var(--overlay,rgba(3,10,26,.6));-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+html .v11ov[hidden]{display:none}
+html .v11dlg{width:min(560px,100%);max-height:calc(100dvh - 32px);overflow:auto;background:light-dark(#fff,#0d1f42);color:var(--ink);border:0;border-radius:24px;padding:24px;gap:12px;box-shadow:0 10px 70px #00163525}
+html .v11dlg h2{font-size:24px;line-height:1.25;font-weight:500}
+html .v11dlg .v11chips button{min-height:44px;background:light-dark(#fff,rgba(255,255,255,.08));border-color:light-dark(rgba(14,42,82,.28),rgba(255,255,255,.32))}
+html .v11dlg .v11chips button[aria-pressed=true]{background:light-dark(#0e2a52,#fff);border-color:light-dark(#0e2a52,#fff);color:light-dark(#fff,#0e2a52)}
+html .v11dlg input{min-height:44px;background:light-dark(#fff,rgba(255,255,255,.08));border-color:light-dark(rgba(14,42,82,.28),rgba(255,255,255,.32))}
+html .v11dlg .v11cSt.err{color:light-dark(#a3261c,#ffb4a9);font-weight:600}
+#pCorreo [data-v10g=res]{order:3}
+#pCorreo #equipo .res{display:none}

@@ -19,6 +19,7 @@
     document.querySelectorAll('#equipo .eqbtns, .casoacts').forEach((c) => { const a = c.querySelector('a[href]'); if (a) boton(c, a.getAttribute('href')); });
   }
   let dlg = null, actual = null, previo = null;
+  const aviso = (t, mal) => { const s = dlg.querySelector('.v11cSt'); s.textContent = t; s.classList.toggle('err', !!mal); }; // P246 F8
   function abrir(p) {
     actual = p; previo = document.activeElement;
     if (!dlg) {
@@ -31,20 +32,21 @@
       document.body.appendChild(dlg);
       dlg.addEventListener('click', async (e) => {
         if (e.target === dlg) return cerrarDlg();
-        const m = e.target.closest('[data-v11mot]'); if (m) { const on = m.getAttribute('aria-pressed') !== 'true'; dlg.querySelectorAll('[data-v11mot]').forEach((x) => x.setAttribute('aria-pressed', 'false')); m.setAttribute('aria-pressed', String(on)); return; }
+        const m = e.target.closest('[data-v11mot]'); if (m) { const on = m.getAttribute('aria-pressed') !== 'true'; dlg.querySelectorAll('[data-v11mot]').forEach((x) => x.setAttribute('aria-pressed', 'false')); m.setAttribute('aria-pressed', String(on)); aviso(''); return; }
         const c = e.target.closest('[data-v11c]'); if (!c) return;
         if (c.dataset.v11c === 'no') return cerrarDlg();
         const si = dlg.querySelector('[data-v11c="si"]'); if (si.disabled) return;
         const chip = dlg.querySelector('[data-v11mot][aria-pressed="true"]'); const otro = dlg.querySelector('#v11cOtro').value.trim();
-        if (!chip && !otro) { dlg.querySelector('.v11cSt').textContent = 'Elige el motivo o escríbelo.'; return; } // P246 (30/12/2026): sin motivo no se cierra
-        si.disabled = true; dlg.querySelector('.v11cSt').textContent = 'Pidiendo el cierre…';
+        if (!chip && !otro) { aviso('Falta el motivo: elige uno de arriba o escríbelo.', true); dlg.querySelector('[data-v11mot]').focus(); return; } // P246 (30/12/2026): sin motivo no se cierra
+        si.disabled = true; aviso('Pidiendo el cierre…');
         const ok = await D.pedirCierre(actual, [chip ? chip.dataset.v11mot : '', otro].filter(Boolean).join(' · '));
-        si.disabled = false; if (ok) cerrarDlg(); else dlg.querySelector('.v11cSt').textContent = 'No se pudo pedir. Inténtalo de nuevo.';
+        si.disabled = false; if (ok) cerrarDlg(); else aviso('No se pudo pedir. Inténtalo de nuevo.', true);
       });
+      dlg.addEventListener('input', () => aviso(''));
       dlg.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); cerrarDlg(); } });
     }
     dlg.querySelector('.v11cA').innerHTML = '<b>' + esc(D.eqAsunto(p)) + '</b>' + (p.bandeja ? ' · bandeja ' + esc(p.bandeja) : '');
-    dlg.querySelectorAll('[data-v11mot]').forEach((x) => x.setAttribute('aria-pressed', 'false')); dlg.querySelector('#v11cOtro').value = ''; dlg.querySelector('.v11cSt').textContent = '';
+    dlg.querySelectorAll('[data-v11mot]').forEach((x) => x.setAttribute('aria-pressed', 'false')); dlg.querySelector('#v11cOtro').value = ''; aviso('');
     dlg.hidden = false; dlg.querySelector('[data-v11c="no"]').focus();
   }
   function cerrarDlg() { if (dlg) dlg.hidden = true; actual = null; if (previo && previo.focus) previo.focus(); }
