@@ -90,7 +90,7 @@ h1 em { font-style: normal}
 .biz { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); margin: 0 -16px; border-top: 1px solid light-dark(rgba(14,42,82,0.088),rgba(255, 255, 255, .16)); background: light-dark(rgba(255,255,255,0.12),rgba(0, 0, 0, .12))}
 .biz div { display: flex; flex-direction: column; gap: 1px; padding: 8px 8px 16px 16px; border-left: 1px solid light-dark(rgba(14,42,82,0.066),rgba(255, 255, 255, .12)); min-width: 0}
 .biz div:first-child { border-left: 0}
-.biz b { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap}
+.biz b { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap}
 .biz span { font-size: var(--f1); color: var(--on-accent-mut)}
 .bizcap { margin: 0 -16px; padding: 8px 16px 0; font-size: var(--f1); letter-spacing: .02em; color: var(--on-accent-mut); background: light-dark(rgba(255,255,255,0.12),rgba(0, 0, 0, .12)); border-top: 1px solid light-dark(rgba(14,42,82,0.088),rgba(255, 255, 255, .16))}
 #bizres .biz { border-top: 0}
@@ -110,7 +110,7 @@ h1 em { font-style: normal}
 #bizres { margin-top: -16px}
 .fact { margin: 0 -16px; padding: 16px 16px 16px; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 16px; background: light-dark(rgba(255,255,255,0.24),rgba(0, 0, 0, .24)); border-top: 1px solid light-dark(rgba(14,42,82,0.088),rgba(255, 255, 255, .16))}
 .fact .et { font-size: var(--f1); font-weight: 600}
-.fact b { grid-row: span 2; font-size: 28px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums}
+.fact b { grid-row: span 2; font-size: 28px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums}
 .fact span:last-child { font-size: var(--f1); color: var(--on-accent-mut)}
 @media (max-width: 380px) { .biz.occ div { padding-left: 16px} .biz.occ b { font-size: 16px} }
 .biz .cmp { font-size: var(--f1); font-weight: 600; color: var(--on-accent-mut)}
@@ -164,7 +164,7 @@ section { display: flex; flex-direction: column; gap: 16px; scroll-margin-top: 1
 .firma::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent-2)}
 .firma.urg::before { background: var(--crit)}
 .fhead { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; align-items: start}
-.fnum { width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-2); font-size: var(--f1); font-weight: 700; display: grid; place-items: center; margin-top: 1px}
+.fnum { width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-2); font-size: var(--f1); font-weight: 600; display: grid; place-items: center; margin-top: 1px}
 .firma.urg .fnum { background: var(--crit-soft); color: var(--crit)}
 .fhead h3 { font-size: 16px; font-weight: 600; line-height: 1.3; letter-spacing: -.01em; overflow-wrap: anywhere}
 .why { grid-column: 2; font-size: var(--f1); color: var(--muted); overflow-wrap: anywhere}
@@ -174,7 +174,7 @@ section { display: flex; flex-direction: column; gap: 16px; scroll-margin-top: 1
 .chip.crit { background: var(--crit-soft); color: var(--crit)}
 .reco, .nov { font-size: 16px; overflow-wrap: anywhere; padding: 8px 16px; border-radius: var(--r-sm); background: var(--accent-soft)}
 .nov { background: var(--flag-soft); font-size: var(--f1)}
-.reco b, .nov b { display: block; font-size: var(--f1); font-weight: 700; color: var(--accent-2); margin-bottom: 1px}
+.reco b, .nov b { display: block; font-size: var(--f1); font-weight: 600; color: var(--accent-2); margin-bottom: 1px}
 .nov b { color: var(--flag)}
 .acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center}
 .btn { border: 1px solid var(--line); background: var(--paper); border-radius: 999px; padding: 8px 16px; font-size: var(--f1); font-weight: 600; text-decoration: none; color: var(--ink); line-height: 1.2}
@@ -188,15 +188,15 @@ section { display: flex; flex-direction: column; gap: 16px; scroll-margin-top: 1
 #agenda { display: flex; flex-direction: column; gap: 16px}
 .day { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md); padding: 4px 16px 8px}
 .dayh { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 8px 0 8px; flex-wrap: wrap}
-.dayh h3 { font-size: 16px; font-weight: 700}
+.dayh h3 { font-size: 16px; font-weight: 600}
 .alert { font-size: var(--f1); font-weight: 600; color: var(--flag)}
 .ev { display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 4px 16px; padding: 8px 0; border-top: 1px solid var(--line-2)}
 .ev .t { font-size: var(--f1); color: var(--muted); font-weight: 500; padding-top: 1px}
-.ev .t.clash { color: var(--crit); font-weight: 700}
+.ev .t.clash { color: var(--crit); font-weight: 600}
 .ev .s { font-weight: 600; overflow-wrap: anywhere}
 .ev .s a { color: inherit; text-decoration: none}
 .ev .p { grid-column: 2; font-size: var(--f1); color: var(--muted); overflow-wrap: anywhere}
-.ev .p b { font-weight: 700; color: var(--accent-2); margin-right: 8px}
+.ev .p b { font-weight: 600; color: var(--accent-2); margin-right: 8px}
 .ev .p.warn b { color: var(--crit)}
 .ev.tor .s::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--flag-dot); margin-right: 8px; vertical-align: 2px}
 
@@ -206,7 +206,7 @@ section { display: flex; flex-direction: column; gap: 16px; scroll-margin-top: 1
 .opgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px}
 .op { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md); padding: 16px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; border-top: 3px solid var(--line)}
 .op.ok { border-top-color: var(--ok)} .op.warn { border-top-color: var(--flag-dot)} .op.bad { border-top-color: var(--crit)}
-.op h3 { font-size: 16px; font-weight: 700}
+.op h3 { font-size: 16px; font-weight: 600}
 .op p { font-size: var(--f1); overflow-wrap: anywhere}
 .op .sem b { font-size: 16px}
 .op .sem.ok b { color: var(--ok)} .op .sem.warn b { color: var(--flag)} .op .sem.bad b { color: var(--crit)}
@@ -220,18 +220,18 @@ section { display: flex; flex-direction: column; gap: 16px; scroll-margin-top: 1
 .tdia th, .tdia td { padding: 4px 0; text-align: right; border-top: 1px solid var(--line-2)}
 .tdia thead th { font-size: var(--f1); color: var(--muted); font-weight: 600; border-top: 0}
 .tdia tbody th { text-align: left; font-weight: 500}
-.tdia td:nth-child(3) { font-weight: 700; color: var(--accent-2)}
+.tdia td:nth-child(3) { font-weight: 600; color: var(--accent-2)}
 
 .turnos { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md); padding: 0 16px}
 .tdep { padding: 8px 0 8px; border-top: 1px solid var(--line-2)}
 .tdep:first-child { border-top: 0}
 .tdh { display: flex; justify-content: space-between; align-items: baseline; gap: 8px}
-.tdh h3 { font-size: 16px; font-weight: 700}
+.tdh h3 { font-size: 16px; font-weight: 600}
 .tdep ul { list-style: none; margin: 4px 0 0; padding: 0}
 .tdep li { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 8px; padding: 4px 0; font-size: var(--f1); align-items: baseline}
 .tdep .h { color: var(--muted); font-variant-numeric: tabular-nums; font-size: var(--f1)}
 .tdep .n { overflow-wrap: anywhere}
-.tdep .k { font-size: var(--f1); font-weight: 700; color: var(--ok)}
+.tdep .k { font-size: var(--f1); font-weight: 600; color: var(--ok)}
 .tdep li.aus .n, .tdep li.aus .h { text-decoration: line-through; color: var(--muted)}
 .tdep li.aus .k { color: var(--crit)}
 .turnos .empty-s { padding: 16px 0}
@@ -249,7 +249,7 @@ section { display: flex; flex-direction: column; gap: 16px; scroll-margin-top: 1
 .state.late { color: var(--crit)}
 
 .fl li .sub { display: block; font-size: var(--f1); color: var(--muted); font-weight: 400; margin-top: 2px}
-.fl li .r b { color: var(--ink); font-size: 16px; font-weight: 700}
+.fl li .r b { color: var(--ink); font-size: 16px; font-weight: 600}
 .fl li .cmp { display: block; font-size: var(--f1); font-weight: 500}
 .fl li .cmp.up { color: var(--ok)} .fl li .cmp.dn { color: var(--crit)}
 .del .acts { grid-column: 2 / -1; margin-top: 4px}
@@ -265,14 +265,14 @@ section { display: flex; flex-direction: column; gap: 16px; scroll-margin-top: 1
 .eqlist .eqbtns { display: inline-flex; gap: 8px; align-items: center; justify-self: start; flex-wrap: wrap; margin-top: 2px}
 .eqlist button.mini { cursor: pointer; font-family: inherit}
 .eqlist .eqfwd-ok { font-size: var(--f1); font-weight: 600; color: var(--muted); white-space: nowrap}
-.eqlist .age { font-size: 16px; font-weight: 700; color: var(--muted); letter-spacing: -.02em}
+.eqlist .age { font-size: 16px; font-weight: 600; color: var(--muted); letter-spacing: -.02em}
 .eqlist .age small { font-size: var(--f1); font-weight: 600; margin-left: 1px}
 .eqlist .age.warm { color: var(--flag)}
 .eqlist .age.hot { color: var(--crit)}
 .eqlist .asu { font-weight: 600; overflow-wrap: anywhere; line-height: 1.35}
 .eqlist .asu a { color: inherit; text-decoration: none}
 .eqlist .sub { font-size: var(--f1); color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap; align-items: center}
-.eqlist .st { font-size: var(--f1); font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--flag-soft); color: var(--flag)}
+.eqlist .st { font-size: var(--f1); font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--flag-soft); color: var(--flag)}
 .eqlist .st.q { background: var(--accent-soft); color: var(--accent-2)}
 .eqlist .st.x { background: var(--line-2); color: var(--muted)}
 .eqlist .go { align-self: center}
@@ -286,7 +286,7 @@ details.res ul { list-style: none; margin: 8px 0 0; padding: 0 16px; background:
 details.res li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line-2); font-size: var(--f1)}
 details.res li:first-child { border-top: 0}
 details.res li .t { overflow-wrap: anywhere}
-details.res li .t::before { content: "✓ "; color: var(--ok); font-weight: 700}
+details.res li .t::before { content: "✓ "; color: var(--ok); font-weight: 600}
 details.res li .r { font-size: var(--f1); color: var(--muted); white-space: nowrap}
 
 
@@ -305,14 +305,14 @@ details.res li .r { font-size: var(--f1); color: var(--muted); white-space: nowr
 .outs { list-style: none; margin: 0 0 8px; display: flex; flex-direction: column}
 .outs li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; font-size: var(--f1); align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line-2)}
 .outs li:first-child { border-top: 0}
-.kind { font-size: var(--f1); font-weight: 700; color: var(--accent-2)}
+.kind { font-size: var(--f1); font-weight: 600; color: var(--accent-2)}
 .kind.idea { color: var(--flag)}
 .link { color: var(--muted)}
 .temas { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; margin-top: 8px}
 .tema { border: 1px solid var(--line); border-radius: var(--r-md); padding: 16px 16px; background: var(--paper); min-width: 0}
-.tema h4 { margin: 0 0 8px; font-size: var(--f1); font-weight: 700}
+.tema h4 { margin: 0 0 8px; font-size: var(--f1); font-weight: 600}
 .tema ul { margin: 0; padding-left: 16px; font-size: var(--f1)}
-#temas h3.label { font-size: 16px; font-weight: 700; color: var(--ink); margin-top: 8px}
+#temas h3.label { font-size: 16px; font-weight: 600; color: var(--ink); margin-top: 8px}
 
 
 .fl { list-style: none; margin: 0; padding: 0}
@@ -323,7 +323,7 @@ details.res li .r { font-size: var(--f1); color: var(--muted); white-space: nowr
 .fl li.blk .t { color: var(--muted)}
 .fl li.plain { grid-template-columns: minmax(0, 1fr) auto}
 .fl li.dia { border-top: 0; padding: 16px 0 2px}
-.fl li.dia .label { font-weight: 700; color: var(--ink)}
+.fl li.dia .label { font-weight: 600; color: var(--ink)}
 .folds { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden}
 details.fold { border-top: 1px solid var(--line-2)}
 details.fold:first-child { border-top: 0}
@@ -343,7 +343,7 @@ details.fold > .fl, details.fold > div { padding: 0 16px 8px}
 @media (min-width: 700px) { .overlay { align-items: center; padding: 16px} }
 .editor { background: var(--paper); border-radius: 16px 16px 0 0; width: min(560px, 100%); max-height: 92vh; overflow: auto; padding: 20px 18px calc(18px + env(safe-area-inset-bottom, 0px))}
 @media (min-width: 700px) { .editor { border-radius: 16px} }
-.editor h3 { font-size: 16px; font-weight: 700; letter-spacing: -.015em; margin-bottom: 16px}
+.editor h3 { font-size: 16px; font-weight: 600; letter-spacing: -.015em; margin-bottom: 16px}
 .f { display: grid; gap: 4px; margin-bottom: 16px}
 .f label { font-size: var(--f1); color: var(--muted); font-weight: 600}
 .f input, .f select, .f textarea { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 16px; background: var(--bg); width: 100%; font-size: 16px}
@@ -355,7 +355,7 @@ details.fold > .fl, details.fold > div { padding: 0 16px 8px}
 
 .login { max-width: 420px; margin: 10vh auto 0; display: flex; flex-direction: column; gap: 16px}
 .login h1 { font-size: 28px; color: var(--accent)}
-.login .label { font-weight: 700; color: var(--accent-2)}
+.login .label { font-weight: 600; color: var(--accent-2)}
 .mic { border: 1px solid var(--line); background: var(--paper); border-radius: 999px; width: 40px; height: 40px; font-size: 16px; line-height: 1; display: inline-grid; place-items: center}
 .mic[aria-pressed="true"] { background: var(--crit-soft); border-color: var(--crit); color: var(--crit)}
 .pend { font-size: var(--f1); color: var(--flag); font-weight: 500}
@@ -380,10 +380,10 @@ details.fold > .fl, details.fold > div { padding: 0 16px 8px}
 .jumps { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 8px 0; margin: -16px 0 -16px; background: var(--bg)}
 .jumps::-webkit-scrollbar { display: none}
 .jumps a { flex: none; display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); font-size: var(--f1); font-weight: 600; color: var(--ink); text-decoration: none}
-.jumps a i { font-style: normal; font-size: var(--f1); font-weight: 700; color: var(--on-accent); background: var(--accent-2); border-radius: 999px; padding: 0 8px; line-height: 18px}
+.jumps a i { font-style: normal; font-size: var(--f1); font-weight: 600; color: var(--on-accent); background: var(--accent-2); border-radius: 999px; padding: 0 8px; line-height: 18px}
 .jumps a i.crit { background: var(--crit)}
 .block { display: flex; flex-direction: column; gap: 16px}
-.eyebrow { display: flex; align-items: center; gap: 8px; font-size: var(--f1); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--accent-2)}
+.eyebrow { display: flex; align-items: center; gap: 8px; font-size: var(--f1); font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--accent-2)}
 .eyebrow::after { content: ""; flex: 1; height: 1px; background: var(--line)}
 .panel { gap: 24px}
 section { gap: 8px; scroll-margin-top: 60px}
@@ -425,7 +425,7 @@ details.neg .fact span:last-child { color: var(--muted)}
 .tl .s { font-weight: 600; overflow-wrap: anywhere}
 .tl .s a { color: inherit; text-decoration: none}
 .tl .s small { display: block; font-size: var(--f1); color: var(--muted); font-weight: 400}
-.tl .k { font-size: var(--f1); font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-2); white-space: nowrap}
+.tl .k { font-size: var(--f1); font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-2); white-space: nowrap}
 .tl .k.tor { background: var(--flag-soft); color: var(--flag)}
 .tl .k.rec, .tl .k.dia { background: var(--line-2); color: var(--muted)}
 .tl .ev.past .s, .tl .ev.past .t { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px}
@@ -437,19 +437,19 @@ details.neg .fact span:last-child { color: var(--muted)}
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line-2)}
 .tiles div { padding: 8px 8px 8px 16px; border-left: 1px solid var(--line-2); min-width: 0; display: flex; flex-direction: column; gap: 1px}
 .tiles div:first-child { border-left: 0}
-.tiles b { font-size: 16px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis}
+.tiles b { font-size: 16px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis}
 .tiles b.ok { color: var(--ok)} .tiles b.bad { color: var(--crit)} .tiles b.warn { color: var(--flag)}
 .tiles span { font-size: var(--f1); color: var(--muted); line-height: 1.2}
 .tiles .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); margin-right: 4px; vertical-align: 1px}
 .tiles .dot.ok { background: var(--ok)} .tiles .dot.warn { background: var(--flag-dot)} .tiles .dot.bad { background: var(--crit)}
 @media (max-width: 380px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr))} .tiles div:nth-child(3) { border-left: 0} .tiles div:nth-child(n+3) { border-top: 1px solid var(--line-2)} }
 .staff { padding: 8px 16px 16px; border-top: 1px solid var(--line-2); display: flex; flex-direction: column; gap: 4px}
-.staff .h { font-size: var(--f1); font-weight: 700; color: var(--muted); display: flex; justify-content: space-between; gap: 8px}
-.staff .grp { font-size: var(--f1); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding-top: 8px}
+.staff .h { font-size: var(--f1); font-weight: 600; color: var(--muted); display: flex; justify-content: space-between; gap: 8px}
+.staff .grp { font-size: var(--f1); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding-top: 8px}
 .staff .row, .staff .ticks { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; align-items: center}
 .staff .n { font-size: var(--f1); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap}
 .staff .n small { color: var(--muted); font-size: var(--f1)}
-.staff .row.now .n { font-weight: 700}
+.staff .row.now .n { font-weight: 600}
 .staff .track { position: relative; height: 22px; background: var(--line-2); border-radius: 8px; overflow: hidden}
 .staff .bar { position: absolute; z-index: 1; top: 0; bottom: 0; background: var(--accent-soft); border-left: 3px solid var(--accent-2); border-radius: 4px; display: flex; align-items: center; padding-left: 8px; min-width: 3px}
 .staff .bar.nodata { left: 0; right: 0; background: none; border: 0; color: var(--muted)}
@@ -485,17 +485,17 @@ details.neg > .radar { border: 0; border-radius: 0; box-shadow: none; border-top
 .op .aper li span { color: var(--muted); overflow-wrap: anywhere}
 .op .aper li b { font-variant-numeric: tabular-nums; white-space: nowrap}
 details.opdet { border-top: 1px solid var(--line-2)}
-details.opdet > summary { list-style: none; cursor: pointer; padding: 8px 16px; font-size: var(--f1); font-weight: 700; color: var(--accent-2); display: flex; justify-content: space-between; gap: 8px; align-items: baseline}
+details.opdet > summary { list-style: none; cursor: pointer; padding: 8px 16px; font-size: var(--f1); font-weight: 600; color: var(--accent-2); display: flex; justify-content: space-between; gap: 8px; align-items: baseline}
 details.opdet > summary::-webkit-details-marker { display: none}
 details.opdet > summary::after { content: "›"; font-size: 16px; line-height: 1; color: var(--muted); transition: transform .15s}
 details.opdet[open] > summary::after { transform: rotate(90deg)}
 details.opdet .opgrid { padding: 0 16px 16px}
 details.opdet .op { box-shadow: none}
 #agenda .day .nd { padding: 4px 0 2px; border-top: 1px solid var(--line-2)}
-#agenda .day .nd h4 { font-size: var(--f1); font-weight: 700; color: var(--muted); padding: 8px 0 2px}
+#agenda .day .nd h4 { font-size: var(--f1); font-weight: 600; color: var(--muted); padding: 8px 0 2px}
 #agenda .day .nd .ev { grid-template-columns: 80px minmax(0, 1fr) auto; border-top: 0; padding: 8px 0; align-items: baseline}
 #agenda .day .nd .k { align-self: start}
-#agenda .day .nd .k { font-size: var(--f1); font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-2); white-space: nowrap}
+#agenda .day .nd .k { font-size: var(--f1); font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-2); white-space: nowrap}
 #agenda .day .nd .k.tor { background: var(--flag-soft); color: var(--flag)}
 #agenda .day .nd .k.rec, #agenda .day .nd .k.dia { background: var(--line-2); color: var(--muted)}
 #agenda .day .nd .s small { display: block; font-size: var(--f1); color: var(--muted); font-weight: 400}
@@ -507,7 +507,7 @@ details.opdet .op { box-shadow: none}
 .notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px}
 @media (min-width: 560px) { .notes { grid-template-columns: repeat(3, minmax(0, 1fr))} }
 .nt { background: var(--note); border: 1px solid var(--note-line); border-radius: var(--r-md); padding: 16px 16px 8px; display: flex; flex-direction: column; gap: 8px; min-width: 0}
-.nt .tema { font-size: var(--f1); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--flag)}
+.nt .tema { font-size: var(--f1); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--flag)}
 .nt p { font-size: 16px; line-height: 1.35; font-weight: 500; overflow-wrap: anywhere; cursor: pointer}
 .nt .foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: auto; padding: 0; max-width: none}
 .nt .foot small { font-size: var(--f1); color: var(--muted)}
@@ -722,7 +722,7 @@ details.neg .fact { background: var(--rise)}
 .dock [data-tab]::after { content: ""; width: 4px; height: 4px; border-radius: 50%}
 .dock [data-tab].on { color: var(--ink)}
 .dock [data-tab].on::after { background: var(--gold)}
-.dock [data-tab] i { position: absolute; top: 4px; left: 50%; margin-left: 8px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--accent-2); color: var(--bg); font-style: normal; font-size: var(--f1); font-weight: 700; line-height: 16px; text-align: center}
+.dock [data-tab] i { position: absolute; top: 4px; left: 50%; margin-left: 8px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--accent-2); color: var(--bg); font-style: normal; font-size: var(--f1); font-weight: 600; line-height: 16px; text-align: center}
 .dock [data-tab] i.crit { background: var(--crit)}
 .dock .orb { flex: none; width: 64px; height: 64px; margin: -16px 8px 0; border-radius: 50%; border: 1.5px solid var(--gold); background: var(--bg); color: var(--gold); display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 24px rgba(0, 0, 0, .28)}
 
@@ -946,7 +946,7 @@ details.neg .sum .t { font-size: 16px; line-height: 1.2}
 .acard .ab b { font-family: var(--serif); font-size: 16px; line-height: 1.2; font-weight: 500; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden}
 .acard .ab span { font-size: var(--f1); line-height: 1.35; color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden}
 .abtn { margin-top: auto; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; padding: 0 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--rise); color: var(--ink); font: inherit; font-size: var(--f1); font-weight: 600; text-decoration: none; cursor: pointer}
-.acard.crit .abtn { background: var(--gold); border-color: var(--gold); color: var(--on-gold); font-weight: 700}
+.acard.crit .abtn { background: var(--gold); border-color: var(--gold); color: var(--on-gold); font-weight: 600}
 .acalm { width: 100%; display: flex; align-items: center; gap: 16px; padding: 16px 16px; border-radius: 24px; background: var(--paper); border: 1px solid var(--line); box-shadow: var(--hi)}
 .acalm .isq { color: var(--ok)}
 .acalm .ct2 { display: flex; flex-direction: column; gap: 2px; min-width: 0}
@@ -1004,7 +1004,7 @@ details.neg .sum .t { font-size: 16px; line-height: 1.2}
 .dfx[aria-pressed="true"] { background: var(--btn); border-color: var(--btn); color: var(--on-accent)}
 .dfx[aria-pressed="true"] b { color: var(--on-accent)}
 .dsel { font: inherit; font-size: var(--f1); min-height: 36px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); max-width: 100%}
-.del.res .okm { width: 26px; text-align: center; color: var(--ok); font-weight: 700; padding-top: 2px}
+.del.res .okm { width: 26px; text-align: center; color: var(--ok); font-weight: 600; padding-top: 2px}
 .hfx > span:first-child { display: flex; gap: 8px; flex-wrap: wrap}
 #hecho li > span:first-child { min-width: 0}
 #hecho .auto { white-space: normal; display: inline}
@@ -1050,11 +1050,11 @@ details.neg .sum .t { font-size: 16px; line-height: 1.2}
 .chmail .warn { padding: 8px 16px; background: var(--note); border-top: 1px solid var(--note-line); color: var(--flag); font-size: var(--f1); line-height: 1.35}
 .chacts { display: flex; flex-wrap: wrap; gap: 8px}
 .chacts .btn { min-height: 48px}
-.chacts .btn.go { flex: 1 1 140px; font-weight: 700}
+.chacts .btn.go { flex: 1 1 140px; font-weight: 600}
 .chsale { display: flex; align-items: center; gap: 16px; min-height: 56px; padding: 0 8px 0 16px; border-radius: 32px; background: var(--rise); border: 1px solid var(--line)}
 .chsale .chseg { min-width: 26px; font-family: var(--mono); font-size: 16px; font-weight: 500; color: var(--gold)}
 .chsale span { flex: 1; font-size: var(--f1)}
-.chsale .btn { border: 1.5px solid var(--gold); color: var(--gold); background: none; font-weight: 700}
+.chsale .btn { border: 1.5px solid var(--gold); color: var(--gold); background: none; font-weight: 600}
 .chopts { display: flex; flex-direction: column; gap: 8px}
 .chopts button { min-height: 52px; padding: 8px 16px; text-align: left; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); color: var(--ink); font-size: 16px; font-weight: 500}
 .chopts button:disabled { opacity: .55}
@@ -1240,16 +1240,16 @@ html.v9chat .toast { z-index: 40; bottom: calc(104px + env(safe-area-inset-botto
 .cl-reu.on { border-color: var(--accent-2)}
 .cl-cab { width: 100%; display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "h t e" "h m e"; gap: 2px 16px; align-items: center; text-align: left; padding: 16px 16px; background: none; border: 0; color: var(--ink); font: inherit; cursor: pointer}
 div.cl-cab { cursor: default}
-.cl-h { grid-area: h; font-size: var(--f1); font-weight: 700; color: var(--accent-2); font-variant-numeric: tabular-nums; min-width: 82px}
+.cl-h { grid-area: h; font-size: var(--f1); font-weight: 600; color: var(--accent-2); font-variant-numeric: tabular-nums; min-width: 82px}
 .cl-t { grid-area: t; font-weight: 600; font-size: 16px}
 .cl-m { grid-area: m; font-size: var(--f1); color: var(--muted)}
-.cl-e { grid-area: e; font-size: var(--f1); font-weight: 700; padding: 4px 8px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap}
+.cl-e { grid-area: e; font-size: var(--f1); font-weight: 600; padding: 4px 8px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap}
 .cl-e.ok { color: var(--ok, light-dark(rgb(255,255,255),#1d7a46)); border-color: currentColor} .cl-e.aviso { color: var(--gold); border-color: currentColor} .cl-e.crit { color: var(--crit, light-dark(rgb(140,30,23),#b3261e)); border-color: currentColor}
 .cl-dos { padding: 2px 16px 16px; border-top: 1px solid var(--line-2); font-size: var(--f1); line-height: 1.5}
-.cl-dos h4, .cl-g { font-size: var(--f1); text-transform: uppercase; letter-spacing: .06em; color: var(--gold); margin: 16px 0 8px; font-weight: 700}
+.cl-dos h4, .cl-g { font-size: var(--f1); text-transform: uppercase; letter-spacing: .06em; color: var(--gold); margin: 16px 0 8px; font-weight: 600}
 .cl-dos ul { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 8px}
 .cl-res { font-family: var(--serif); font-size: 16px; margin: 16px 0 8px}
-.cl-nat { display: inline-block; font-size: var(--f1); font-weight: 700; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); vertical-align: 1px}
+.cl-nat { display: inline-block; font-size: var(--f1); font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); vertical-align: 1px}
 .cl-nat.ok { color: var(--ok, light-dark(rgb(255,255,255),#1d7a46)); border-color: currentColor} .cl-nat.inf { color: var(--accent-2); border-color: currentColor} .cl-nat.rec { color: var(--gold); border-color: currentColor}
 .cl-venc, li.cl-venc .sub { color: var(--crit, light-dark(rgb(140,30,23),#b3261e))}
 .cl-ev { font-style: italic; font-size: var(--f1)}
@@ -1266,7 +1266,7 @@ div.cl-cab { cursor: default}
 .tr-datos li b { color: var(--ink); font-size: var(--f1); font-weight: 600}
 .tr-hitos { list-style: none; padding: 0 !important}
 .tr-hitos li { display: grid; grid-template-columns: 78px 1fr; gap: 8px; align-items: baseline}
-.tr-hitos .tr-hc { font-size: var(--f1); font-weight: 700; color: var(--accent-2); font-variant-numeric: tabular-nums}
+.tr-hitos .tr-hc { font-size: var(--f1); font-weight: 600; color: var(--accent-2); font-variant-numeric: tabular-nums}
 .tr-hitos .sub { display: block; font-size: var(--f1); color: var(--muted)}
 .tr-hitos li.tr-pas { opacity: .55} .tr-hitos li.tr-na { opacity: .45} .tr-hitos li.tr-hoy .tr-hc { color: var(--gold)}
 #pTorneos section { margin-bottom: 24px}
@@ -1282,7 +1282,7 @@ div.cl-cab { cursor: default}
 .amine em { flex: 1; min-width: 0; font-style: normal; font-size: var(--f1); line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere}
 .amine i { flex: none; font-style: normal; font-family: var(--mono); font-size: var(--f1); color: var(--muted); white-space: nowrap}
 @media (hover: hover) { .amine a:hover em { color: var(--accent-2); text-decoration: underline} }
-.chip.fbtn.mine { font-weight: 700; border: 1px solid var(--accent-2)}
+.chip.fbtn.mine { font-weight: 600; border: 1px solid var(--accent-2)}
 .chip.fbtn.mine[aria-pressed="true"] { background: var(--accent-2); color: var(--on-accent)}
 </style>
 <script src="luz-inicio.js"></script>
