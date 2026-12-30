@@ -2358,18 +2358,69 @@
       '<h4>Anotar para esta reunión</h4>' + notaBox('cleo', p.id, 'Algo que quieras tratar o preparar en esta reunión…') + '<p class="cl-pie">Va a «Sus ideas para esta reunión» y el Agente de Reuniones lo usa al preparar el dosier.</p>' +
       '<p class="cl-acc"><button type="button" class="mini" data-cleo="descartar" data-id="' + esc(p.id) + '">No es una reunión</button></p></div>';
   }
+  // P251: nombres que se sugieren (se puede escribir cualquier otro): Sergio, convocados y responsables de las actas del último año.
+  const cleoYo = (n) => /^(yo|sergio|sergio vela.*|sr\.? vela)$/i.test(String(n || '').trim());
+  function cleoGente() {
+    const m = new Map(); const mete = (n) => { n = String(n || '').trim(); if (n && !cleoYo(n) && !m.has(norm(n))) m.set(norm(n), n); };
+    Object.values(state.prep || {}).concat(state.cleo.hist || []).forEach((p) => { (p.participantes || []).forEach((x) => mete(x && x.nombre)); (((p.acta || {}).compromisos) || []).forEach((c) => mete(c.quien)); });
+    ['Caddy Master', 'Gestión de Juego', 'Mantenimiento', 'Escuela'].forEach(mete);
+    return ['Sergio Vela'].concat([...m.values()].sort((a, b) => a.localeCompare(b, 'es')));
+  }
+  // Los guardados van en fila y parten siempre del acta recién leída, para no pisar otro cambio.
+  let cleoCola = Promise.resolve();
+  const cleoActas = (id) => [state.prep && state.prep[id]].concat(state.cleo.hist || []).filter((x) => x && x.id === id);
+  function cleoCambia(id, fn) {
+    const t = cleoCola.then(async () => {
+      const { data, error } = await sb.from('prep').select('acta,acta_confirmada').eq('id', id).single(); if (error) throw error;
+      if (data.acta_confirmada) throw new Error('el acta ya está confirmada');
+      const acta = { ...data.acta, compromisos: (data.acta.compromisos || []).map((c) => ({ ...c })) }; fn(acta.compromisos);
+      const r = await sb.from('prep').update({ acta }).eq('id', id).eq('acta_confirmada', false).select('id'); if (r.error) throw r.error;
+      if (!r.data || !r.data.length) throw new Error('el acta ha cambiado');
+      cleoActas(id).forEach((p) => { p.acta = acta; }); return acta;
+    });
+    cleoCola = t.catch(() => {}); return t;
+  }
+  const cleoAlto = (t) => { t.style.height = 'auto'; if (t.scrollHeight) t.style.height = (t.scrollHeight + 2) + 'px'; };
+  document.addEventListener('input', (ev) => { if (ev.target.matches && ev.target.matches('.cl-que')) cleoAlto(ev.target); });
+  window.addEventListener('resize', () => document.querySelectorAll('.cl-que').forEach(cleoAlto));
+  document.addEventListener('change', async (ev) => {
+    const el = ev.target; if (!el.closest) return; const li = el.closest('.cl-ce'); if (!li) return;
+    const id = li.closest('[data-acta]').dataset.acta, i = +li.dataset.i, k = el.dataset.cleoEd || 'pasa';
+    const pl = cleoActas(id)[0]; const antes = pl && (pl.acta.compromisos || [])[i]; if (!antes) return; const que0 = antes.que;
+    let v = k === 'pasa' ? el.checked : el.value.trim();
+    if (k === 'que' && !v) { if (!antes.a_mano) { el.value = que0 || ''; cleoAlto(el); toast('El compromiso no puede quedar sin texto. Si no lo quieres, desmárcalo.'); } return; }
+    if (k === 'plazo') { if (v && (v < '2020-01-01' || v > '2099-12-31')) return; if (!v && el.validity && el.validity.badInput) return; }
+    if (k !== 'pasa' && k !== 'que' && !v) v = null;
+    if (k === 'pasa') li.classList.toggle('no', !v);
+    const av = li.closest('.cl-dos').querySelector('.cl-guard'); if (av) av.textContent = 'Guardando…';
+    try { await cleoCambia(id, (cs) => { const c = cs[i]; if (!c || (c.que !== que0 && c.que !== (((cleoActas(id)[0] || {}).acta || {}).compromisos || [])[i]?.que)) throw new Error('el acta ha cambiado; vuelve a abrirla'); c[k] = v; c.editado_at = new Date().toISOString(); }); if (av) av.textContent = 'Guardado'; }
+    catch (e) { if (av) av.textContent = 'Sin guardar'; toast('No se ha podido guardar el cambio: ' + String((e && e.message) || e).slice(0, 80)); if (k === 'pasa') { el.checked = !v; li.classList.toggle('no', v); } else { el.value = antes[k] || ''; if (k === 'que') cleoAlto(el); } }
+  });
+  // Mientras escribe, una recarga de datos no le quita el campo: se repinta al salir.
+  const cleoEditando = () => { const a = document.activeElement; return !!(a && a.closest && a.closest('.cl-ce') && a.matches('textarea,input:not([type=checkbox])')); };
+  document.addEventListener('focusout', (ev) => { if (ev.target.closest && ev.target.closest('.cl-ce')) setTimeout(() => { if (state.cleo.espera && !cleoEditando()) cleoCola.then(() => { if (!cleoEditando()) renderReuniones(); }); }, 700); });
   function cleoActaHtml(p) {
     const a = p.acta || {};
-    const cs = (a.compromisos || []).map((c, i) => '<li><label><input type="checkbox" data-cleo-comp="' + i + '" checked> ' + esc(c.que) + ' <span class="muted">· ' + esc(c.quien || 'sin responsable') + ' · ' + esc(c.plazo ? 'plazo ' + relDate(c.plazo) : 'sin plazo') + ' · ' + (c.naturaleza === 'compromiso' ? 'compromiso' : 'tarea propuesta') + '</span></label><br><span class="muted cl-ev">«' + esc(c.evidencia || '') + '»</span></li>').join('');
+    // P251: responsable, plazo y texto se cambian aquí; cada cambio se guarda solo en el acta.
+    const cs = (a.compromisos || []).map((c, i) => c.quitado ? '' : '<li class="cl-ce' + (c.pasa === false ? ' no' : '') + '" data-i="' + i + '"><input type="checkbox" class="cl-ck" data-cleo-comp="' + i + '"' + (c.pasa === false ? '' : ' checked') + ' aria-label="Pasar a tu lista: ' + esc(c.que || 'compromiso nuevo') + '">' +
+      '<textarea rows="1" maxlength="160" class="cl-que" data-cleo-ed="que" aria-label="Qué hay que hacer" placeholder="Qué hay que hacer">' + esc(c.que || '') + '</textarea>' +
+      '<div class="cl-campos"><label>Responsable<input type="text" maxlength="80" autocomplete="off" list="cleoGente" data-cleo-ed="quien" placeholder="Sin responsable" value="' + esc(c.quien || '') + '"></label>' +
+      '<label>Plazo<input type="date" data-cleo-ed="plazo" value="' + esc(/^\d{4}-\d{2}-\d{2}$/.test(c.plazo || '') ? c.plazo : '') + '"></label>' +
+      (c.a_mano ? '<button type="button" class="mini" data-cleo="quitarcomp" data-id="' + esc(p.id) + '" data-i="' + i + '">Quitar</button>' : '') + '</div>' +
+      (c.a_mano ? '' : '<span class="muted cl-ev">' + (c.naturaleza === 'compromiso' ? '' : 'Tarea propuesta · ') + '«' + esc(c.evidencia || '') + '»</span>') + '</li>').join('');
+    const conf = p.acta_confirmada;
     return '<div class="cl-dos">' + (a.resumen ? '<p class="cl-res">' + esc(a.resumen) + '</p>' : '') +
       ((a.decisiones || []).length ? '<h4>Decisiones</h4><ul>' + a.decisiones.map((x) => '<li>' + esc(x.texto) + ' <span class="cl-nat ' + (x.naturaleza === 'decision' ? 'ok">decisión' : 'rec">propuesta') + '</span><br><span class="muted cl-ev">«' + esc(x.evidencia || '') + '»</span></li>').join('') + '</ul>' : '') +
-      (cs ? '<h4>Compromisos (marca los que pasan a tu lista)</h4><ul>' + cs + '</ul>' : '') +
+      (conf ? '' : '<h4>Compromisos</h4><p class="cl-ayuda">Pon quién lo hace y para cuándo; también puedes corregir el texto. Desmarca lo que no quieras en tu lista. Se guarda solo y no se avisa a nadie. Al confirmar, lo que lleve otra persona y plazo pasa a tus encargos.</p>' +
+        (cs ? '<ul class="cl-ces">' + cs + '</ul>' : '') + '<datalist id="cleoGente">' + cleoGente().map((x) => '<option value="' + esc(x) + '"></option>').join('') + '</datalist>' +
+        '<p class="cl-acc"><button type="button" class="mini" data-cleo="nuevocomp" data-id="' + esc(p.id) + '">Añadir compromiso</button> <span class="cl-guard" role="status"></span></p>') +
       ((a.pendientes || []).length ? '<h4>Queda pendiente</h4><ul>' + a.pendientes.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') +
       ((a.borradores || []).length ? '<h4>Borradores de comunicación (no se envían)</h4><ul>' + a.borradores.map((x) => '<li><b>' + esc(x.asunto) + '</b> <span class="muted">· para ' + esc(x.para) + '</span><br>' + esc(x.cuerpo) + '</li>').join('') + '</ul>' : '') +
       (p.acta_confirmada ? '<p class="cl-pie">Acta confirmada.</p>' : '<p class="cl-acc"><button type="button" class="mini" data-cleo="confirmar" data-id="' + esc(p.id) + '">Confirmar acta</button></p>') + '</div>';
   }
   function renderReuniones() {
     const el = document.getElementById('cleoMain'); if (!el) return;
+    if (cleoEditando()) { state.cleo.espera = true; return; } state.cleo.espera = false; // P251
     const hoy = ymd(today()); const C = state.cleo; const u = C.ultima;
     const tab = document.getElementById('pReuniones');
     if (tab && !tab.hidden && !C.cargado) { C.cargado = true; Promise.all([cleoCargarExtra(), cleoCargarHist()]).then(renderReuniones).catch(() => {}); }
@@ -2410,14 +2461,17 @@
       })() + '</section>' +
       '<section><div class="shead"><h2>Ideas para reuniones</h2><span class="lab">' + ideas.length + '</span></div>' + (ideas.length ? Object.keys(grupos).map((g) => '<h4 class="cl-g">' + esc(g) + '</h4><ul class="fl">' + grupos[g].map((i) => { const arr = ((i.extra.cleo || {}).vista_en || []).length; return '<li class="plain"><span>' + esc(i.titulo) + '<span class="sub">Apuntada ' + esc(relDate(String(i.created_at).slice(0, 10))) + (arr > 1 ? ' · lleva ' + arr + ' reuniones sin tratar' : '') + '</span></span><span class="r">' + sel(i) + ' <button type="button" class="mini" data-cleo="tratada" data-id="' + esc(i.id) + '">Tratada</button></span></li>'; }).join('') + '</ul>').join('') : '<p class="empty-s">Sin ideas pendientes. Dígale al asistente «para la próxima reunión con…».</p>') + '</section>' +
       (actas.length ? '<section><div class="shead"><h2>Actas por confirmar</h2><span class="lab">' + actas.length + '</span></div><ul class="cl-lista">' + actas.map((p) => '<li class="cl-reu on" data-acta="' + esc(p.id) + '"><div class="cl-cab"><span class="cl-h">' + esc(relDate(p.fecha)) + '</span><span class="cl-t">' + esc(p.titulo || '') + '</span></div>' + cleoActaHtml(p) + '</li>').join('') + '</ul></section>' : '') +
-      '<section><div class="shead"><h2>Compromisos de reuniones</h2><span class="lab">' + comp.length + '</span></div>' + (comp.length ? '<ul class="fl">' + comp.slice(0, 20).map((a) => '<li class="plain' + (a.fecha_limite && a.fecha_limite < hoy ? ' cl-venc' : '') + '"><span>' + esc(a.titulo) + '<span class="sub">' + esc([a.persona || 'sin responsable', a.fecha_limite ? 'plazo ' + relDate(a.fecha_limite) : 'sin plazo'].join(' · ')) + '</span></span><span></span></li>').join('') + '</ul>' : '<p class="empty-s">Sin compromisos abiertos.</p>') + '</section>' +
+      '<section><div class="shead"><h2>Compromisos de reuniones</h2><span class="lab">' + comp.length + '</span></div>' + (comp.length ? '<ul class="fl">' + comp.slice(0, 20).map((a) => '<li class="plain' + (a.fecha_limite && a.fecha_limite < hoy ? ' cl-venc' : '') + '"><span>' + esc(a.titulo) + '<span class="sub">' + esc([a.persona || 'sin responsable', a.fecha_limite ? 'plazo ' + relDate(a.fecha_limite) : 'sin plazo'].join(' · ')) + '</span></span><span class="r"><button type="button" class="mini" data-cleo="cambiar" data-id="' + esc(a.id) + '" aria-label="Cambiar: ' + esc(a.titulo) + '">Cambiar</button></span></li>').join('') + '</ul>' : '<p class="empty-s">Sin compromisos abiertos.</p>') + '</section>' +
       '<section><div class="shead"><h2>Histórico</h2><span class="lab">' + (C.hist ? C.hist.length + ' actas' : '') + '</span></div><input type="search" class="cl-q" id="cleoQ" placeholder="Buscar en actas, dosieres, ideas y compromisos…" value="' + esc(C.q || '') + '">' + busc +
       (C.hist && !q ? '<ul class="fl">' + C.hist.slice(0, 12).map((p) => '<li class="plain"><span>' + esc(p.titulo) + '<span class="sub">' + esc(p.fecha + ' · ' + ((p.acta && p.acta.decisiones) || []).length + ' decisiones · ' + (p.acta_confirmada ? 'confirmada' : 'sin confirmar')) + '</span></span><span></span></li>').join('') + '</ul>' : '') + '</section>';
+    el.querySelectorAll('.cl-que').forEach(cleoAlto); requestAnimationFrame(() => el.querySelectorAll('.cl-que').forEach(cleoAlto));
   }
   document.addEventListener('click', async (ev) => {
     const b = ev.target.closest('[data-cleo]'); if (!b) return;
     const id = b.dataset.id; const accion = b.dataset.cleo; const ahora = new Date().toISOString();
     if (accion === 'abrir') { state.cleo.abierta = state.cleo.abierta === id ? null : id; renderReuniones(); return; }
+    if (accion === 'cambiar') { const it = (state.items || []).find((x) => x.id === id); if (it) openEditor(it); return; } // P251
+    let foco = null;
     b.disabled = true;
     try {
       if (accion === 'tratada') {
@@ -2437,21 +2491,31 @@
         const fila = { id, fecha: b.dataset.fecha, titulo: b.dataset.titulo, texto: '', manual: { forzar: true, tipo: 'otra', at: ahora }, estado: 'detectada' };
         const { error } = await sb.from('prep').upsert(fila, { onConflict: 'id' }); if (error) throw error;
         state.prep[id] = { ...(state.prep[id] || {}), ...fila }; toast('Hecho: la preparo en la próxima pasada.');
+      } else if (accion === 'nuevocomp') { // P251
+        const acta = await cleoCambia(id, (cs) => { const u = cs.findIndex((c) => c.a_mano && !c.que && !c.quitado); if (u < 0) cs.push({ que: '', quien: null, plazo: null, naturaleza: 'compromiso', evidencia: '', a_mano: true }); });
+        foco = acta.compromisos.findIndex((c) => c.a_mano && !c.que && !c.quitado);
+      } else if (accion === 'quitarcomp') {
+        const i = +b.dataset.i; await cleoCambia(id, (cs) => { if (cs[i] && cs[i].a_mano) { cs[i].quitado = true; cs[i].pasa = false; } });
       } else if (accion === 'confirmar') {
+        await cleoCola; // P251: primero, lo que aún se esté guardando
+        if ([...b.closest('[data-acta]').querySelectorAll('.cl-guard')].some((x) => x.textContent === 'Sin guardar')) { toast('Hay un cambio sin guardar. Vuelve a ponerlo antes de confirmar.'); return; }
         const p = state.prep[id] || (state.cleo.hist || []).find((x) => x.id === id); if (!p || !p.acta) return;
-        const li = b.closest('[data-acta]'); const sel = [...li.querySelectorAll('[data-cleo-comp]')].filter((x) => x.checked).map((x) => +x.dataset.cleoComp);
-        const filas = (p.acta.compromisos || []).map((c, i) => ({ c, i })).filter((x) => sel.includes(x.i)).map(({ c, i }) => ({
-          id: ('reu-' + p.id + '-' + i).slice(0, 120), titulo: String(c.que).slice(0, 160), tipo: c.quien && c.plazo ? 'seguimiento' : 'tarea', ambito: 'cng', prioridad: 'normal', estado: 'pendiente',
+        const leida = await sb.from('prep').select('acta,acta_confirmada').eq('id', id).single(); if (leida.error) throw leida.error;
+        if (leida.data.acta_confirmada) { cleoActas(id).forEach((x) => { x.acta_confirmada = true; }); toast('Esta acta ya estaba confirmada.'); return; }
+        const firma = (x) => JSON.stringify(((x || {}).compromisos || []).map((c) => [c.que, c.quien || '', c.plazo || '', c.pasa !== false, !!c.quitado]));
+        if (firma(leida.data.acta) !== firma(p.acta)) { cleoActas(id).forEach((x) => { x.acta = leida.data.acta; }); toast('El acta ha cambiado en otro sitio. Revísala y vuelve a confirmar.'); return; }
+        const filas = (p.acta.compromisos || []).map((c, i) => ({ c, i })).filter(({ c }) => c.pasa !== false && !c.quitado && String(c.que || '').trim()).map(({ c, i }) => ({
+          id: ('reu-' + p.id + '-' + i).slice(0, 120), titulo: String(c.que).slice(0, 160), tipo: c.quien && c.plazo && !cleoYo(c.quien) ? 'seguimiento' : 'tarea', ambito: 'cng', prioridad: 'normal', estado: 'pendiente',
           fecha_limite: c.plazo || null, persona: c.quien || null, origen: 'reunion', tema: 'reunion',
-          detalle: ('Acta de «' + p.titulo + '» (' + p.fecha + '). Evidencia: «' + (c.evidencia || '') + '»').slice(0, 1000),
+          detalle: ('Acta de «' + p.titulo + '» (' + p.fecha + ').' + (c.evidencia ? ' Evidencia: «' + c.evidencia + '»' : ' Añadido a mano.')).slice(0, 1000),
           extra: { cleo: { clave: p.tipo, reunion_id: p.id, acta_at: ahora, naturaleza: c.naturaleza } } }));
         if (filas.length) { const { error } = await sb.from('asuntos').upsert(filas, { onConflict: 'id', ignoreDuplicates: true }); if (error) throw error; }
         for (const iid of (p.acta.ideas_tratadas || [])) await sb.from('asuntos').update({ estado: 'hecho', hecho_at: ahora }).eq('id', iid).eq('origen', 'cleopoldo').eq('estado', 'pendiente');
         const { error: e2 } = await sb.from('prep').update({ acta_confirmada: true }).eq('id', p.id); if (e2) throw e2;
-        p.acta_confirmada = true; await loadTable('asuntos'); toast('Acta confirmada' + (filas.length ? ': ' + filas.length + ' compromiso' + (filas.length === 1 ? '' : 's') + ' en tu lista.' : '.'));
+        cleoActas(p.id).forEach((x) => { x.acta_confirmada = true; }); await loadTable('asuntos'); toast('Acta confirmada' + (filas.length ? ': ' + filas.length + ' compromiso' + (filas.length === 1 ? '' : 's') + ' en tu lista.' : '.'));
       }
     } catch (e) { toast('No se ha podido guardar: ' + String((e && e.message) || e).slice(0, 80)); }
-    finally { b.disabled = false; renderReuniones(); }
+    finally { b.disabled = false; renderReuniones(); if (foco !== null) { const t = document.querySelector('[data-acta="' + CSS.escape(id) + '"] .cl-ce[data-i="' + foco + '"] .cl-que'); if (t) t.focus(); } }
   });
   document.addEventListener('change', async (ev) => {
     const s = ev.target.closest('[data-cleo-mover]'); if (!s || !s.value) return;

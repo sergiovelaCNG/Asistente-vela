@@ -83,3 +83,23 @@ html .v11dlg input{min-height:44px;background:light-dark(#fff,rgba(255,255,255,.
 html .v11dlg .v11cSt.err{color:light-dark(#a3261c,#ffb4a9);font-weight:600}
 #pCorreo [data-v10g=res]{order:3}
 #pCorreo #equipo .res{display:none}
+/* P251 · compromisos del acta, editables */
+.cl-dos .cl-ayuda{margin:0 0 12px;color:var(--muted);max-width:68ch}
+.cl-dos ul.cl-ces{list-style:none;padding:0;gap:0}
+.cl-ce{display:grid;grid-template-columns:24px minmax(0,1fr);gap:4px 12px;padding:14px 0;border-top:1px solid var(--line)}
+.cl-ce .cl-ck{width:20px;height:20px;margin:10px 0 0;accent-color:var(--accent-2)}
+.cl-ce>:not(.cl-ck){grid-column:2}
+.cl-ce textarea,.cl-ce .cl-campos input{font:inherit;font-size:16px;line-height:24px;color:var(--ink);background:var(--soft,var(--paper));border:1px solid var(--line);border-radius:12px;box-sizing:border-box;min-width:0}
+.cl-ce textarea.cl-que{width:100%;resize:none;overflow:hidden;padding:7px 12px;margin:0;min-height:40px;background:none;border-color:transparent;padding-left:0;font-weight:600}
+.cl-ce textarea.cl-que:hover,.cl-ce textarea.cl-que:focus{border-color:var(--line);background:var(--soft,var(--paper));padding-left:12px}
+.cl-campos{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end}
+.cl-campos label{display:flex;flex-direction:column;gap:4px;font-size:var(--f1);color:var(--muted)}
+.cl-campos label:first-child{flex:0 1 280px}
+.cl-campos input{height:44px;padding:0 12px;width:100%}.cl-campos input[type=date]{width:170px;-webkit-appearance:none;appearance:none}
+.cl-campos .mini{min-height:44px}
+.cl-ce .cl-ev{margin-top:4px}
+.cl-ce.no>:not(.cl-ck){opacity:.5}
+.cl-guard{align-self:center;color:var(--muted);font-size:var(--f1)}
+/* aviso de abajo: en oscuro salía blanco sobre blanco */
+html.v13on .toast{background:#fff;color:#0e2a52}html.v13on .toast span{white-space:normal}html.v13on .toast .mini{background:#0e2a52;color:#fff}
+@media(max-width:760px){.cl-campos label:first-child{flex:1 1 100%}.cl-campos label:nth-child(2){flex:1 1 auto}.cl-campos input[type=date]{width:100%}}
