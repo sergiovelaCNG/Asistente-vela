@@ -1,10 +1,11 @@
 /* Plataforma del equipo CNG · 1.1.0 (24/12/2026) */
+@font-face{font-family:Newsreader;font-weight:400;font-display:swap;src:url(fonts/newsreader-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Inter;src:url(fonts/inter-100-500.woff) format("woff");font-weight:100 500}
 @font-face{font-family:Inter;src:url(fonts/inter-501-900.woff) format("woff");font-weight:501 900}
 :root{color-scheme:light;--navy:#102d47;--ink:#142e49;--sub:#52687d;--bg:#f3f6f9;--paper:#fff;--line:#dfe6ec;--acc:#00695a;--accs:#e2f1ed;--mal:#a83a1c;--mals:#fbe9e3;--ama:#7a5600;--amas:#fdf1cf;--azul:#1550a8;--azuls:#e3edfb}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 Inter,system-ui,sans-serif;display:flex;flex-direction:column}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;display:flex;flex-direction:column}
 h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -12,7 +13,7 @@ button{cursor:pointer}
 svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #app{flex:1;display:grid;grid-template-columns:236px minmax(0,1fr);min-height:0}
 aside{background:var(--navy);color:#fff;padding:22px 14px 14px;display:flex;flex-direction:column;gap:20px;overflow:auto}
-.marca{display:flex;gap:11px;align-items:center;padding:0 8px;font:400 17px/1.2 Georgia,"Times New Roman",serif}
+.marca{display:flex;gap:11px;align-items:center;padding:0 8px;font:400 17px/1.2 Newsreader,Georgia,serif}
 nav button{border:0;background:none;color:#c9d6e2;display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:0 12px;border-radius:10px;font-weight:500;font-size:15px;text-align:left}
 nav svg{width:21px;height:21px;flex:none}
 nav button:hover{background:#ffffff12;color:#fff}nav button[aria-current]{background:#ffffff1f;color:#fff}
@@ -39,7 +40,7 @@ h2{font-size:19px;letter-spacing:-.01em;font-weight:600}h3{font-size:16px;font-w
 .portada>div{padding:36px 36px 30px;display:flex;flex-direction:column}
 .portada h1{font-size:clamp(30px,3.6vw,46px);font-weight:500;line-height:1.05}.portada p{color:#c9d6e2;margin-top:12px;font-size:17px}
 .portada .prox{margin-top:auto;padding-top:26px;display:flex;gap:16px;align-items:center}.prox time{font-size:30px;font-weight:300;letter-spacing:-.03em}.prox span{border-left:1px solid #ffffff40;padding-left:16px;font-size:15px}.prox small{display:block;color:#c9d6e2;font-size:14px}
-.portada i{background:url(img/campo-bandera.webp) 60% 33%/cover;-webkit-mask:linear-gradient(90deg,#0000,#000 34%);mask:linear-gradient(90deg,#0000,#000 34%)}
+
 .dos{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:22px;align-items:start}
 .dos h2{margin-bottom:12px}
 .tarea{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:14px 0}
@@ -137,3 +138,13 @@ body.acceso #app{grid-template-columns:minmax(0,1fr)}body.acceso aside,body.acce
 /* tiempo de respuesta (P246 fase 4) */
 .kco{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 26px}.kco b{display:block;font-size:30px;line-height:1.15;font-variant-numeric:tabular-nums}.kco span{color:var(--sub);font-size:14px}.rco{margin:12px 0}.rco:last-child{margin-bottom:0}.fcg{align-self:center;font-size:14px;font-weight:600;color:var(--sub)}.fcg select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);padding:0 10px;font-size:16px;margin-left:6px}
 @media(max-width:560px){.kco{grid-template-columns:1fr}.kco div{display:flex;gap:12px;align-items:baseline}.kco b{min-width:86px;font-size:24px}}
+
+/* P248 · letra y foto */
+:where(b,strong,th){font-weight:600}
+h1,h2,.marca,.portada h1,dialog h2,.prox time,.kco b,.dia>h3 b,.bolsa strong,.busco b{font-family:Newsreader,Georgia,serif;font-weight:400;letter-spacing:-.01em}
+h1{font-size:clamp(29px,3vw,38px)}h2{font-size:24px;line-height:1.2}dialog h2{font-size:27px}.tablero h2{font-size:21px;align-items:baseline}.tablero h2 span,.portada .prox small{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif}.tablero h2 span{font-size:15px}
+.marca{font-size:18px}.prox time{font-size:34px}.kco b{font-size:34px}.busco b{font-size:22px}.bolsa strong{font-size:25px}.dia>h3 b{font-size:27px}
+.portada{position:relative;isolation:isolate}
+.portada i{position:absolute;inset:0;z-index:-1;-webkit-mask:none;mask:none;opacity:1;background:linear-gradient(90deg,rgba(8,24,50,.94) 0,rgba(8,24,50,.8) 34%,rgba(8,24,50,0) 68%),url(luz/casa-club.webp) 62% 50%/cover}
+.portada p,.prox small{color:#e3ebf5}
+@media(max-width:860px){.portada{min-height:380px}.portada>div{min-height:380px;justify-content:flex-end}.portada .prox{margin-top:0;padding-top:18px}.portada i{background:linear-gradient(0deg,rgba(8,24,50,.96) 0,rgba(8,24,50,.84) 46%,rgba(8,24,50,0) 74%),url(luz/casa-club-movil.webp) 50% 0/cover}}

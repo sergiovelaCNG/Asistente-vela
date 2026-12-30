@@ -1,5 +1,6 @@
 /* Calendario de eventos compartible del CNG · calendario.css 2.0.0 (V13.1, 19/12/2026; 1.0.0 en V12.9.2, 1.1.0 en V12.10, ajustes V13 en P224).
    Acceso, cambio de contraseña, menú de usuario y adaptación dentro de Despacho (?en=despacho). El resto del diseño está en eventos-cng.css. */
+@font-face{font-family:Newsreader;font-weight:400;font-display:swap;src:url(fonts/newsreader-latin-400-normal.woff2) format("woff2")}
 @font-face { font-family: Inter; src: url(fonts/inter-100-500.woff) format("woff"); font-weight: 100 500; font-display: swap; }
 @font-face { font-family: Inter; src: url(fonts/inter-501-900.woff) format("woff"); font-weight: 501 900; font-display: swap; }
 :root { --cc-ink: light-dark(#122d48, #e8eef6); --cc-muted: light-dark(#566c80, #9fb0c3); --cc-line: light-dark(#dfe6ed, #223247); --cc-bg: light-dark(#f3f6f9, #0b1422); --cc-paper: light-dark(#fff, #121c2b); --cc-accent: #0c294a; --cc-crit: light-dark(#b23a30, #ff8a80); }
@@ -12,7 +13,7 @@ html, body { margin: 0; }
 .cc-login, .cc-pwd { max-width: 440px; margin: 9vh auto 0; background: var(--cc-paper); border: 1px solid var(--cc-line); border-radius: 20px; padding: 30px 30px 24px; box-shadow: 0 18px 60px rgb(16 45 73 / .10); color: var(--cc-ink); }
 .cc-pwd { margin: 22px auto 22px; }
 .cc-shield { display: block; width: 48px; height: 48px; padding: 8px; border-radius: 14px; background: var(--cc-accent); margin: 0 0 18px; object-fit: contain; }
-.cc-login h1, .cc-pwd h2 { font-size: 26px; line-height: 1.2; letter-spacing: -.6px; font-weight: 650; margin: 0 0 8px; }
+.cc-login h1, .cc-pwd h2 { font-size: 26px; line-height: 1.2; letter-spacing: -.6px; font-weight: 600; margin: 0 0 8px; }
 .cc-login p { color: var(--cc-muted); font-size: 14px; line-height: 1.55; margin: 0 0 6px; }
 .cc-login form label, .cc-pwd form label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--cc-muted); margin: 14px 0; }
 .cc-login form input, .cc-pwd form input { font: inherit; font-size: 16px; font-weight: 400; padding: 11px 12px; border: 1px solid var(--cc-line); border-radius: 10px; background: var(--cc-paper); color: var(--cc-ink); }
@@ -57,7 +58,11 @@ body.en-despacho main, body.en-despacho .tools .in { padding-left: clamp(14px, 2
 /* CAL-GOOGLE (V13.5, 20/12/2026): «Entrar con Google» con la cuenta del CNG; la contraseña queda como alternativa. */
 .cc-google { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 16px; background: var(--cc-paper); color: var(--cc-ink); border: 1px solid var(--cc-line); }
 .cc-google:hover { background: #f1f5f9; }
-.cc-g { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--cc-accent); color: #fff; font-size: 13px; font-weight: 700; }
+.cc-g { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--cc-accent); color: #fff; font-size: 13px; font-weight: 600; }
 .cc-sep { display: flex; align-items: center; gap: 10px; margin: 18px 0 0 !important; font-size: 12px !important; text-align: center; }
 .cc-sep::before, .cc-sep::after { content: ""; flex: 1; border-top: 1px solid var(--cc-line); }
 .cc-sep span { flex: 0 1 auto; }
+
+/* P248 · letra */
+:where(b,strong,th){font-weight:600}
+.cc-login h1,.cc-pwd h2{font-family:Newsreader,Georgia,serif;font-weight:400;letter-spacing:-.01em;font-size:30px}
