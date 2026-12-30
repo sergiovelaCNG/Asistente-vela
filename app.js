@@ -163,13 +163,21 @@
   function firmaList() {
     return cng().filter((it) => open(it) && (it.tipo === 'tarea' || !it.tipo) && !blocker(it) && !snoozed(it) && !isInc(it))
       .filter((it) => it.prioridad === 'urgente' || it.prioridad === 'alta' || (daysUntil(it.fecha_limite) !== null && daysUntil(it.fecha_limite) <= 1))
-      .sort((a, b) => urgency(a) - urgency(b)).slice(0, 3);
+      .sort((a, b) => urgency(a) - urgency(b)); // P247: sin recorte a 3; el total que se enseña es el real
   }
   // P88 (31/10/2026 · Sr. Vela): encargos con el plazo vencido (2 días laborables por defecto) suben a «A tu firma». Solo aviso:
   // nunca se prepara un recordatorio sin que Sergio pulse «Recordar».
+  // P247 (30/12/2026 · Sr. Vela): el agente de correo abre un asunto por hilo con plazo automático de 2 días. Solo sube a decisiones si el turno
+  // es de Sergio; los que esperan al equipo, al cliente o a nadie siguen en Asuntos y en Correo. Sin recorte a 3: al cerrar uno ya no sale otro escondido.
+  const noEsMio = (it) => it.origen === 'agente_correo' && !!it.turno && it.turno !== 'sergio' && !it.pospuesto_hasta && !!(it.extra && it.extra.plazo_auto); // lo que él aplazó o fechó a mano sí vuelve
+  // Los correos con datos protegidos llevan todos el mismo título a propósito: se distinguen por el día y la hora de entrada.
+  function tituloDe(it) {
+    const t = String(it.titulo || ''); if (!/^Correo con datos protegidos/.test(t) || !it.created_at) return t;
+    return t + ' · entró el ' + fmtShort(localDay(it.created_at)) + ' a las ' + hhmm(it.created_at);
+  }
   function vencidosEnc() {
-    return cng().filter((it) => open(it) && it.tipo === 'seguimiento' && !snoozed(it) && daysUntil(it.fecha_limite) !== null && daysUntil(it.fecha_limite) <= 0)
-      .sort((a, b) => String(a.fecha_limite).localeCompare(String(b.fecha_limite))).slice(0, 3);
+    return cng().filter((it) => open(it) && it.tipo === 'seguimiento' && !noEsMio(it) && !snoozed(it) && daysUntil(it.fecha_limite) !== null && daysUntil(it.fecha_limite) <= 0)
+      .sort((a, b) => String(a.fecha_limite).localeCompare(String(b.fecha_limite)));
   }
   function pendingRequest(it) { return state.solicitudes.find((s) => s.asunto_id === it.id && s.estado === 'pendiente'); }
   function chipsFor(it) {
@@ -221,7 +229,7 @@
     const quien = it.persona || (enc && enc.nombre) || 'el equipo';
     const cuando = n === 0 ? 'vence hoy' : 'vencido ' + relDate(it.fecha_limite);
     return '<article class="firma urg enc' + (state.openMore && state.openMore.has(it.id) ? ' open' : '') + '" data-id="' + esc(it.id) + '">' +
-      '<div class="fhead"><span class="fnum">' + (i + 1) + '</span><h3>' + esc(it.titulo) + '</h3>' +
+      '<div class="fhead"><span class="fnum">' + (i + 1) + '</span><h3>' + esc(tituloDe(it)) + '</h3>' +
       '<p class="why">Encargo a <b>' + esc(quien) + '</b>' + (pasado ? ' desde el ' + esc(fmtShort(pasado)) : '') + ': ' + esc(cuando) + ' y sin respuesta del equipo.</p>' +
       '<div class="chips"><span class="chip crit">encargo ' + esc(cuando) + '</span><span class="chip">' + esc(quien) + '</span></div></div>' +
       (it.novedad ? '<p class="nov"><b>Último</b>' + esc(it.novedad) + '</p>' : '') +
@@ -421,7 +429,7 @@
         : (delEstado(it) === 'bloqueado' ? 'bloqueado · ' : '') + (nd === null ? 'desde ' + ago(it.created_at) : nd < 0 ? 'vencido ' + relDate(it.fecha_limite) : nd === 0 ? 'vence hoy' : 'plazo ' + relDate(it.fecha_limite));
       const pr = pendingRequest(it);
       return '<div class="del" data-id="' + esc(it.id) + '"><button class="tick" data-action="done" aria-label="Marcar como resuelto"></button>' +
-        '<div><span class="who">' + esc(who) + '</span><p class="what">' + esc(it.titulo) + '</p>' +
+        '<div><span class="who">' + esc(who) + '</span><p class="what">' + esc(tituloDe(it)) + '</p>' +
         (it.novedad ? '<p class="note">' + esc(it.novedad) + '</p>' : it.detalle ? '<p class="note">' + esc(it.detalle) + '</p>' : '') +
         (pr ? '<p class="pend">Recordatorio pedido: estará en tus borradores de Gmail en breve.</p>' : '') + '</div>' +
         '<span class="state' + (it.pedido_estado === 'entregado' ? ' done' : it.tipo !== 'pedido' && nd !== null && nd <= 0 ? ' late' : '') + '">' + esc(st) + '</span>' +
@@ -948,7 +956,7 @@
     else return;
     const { data, error } = await q;
     if (error) { state.loadErr = true; if (!state.snapAt && !state.loadedAt) showBanner('No se pudieron cargar tus datos (' + error.message + '). Comprueba la conexión.', true); return; }
-    if (t === 'asuntos') state.items = data;
+    if (t === 'asuntos') state.items = data.map((x) => (enCurso.has(x.id) ? Object.assign(x, enCurso.get(x.id)) : x)); // P247: una lectura lanzada antes de guardar no resucita lo que se acaba de cerrar
     else if (t === 'agenda') state.events = data;
     else if (t === 'prep') { const m = {}; data.forEach((p) => { m[p.id] = p; }); state.prep = m; }
     else if (t === 'briefings') { state.briefing = data[0] || null; state.briefingPrev = data[1] || null; }
@@ -980,10 +988,18 @@
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && $('#appView') && !$('#appView').hidden) loadAll(); });
 
+  // P247: el cambio se ve al instante y se guarda detrás. Si Supabase no lo guarda, vuelve a como estaba y lo dice.
+  const enCurso = new Map();
   async function patch(it, data) {
-    const { error } = await sb.from('asuntos').update(data).eq('id', it.id);
-    if (error) showBanner('No se pudo guardar el cambio (' + error.message + ').', true);
-    else { Object.assign(it, data); renderAll(); }
+    const id = it.id; const antes = {}; const base = state.items.find((x) => x.id === id) || it;
+    Object.keys(data).forEach((k) => { antes[k] = base[k] === undefined ? null : base[k]; });
+    const pon = (d) => { Object.assign(it, d); const v = state.items.find((x) => x.id === id); if (v && v !== it) Object.assign(v, d); renderAll(); };
+    const marca = Object.assign({}, enCurso.get(id), data); enCurso.set(id, marca); pon(data);
+    let error = null;
+    try { const r = await sb.from('asuntos').update(data).eq('id', id).select('id'); error = r.error || (Array.isArray(r.data) && !r.data.length ? { message: 'el asunto ya no está o la sesión ha caducado' } : null); } catch (e) { error = e; }
+    const suelta = () => { if (enCurso.get(id) === marca) enCurso.delete(id); };
+    if (error) { const ultimo = enCurso.get(id) === marca; suelta(); if (ultimo) pon(antes); showBanner('No se pudo guardar el cambio (' + (error.message || 'sin conexión') + ').', true); return false; }
+    setTimeout(suelta, 5000); return true;
   }
   function newItem(p) {
     return { titulo: p.titulo, tipo: p.tipo || 'tarea', ambito: p.ambito || 'cng', prioridad: p.prioridad || 'normal', estado: 'pendiente',
@@ -991,21 +1007,27 @@
       relacionado_con: p.relacionado_con || null, libreta_id: p.libreta_id || null, origen: p.origen || 'app' };
   }
   // V6: al marcar hecho sale un aviso con «Deshacer» durante unos segundos.
+  // P247: un mismo hilo puede tener dos seguimientos (el del agente de correo y el encargo al reenviarlo): se cierran juntos.
+  const esSeguimientoDeHilo = (x) => x.origen === 'agente_correo' || /^enc-/.test(String(x.id));
   async function markDone(it) {
-    await patch(it, { estado: 'hecho', hecho_at: new Date().toISOString() });
-    if (it.estado !== 'hecho') return;
+    const otros = it.hilo_id && esSeguimientoDeHilo(it) ? cng().filter((x) => x.id !== it.id && x.hilo_id === it.hilo_id && open(x) && esSeguimientoDeHilo(x)) : [];
+    const cierre = { estado: 'hecho', hecho_at: new Date().toISOString() };
+    const res = await Promise.all([it].concat(otros).map((x) => patch(x, cierre)));
+    if (!res[0]) return;
+    const cerrados = otros.filter((x, i) => res[i + 1]);
     let nextId = null;
     if (it.tipo === 'vencimiento' && it.recurrencia && it.fecha_limite) {
       const next = addRecurrence(it.fecha_limite, it.recurrencia);
       if (next) { const { data } = await sb.from('asuntos').insert(newItem({ titulo: it.titulo, tipo: 'vencimiento', ambito: it.ambito, prioridad: it.prioridad, fecha_limite: next, recurrencia: it.recurrencia, detalle: it.detalle, origen: 'recurrencia' })).select('id').single(); nextId = data && data.id ? data.id : null; }
     }
-    toast('Hecho: ' + String(it.titulo || '').slice(0, 70), async () => {
+    toast('Hecho: ' + tituloDe(it).slice(0, 90) + (cerrados.length ? ' (y su encargo)' : ''), async () => {
       if (nextId) { await sb.from('asuntos').delete().eq('id', nextId); state.items = state.items.filter((x) => x.id !== nextId); }
-      await patch(it, { estado: 'pendiente', hecho_at: null });
+      await Promise.all([it].concat(cerrados).map((x) => patch(x, { estado: 'pendiente', hecho_at: null })));
     });
   }
 
   // ---------- acciones ----------
+  let ultimoHecho = 0;
   document.addEventListener('click', (ev) => {
     const btn = ev.target.closest('[data-action]'); if (!btn) return;
     const host = btn.closest('[data-id]'); if (!host) return;
@@ -1013,7 +1035,7 @@
     const a = btn.dataset.action;
     if (a === 'more') { state.openMore = state.openMore || new Set(); const o = host.classList.toggle('open'); if (o) state.openMore.add(it.id); else state.openMore.delete(it.id); btn.textContent = o ? 'Menos' : 'Más'; return; }
     if (a === 'totask') { patch(it, { tipo: 'tarea', prioridad: it.prioridad || 'normal', tema: null }); return; }
-    if (a === 'done') markDone(it);
+    if (a === 'done') { if (Date.now() - ultimoHecho < 600) return; ultimoHecho = Date.now(); markDone(it); } // P247: una doble pulsación no cierra también el siguiente
     else if (a === 'reopen') patch(it, { estado: 'pendiente', hecho_at: null });
     else if (a === 'edit') openEditor(it);
     else if (a === 'mail') openMail(it, 'borrador');
@@ -1139,6 +1161,7 @@
       persona: $('#edPersona').value.trim() || null, para: $('#edPara').value.trim() || null, tema: $('#edTema').value.trim() || null,
       recurrencia: $('#edRec').value || null, detalle: $('#edDetalle').value.trim() || null,
       pospuesto_hasta: $('#edPosp').value || null, bloqueado_por: $('#edBloq').value || null };
+    const ex = state.editing.extra; if (ex && ex.plazo_auto && data.fecha_limite !== (state.editing.fecha_limite ? String(state.editing.fecha_limite).slice(0, 10) : null)) data.extra = Object.assign({}, ex, { plazo_auto: false }); // P247: plazo puesto a mano
     $('#edSave').disabled = true;
     const { error } = await sb.from('asuntos').update(data).eq('id', state.editing.id);
     $('#edSave').disabled = false;
@@ -2655,7 +2678,7 @@
   // v10.js pinta Correo, el centro de decisiones, los cambios desde ayer, el buscador y el menú «Más» con estos mismos datos y acciones.
   // No añade lecturas ni escrituras: reutiliza las funciones existentes (abrir editor, aplazar, pedir borrador, pasar al equipo, Hecho).
   window.DP10 = Object.assign(window.DP10 || {}, { sb /* P197: lectura de respuestas_clientes */, state, esc, urlOk, cng, open, daysUntil, relDate, ymd, today, hhmm, localDay, isInc, setTab,
-    firmaList, vencidosEnc, misAtrasados, pendingRequest, gmStale, informeStale, buzonStale, syncHoy,
+    firmaList, vencidosEnc, tituloDe /* P247 */, misAtrasados, pendingRequest, gmStale, informeStale, buzonStale, syncHoy,
     openEditor, openLater, openFwd, markDone, pedirCierre, cierrePedido, eqAsunto, openMailAsunto: (it, tipo) => openMail(it, tipo), openChat, renderInicio, chatSw: () => (chat && chat.sw) || null, toggleTema: () => $('#btnTema').click(),
     /* V13 (P224): solo lectura, para pintar el diseño V6 con las mismas reglas */ blocker, snoozed, urgency, isTorneo, isReserva, isReunion, isRecordatorio, evName, eventsOn, tareasList, encargosList, chatOn: () => chatOn(), chAbierto: () => chAbierto() });
   if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });

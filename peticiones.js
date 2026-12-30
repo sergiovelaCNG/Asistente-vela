@@ -22,11 +22,11 @@
   const borrador = () => ({ texto: '', area: CM, cuando: 'Hoy', fecha: '', urgente: false, persona: '', repite: 'No', dias: [], clave: uuid() });
 
   function montar(root, op) {
-    const sb = op.sb, S = { d: null, err: '', leido: null, f: 'Todas', b: borrador(), h: null, ocupado: false, pedido: 0, activo: true };
+    const sb = op.sb, S = { d: null, err: '', leido: null, f: 'Todas', b: borrador(), h: null, ocupado: false, pedido: 0, activo: true, como: false };
     root.classList.add('pet');
     root.innerHTML = '<div class="pet-w"><div class="pet-err" role="alert" hidden></div><div data-z="cab"></div><div data-z="form"></div><div data-z="lis"><p class="pet-nada">Cargando las peticiones…</p></div></div><dialog class="pet-hoja" aria-labelledby="petTit"></dialog><div class="pet-toast" role="status" aria-live="polite"></div>';
     const z = (n) => root.querySelector('[data-z="' + n + '"]'), dlg = root.querySelector('dialog'), toast = root.querySelector('.pet-toast'), errBox = root.querySelector('.pet-err');
-    const rol = () => (S.d ? S.d.rol : null), dir = () => rol() === 'direccion', eq = () => rol() === 'equipo';
+    const rol = () => (S.d ? S.d.rol : null), dir = () => rol() === 'direccion' && !S.como, eq = () => rol() === 'equipo' || S.como; // P247: S.como = Dirección mirando la pantalla del equipo, sin poder marcar
     const lista = () => (S.d ? S.d.peticiones : []);
     const deHoy = (t) => t.dia <= S.d.hoy, busca = (id) => lista().find((t) => t.id === id);
     const area = (t) => t.areas.join(' y ');
@@ -50,7 +50,7 @@
     function pintar(callado) {
       errBox.hidden = !S.err; if (S.err) errBox.innerHTML = esc(S.err) + ' <button type="button" data-a="recargar">Reintentar</button>';
       if (!S.d) { z('cab').innerHTML = ''; z('form').innerHTML = ''; z('lis').innerHTML = S.err ? '' : '<p class="pet-nada">Cargando las peticiones…</p>'; return cuenta(); }
-      z('cab').innerHTML = dir() ? cabDir() : cabEquipo();
+      z('cab').innerHTML = (rol() === 'direccion' && op.verComo ? barraComo() : '') + (dir() ? cabDir() : cabEquipo());
       if (dir()) { if (!callado || !z('form').innerHTML) pintaForm(); } else z('form').innerHTML = '';
       z('lis').innerHTML = dir() ? listasDir() : listasEquipo();
       const i = root.querySelector('.pet-barra i'); if (i) i.style.width = i.dataset.p + '%';
@@ -85,7 +85,8 @@
         (eq() ? '' : '<p class="pet-lee">Puedes consultar las peticiones. Solo Caddy Master y Gestión de Juego las marcan.</p>') +
         '<div class="pet-seg" role="group" aria-label="Área">' + ['Todas', CM, GJ].map((a) => '<button type="button" data-a="filtro" data-v="' + a + '" aria-pressed="' + (S.f === a) + '">' + a + '</button>').join('') + '</div>';
     }
-    const enFiltro = (t) => S.f === 'Todas' || t.areas.includes(S.f);
+    const enFiltro = (t) => (S.f === 'Todas' || t.areas.includes(S.f)) && (!S.como || t.estado === 'pendiente' || t.estado === 'no_se_puede' || (t.estado === 'hecha' && diaDe(t.marcado_at) === S.d.hoy)); // el equipo no recibe lo de días anteriores
+    const barraComo = () => '<div class="pet-como">' + (S.como ? '<p>Así ven esta pantalla Caddy Master y Gestión de Juego. Aquí los botones no marcan nada.</p>' : '') + '<button type="button" class="pet-b s" data-a="como">' + (S.como ? 'Volver a mi vista' : 'Ver como el equipo') + '</button></div>';
     function listasEquipo() {
       const V = lista().filter(enFiltro), pen = V.filter((t) => t.estado === 'pendiente' && deHoy(t)).sort(orden), no = V.filter((t) => t.estado === 'no_se_puede'), he = V.filter((t) => t.estado === 'hecha').sort((a, b) => (a.marcado_at < b.marcado_at ? 1 : -1)), pr = V.filter((t) => t.estado === 'pendiente' && !deHoy(t));
       return '<div class="pet-cols">' + sec('Por hacer', pen.length, pen.map((t) => '<article class="pet-t"><div class="pet-enc">' + tags(t) + '<span class="pet-meta">' + esc(cuandoPedida(t)) + '</span></div><h3>' + esc(t.texto) + '</h3>' +
@@ -226,6 +227,8 @@
       const n = ev.target.closest('[data-a]'); if (!n || !root.contains(n)) return; const a = n.dataset.a, v = n.dataset.v, id = +n.dataset.id, t = busca(id), b = S.b;
       const refoco = () => { const m = [...root.querySelectorAll('[data-a="' + a + '"]')].find((x) => x.dataset.v === v); if (m) m.focus({ preventScroll: true }); };
       if (a === 'recargar') return cargar(); if (a === 'cerrar') return cierra(); if (a === 'confirmar') return confirmar();
+      if (a === 'como') { S.como = !S.como; S.f = 'Todas'; pintar(); const m = root.querySelector('[data-a="como"]'); if (m) m.focus({ preventScroll: true }); return; }
+      if (S.como && ['hecha', 'editar', 'no_se_puede', 'manana'].includes(a)) return avisa('Es una vista de consulta: solo el equipo marca las peticiones.');
       if (a === 'filtro') { S.f = v; pintar(true); return refoco(); }
       if (a === 'torneo') return op.abrirTorneo && op.abrirTorneo(n.dataset.id);
       if (a === 'quien') { S.h.quien = v; pintaHoja(); return refoco(); }
@@ -291,13 +294,13 @@
     const dock = document.querySelector('#dock [data-tab="pTuyo"]');
     if (dock) { const b = document.createElement('button'); b.type = 'button'; b.dataset.tab = 'pPeticiones'; b.innerHTML = '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 16-7-6 15-3-6z"/></svg><span>Peticiones</span>'; dock.after(b); }
     window.DPPET = { pendientes: 0, sinPoder: 0 };
-    const abre = () => { if (inst) inst.cargar(true); else inst = montar(document.getElementById('petDespacho'), { sb: D.sb, alContar: (n, k) => { window.DPPET = { pendientes: n, sinPoder: k }; window.dispatchEvent(new Event('pet-cuenta')); } }); };
+    const abre = () => { if (inst) inst.cargar(true); else inst = montar(document.getElementById('petDespacho'), { sb: D.sb, verComo: true, alContar: (n, k) => { window.DPPET = { pendientes: n, sinPoder: k }; window.dispatchEvent(new Event('pet-cuenta')); } }); };
     D.renderPeticiones = abre;
     D.sb.auth.onAuthStateChange((e, ses) => setTimeout(() => { if (!ses && inst) { inst.quitar(); inst = null; } else if (ses && !inst) abre(); }, 0));
     D.sb.auth.getSession().then((r) => { if (r && r.data && r.data.session && !inst) abre(); }).catch(() => {});
     const hash = () => { if (/^#peticiones$/i.test(location.hash) && D.setTab) { try { D.setTab('pPeticiones'); } catch (e) { /* */ } } };
     window.addEventListener('hashchange', hash); setTimeout(hash, 600); setTimeout(hash, 2500);
   }
-  window.CNGPeticiones = { VERSION: '1.0.0', montar };
+  window.CNGPeticiones = { VERSION: '1.1.0', montar };
   if (document.getElementById('petView')) enCalendario(); else enDespacho();
 })();

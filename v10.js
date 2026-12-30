@@ -52,7 +52,7 @@
     if (n === null) return it.prioridad === 'urgente' || it.prioridad === 'alta' ? '<span class="v10p a">Prioridad ' + esc(it.prioridad) + '</span>' : '<span class="v10p">Sin plazo</span>';
     return '<span class="v10p ' + (n < 0 ? 'r' : n <= 1 ? 'a' : '') + '">' + (n < 0 ? 'Vencido ' : 'Plazo ') + esc(D.relDate(it.fecha_limite)) + '</span>';
   }
-  const ORIGEN = { informe: 'Informe diario', gmail: 'Correo', equipo: 'Equipo', libreta: 'Libreta', cleopoldo: 'Agente de Reuniones', reunion: 'Reunión', chat: 'Asistente' };
+  const ORIGEN = { informe: 'Informe diario', gmail: 'Correo', agente_correo: 'Correo', equipo: 'Equipo', libreta: 'Libreta', cleopoldo: 'Agente de Reuniones', reunion: 'Reunión', chat: 'Asistente' };
   function renderDecisiones() {
     const el = $('#v10Dec'); if (!el) return;
     const L = decisiones();
@@ -62,7 +62,7 @@
       const rec = it.recomendacion ? '<p class="v10rec"><b>Recomendación del sistema</b> ' + esc(it.recomendacion) + '</p>' : '';
       const fuente = (ORIGEN[it.origen] || it.origen || 'Despacho') + (it.persona ? ' · ' + it.persona : '');
       const req = D.pendingRequest(it);
-      return '<article class="v10dec" data-id="' + esc(it.id) + '"><div class="v10dq"><h3>' + esc(it.titulo) + '</h3>' +
+      return '<article class="v10dec" data-id="' + esc(it.id) + '"><div class="v10dq"><h3>' + esc(D.tituloDe ? D.tituloDe(it) : it.titulo) + '</h3>' +
         '<dl>' + (porque ? '<dt>Por qué</dt><dd>' + esc(porque) + '</dd>' : '') + '<dt>Cuándo</dt><dd>' + plazo(it) + '</dd>' +
         '<dt>Sustento</dt><dd>' + esc(fuente) + (it.enlace ? ' · <a href="' + esc(D.urlOk(it.enlace)) + '" target="_blank" rel="noopener">abrir el original</a>' : '') + (req ? ' · <span class="v10p">' + (req.tipo === 'borrador' ? 'borrador pedido, sin enviar' : 'petición en curso') + '</span>' : '') + '</dd></dl>' + rec + '</div>' +
         '<div class="v10acts"><button type="button" class="v10b pr" data-action="done">Hecho</button><button type="button" class="v10b" data-action="edit">Ficha</button>' +
