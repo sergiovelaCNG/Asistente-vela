@@ -130,3 +130,17 @@ html[data-v6page=tournaments] #pTorneos .ev-bar,html[data-v6page=team] #pEquipo 
 @media(max-width:1000px){.lz-cab.lz-con{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){.v6 .k-shiftCover .k-sourceMode{position:static!important}.lz-cab{gap:8px;padding-bottom:16px!important}.lz-recs,.lz-con .lz-recs{gap:8px}.lz-pral{padding:16px;gap:16px;min-height:0;border-radius:20px!important}.lz-cab .lz-pral b{font-size:48px!important;line-height:48px!important}.lz-cab .lz-pral p{font-size:15px;line-height:21px}.lz-rec{padding:12px;border-radius:16px!important;justify-content:flex-start}.lz-cab .lz-rec b{font-size:26px!important;line-height:32px!important}.lz-rec span{font-size:13px;line-height:17px}html[data-v6page=field] .v6 .k-hero.k-arHero,.v6 .k-shiftCover{padding:16px!important;border-radius:20px!important}
 .pet .pet-kp{gap:8px}.pet .pet-kp>*{border-radius:16px!important;padding:12px 4px}html[data-v6page=tournaments] .lz-cab,html[data-v6page=team] .lz-cab{margin-bottom:0}html[data-v6page=tournaments] .lz-pral,html[data-v6page=team] .lz-pral{padding-right:16px}html[data-v6page=tournaments] #pTorneos .ev-bar,html[data-v6page=team] #pEquipo .ev-bar{padding-right:0;margin-bottom:8px}}
+
+/* P255 · menos negrita */
+html:root body :is(.k-navtxt,.k-group,.k-orbwrap,.k-toPart,.k-textbtn,.k-choice,.k-chip,.k-shiftTag,.k-v13acc button,.k-empname b,.k-punchStatus,.k-xDay,.k-xDay b,.k-item .k-copy b,.k-time,.k-sup-op:not(.k-sup-rec) b,.k-sup-chip b,.k-sup-hito b,.k-sup-solo,.k-day b){font-weight:400!important}
+html:root body :is(.k-area5 strong,.k-content5 strong,.k-copy b,.k-deptHead h3,.fz-c strong,.v10dq h3,.fhead h3,h3,h4,.v10mt,.v10mt a,.sum .t,summary>span,.lab,.pet-t h3,.pet-fx b,.ev .s){font-weight:500!important}
+html:root body :is(.pet-chip,.pet-campo>span,.pet-b:not(.p),.pet-tags span:not(.r),.btn:not(.go):not(.nuevo),.mini,.dfx,.dfx b,.chip:not(.crit),.tema,.k,.label,.fz-pill,.fz-carga,.fz-up,.fz-down,.v12n,.v10seg button,.k-pillar,p>b){font-weight:400!important}
+html:root body :is(.tabs button,.modes button,.vchip,.vchip em,.tbtn span,.vwd span,.vnum,.vev span,.vev i,.cl-t,.cl-h,.cl-m .kind,.cl-e,.ghost,.vside .grow b,.sync span,.vdate,.vdate small,.pdl b,.avrow b,.avrow .grow b,nav button){font-weight:400!important}
+html:root:root:root:root body :is(.k-navbtn.k-active .k-navtxt,.tabs button.on,.modes button.active,.vnum.today,.vdate.today,.k-day.k-selected b,.k-choice.k-active){font-weight:600!important}
+html:root:root:root:root body :is(.pet-chip[aria-pressed=true],.v10seg button:is(.on,[aria-pressed=true],[aria-selected=true]),.p211chip[aria-pressed=true]){font-weight:600!important}
+html:root:root:root:root body .k-dock .k-active,html:root:root:root:root body .k-dock .k-active span{font-weight:600!important}
+html:root body :is(.p211chip:not([aria-pressed=true]),.p211f span,.p211con span,.p211cierre b,.k-correo5 .k-limit5){font-weight:400!important}
+html:root:root:root:root body :is(.v10dq h3,.fhead h3,.pet-t h3,h3.pet-h,.k-sup-dec h3){font-weight:600!important}
+html:root body :is(.grow b,.aghead,.vspread b,.em.lv,em.lv,.p211cierre b,.p211seg button:not(.on)){font-weight:400!important}
+html:root body .k-correo5 .k-content5 small{font-size:14px!important;line-height:20px!important}
+@media(max-width:760px){html:root body .k-correo5 .k-content5 small{font-size:15px!important;line-height:21px!important}}
