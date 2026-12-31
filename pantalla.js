@@ -1,4 +1,4 @@
-/* Smart Panel de la oficina 1.5.0 (30/12/2026). Lee cada 5 minutos solo totales, con una clave propia de esta pantalla que Dirección autoriza y puede retirar.
+/* Smart Panel de la oficina 1.6.0 (31/12/2026). Lee cada 5 minutos solo totales, con una clave propia de esta pantalla que Dirección autoriza y puede retirar.
    No usa la sesión de Despacho, ni n8n, ni IA. Dentro de panel-ajustes.html (?vista=1) no lee nada: recibe los datos de esa página. */
 (function () {
   'use strict';
@@ -13,7 +13,7 @@
   var UN = [['gf', 'Green fees'], ['es', 'Escuela'], ['fi', 'Fitting'], ['se', 'Servicios'], ['ti', 'Tienda'], ['go', 'Gourmet'], ['ot', 'Otros']];
   var FAM = { 'GREEN FEES': 'Green fees', SERVICIOS: 'Servicios', 'TIENDA NUEVA': 'la Tienda', GOURMET: 'Gourmet', ESCUELA: 'la Escuela' };
   // Orden de paso. La pantalla 7 sale de la rotación cuando ninguno de sus datos tiene menos de ocho días.
-  var SEC = [['Hoy', [6, 2]], ['Ventas', [1, 3, 14, 12, 5, 15]], ['Campo', [4, 10, 7]], ['Clientes', [13, 16, 11]]];
+  var SEC = [['Hoy', [6, 2]], ['Ventas', [1, 3, 14, 17, 12, 5, 15]], ['Campo', [4, 10, 7]], ['Clientes', [13, 16, 11]]];
   function seccion() { return SEC.filter(function (e) { return e[1].indexOf(s) >= 0; })[0] || SEC[0]; }
   function orden() { var c = P && (P.fuentes || []).some(function (f) { return f.fecha && dif(P.hoy, f.fecha) < 8; }); return SEC.reduce(function (a, e) { return a.concat(e[1]); }, []).filter(function (k) { return k !== 7 || c; }); }
   function sig(n) { var o = orden(), i = o.indexOf(s); return o[(i + n + o.length) % o.length]; }
@@ -197,6 +197,15 @@
     $('m16').textContent = $('m13').textContent; $('a16').textContent = $('a13').textContent;
     $('res').innerHTML = RV.map(function (e) { return '<tr><td>' + e[0] + '</td>' + [jm, ja].map(function (z) { var v = xp(z, e[1]); return '<td class="' + (v === null ? 'ni' : '') + '">' + (v === null ? 'NO INFO' : nf(v) + '<small>' + xs(z, e[1]) + '</small>') + '</td>'; }).join('') + '</tr>'; }).join('');
 
+    // 17. Green fees por tipo: jugadores según la tarifa de su reserva. Es la tarifa, no lo cobrado: un alumno puede jugar con tarifa de federado a 0 €.
+    var tp = P.tipos || {}, tm = tp.mes, tA = tp.ant, TI = [['f18', 'Federados, 18 hoyos'], ['f9', 'Federados, 9 hoyos'], ['inv', 'Invitaciones'], ['tor', 'Torneos'], ['ext', 'Extranjeros y turoperadores'], ['jov', 'Jóvenes, tarifa reducida'], ['fed', 'Federación'], ['otr', 'Otros']];
+    var ts = function (z) { return z ? TI.reduce(function (x, e) { return x + (+z.g[e[0]] || 0); }, 0) : 0; }, nT = ts(tm), nA = ts(tA), p1 = function (v, n) { var q = v / n * 100; return q > 0 && q < 9.95 ? q.toFixed(1).replace('.', ',') + '\u00a0%' : pc(q); };
+    $('h17').textContent = !nT ? 'Green fees por tipo' : 'El ' + pc((+tm.g.f18 + +tm.g.f9) / nT * 100) + ' juega con tarifa de federado';
+    $('u17').textContent = 'Jugadores ' + (tm ? 'de ' + MES[+tm.f.slice(5) - 1] + ' ' : '') + 'según la tarifa de su reserva' + (nT ? '. En total, ' + nf(nT) : '');
+    $('m17').textContent = tm ? mayus(MES[+tm.f.slice(5) - 1]) : 'Este mes'; $('a17').textContent = tA ? mayus(MES[+tA.f.slice(5) - 1]) : 'Mes anterior';
+    $('tip').innerHTML = TI.map(function (e) { var v = nT ? +tm.g[e[0]] || 0 : null, w = nA ? +tA.g[e[0]] || 0 : null;
+      return '<tr><td>' + e[1] + '</td><td class="' + (v === null ? 'ni' : '') + '">' + (v === null ? 'NO INFO' : nf(v) + '<small>' + p1(v, nT) + '</small>') + '</td><td>' + (v === null ? '' : '<div class="bar"><i style="width:' + v / nT * 100 + '%"></i></div>') + '</td><td class="' + (w === null ? 'ni' : '') + '">' + (w === null ? 'NO INFO' : p1(w, nA)) + '</td></tr>'; }).join('');
+
     // 10. Próximos torneos
     $('evs').innerHTML = (P.eventos || []).slice(0, 6).map(function (e) { var d = dia(e.f), g = e.h && e.h !== e.f ? dia(e.h) : null, q = dif(e.f, h), m = function (z) { return MES[z.getUTCMonth()].slice(0, 3); };
       return '<tr><td>' + d.getUTCDate() + (g ? (g.getUTCMonth() === d.getUTCMonth() ? '' : ' ' + m(d)) + ' al ' + g.getUTCDate() + ' ' + m(g) : ' ' + m(d)) + '</td><td>' + esc(nombre(e.n)) + '</td><td>' + (q <= 0 ? 'En juego' : q === 1 ? 'Mañana' : 'Faltan ' + q + ' días') + '</td></tr>'; }).join('') || '<tr><td colspan="3">No hay torneos en el calendario</td></tr>';
@@ -239,7 +248,7 @@
   }
   function ve(i) {
     s = i; var o = orden(); if (o.indexOf(s) < 0 && !vista) s = o[0];
-    for (var k = 1; k < 17; k++) $('s' + k).classList.toggle('on', enlazando ? k === 9 : noche() && !vista ? k === 8 : k === s);
+    for (var k = 1; k < 18; k++) $('s' + k).classList.toggle('on', enlazando ? k === 9 : noche() && !vista ? k === 8 : k === s);
     var z = seccion();
     $('sec').innerHTML = SEC.map(function (e) { return '<span' + (e === z ? ' class="on"' : '') + '>' + e[0] + '</span>'; }).join('');
     $('dots').innerHTML = o.filter(function (k) { return z[1].indexOf(k) >= 0; }).map(function (k) { return '<i' + (k === s ? ' class="on"' : '') + '></i>'; }).join('');
