@@ -426,35 +426,104 @@
       : { icon: 'euro', label: 'Ventas', title: d ? ND : 'Sin actualizar', note: 'Ventas de hoy de GolfManager', a: 'p:sales', attention: true };
     return { field, tournaments, staff, mail, audit, sales };
   }
-  function bloqueArea(k, x) {
-    return btn(x.a, '<span class="top5">' + icon(x.icon, 17) + '<span>' + esc(x.label) + '</span>' + (x.tag ? '<em class="tag5">' + esc(x.tag) + '</em>' : '') + icon('right', 15, 'go5') + '</span><strong>' + esc(x.title) + '</strong><small>' + esc(x.note) + '</small>', 'area5' + (x.attention ? ' needs5' : '') + ' unit5-' + k);
-  }
   // Acciones del asistente por estado (en curso, para confirmar…): las mismas pastillas del Inicio anterior (#hAcc de app.js).
   function accAsistente() {
     const h = $('#hAcc'); if (!h || h.hidden) return '';
     const b = [...h.querySelectorAll('[data-v9g]')]; if (!b.length) return '';
     return '<div class="v13acc"><span>Asistente</span>' + b.map((x) => '<button type="button" data-v6a="acc:' + esc(x.dataset.v9g) + '">' + esc(x.textContent.trim()) + '</button>').join('') + '</div>';
   }
-  // P246 fase 6 · el parte del correo en Inicio: qué te piden, desde cuándo y lo que se le ha pasado al equipo.
-  function tarjetaCorreo() {
-    const L = D.miCorreo ? D.miCorreo() : null; if (!L) return '';
-    const pasado = S.revision.pendientes_equipo.filter((p) => p.bandeja !== 'Sergio' && typeof p.dias === 'number' && p.dias >= 3).length;
-    const fila = (x) => { const p = x.p, u = p.enlace ? D.urlOk(p.enlace) : ''; return '<a class="decision5 correo5"' + (u ? ' href="' + esc(u) + '" target="_blank" rel="noopener"' : ' href="#" data-v6a="go:mail"') + '><span class="mark5">' + icon('mail', 19) + '</span><span class="content5"><strong>' + esc(x.frase || p.asunto || 'Sin asunto') + '</strong><small>' + esc([x.frase ? p.asunto : p.area, x.prot ? 'datos protegidos' : ''].filter(Boolean).join(' · ')) + '</small></span><span class="limit5">' + esc(cap(x.hace)) + (x.fecha ? '<em>Fecha: ' + esc(x.fecha.txt) + '</em>' : '') + '</span>' + icon('right', 15, 'go5') + '</a>'; };
-    return '<section class="card focus5 correoHoy5"><div class="line heading5"><h2>Esperan tu respuesta</h2>' + navLink('mailmio', L.length > 3 ? 'Ver los ' + L.length : 'Ver correo') + '</div><div class="rows5">' +
-      (L.slice(0, 3).map(fila).join('') || '<div class="nothing5">' + icon('check', 24) + '<strong>Nadie espera respuesta tuya</strong></div>') + '</div>' +
-      (pasado ? btn('mailteam', '<span>Al equipo se le ' + (pasado === 1 ? 'ha pasado 1 correo' : 'han pasado ' + pasado + ' correos') + ' de más de 48 horas</span>' + icon('right', 15, 'go5'), 'pasado5') : '') + '</section>';
+  // P261 (01/01/2027 · Sr. Vela): Inicio más corto. «Decide hoy» (tres como máximo) y un solo bloque del centro: cifras de hoy con lo que es
+  // normal y, debajo, una línea por cada cosa que mirar. Sustituye a «El centro de un vistazo», «Esperan tu respuesta» y «Tus prioridades».
+  function filaCorreo5(x) {
+    const p = x.p, u = p.enlace ? D.urlOk(p.enlace) : '';
+    return '<a class="decision5 correo5"' + (u ? ' href="' + esc(u) + '" target="_blank" rel="noopener"' : ' href="#" data-v6a="go:mail"') + '><span class="mark5">' + icon('mail', 19) + '</span><span class="content5"><strong>' + esc(x.frase || p.asunto || 'Sin asunto') + '</strong><small>' + esc(['Espera tu respuesta', x.frase ? p.asunto : p.area, x.prot ? 'datos protegidos' : ''].filter(Boolean).join(' · ')) + '</small></span><span class="limit5">' + esc(cap(x.hace)) + (x.fecha ? '<em>Fecha: ' + esc(x.fecha.txt) + '</em>' : '') + '</span>' + icon('right', 15, 'go5') + '</a>';
+  }
+  // Orden: vencido, vence hoy, correo con dos días o más (o con fecha de hoy o mañana) y el resto de prioridades. Un mismo hilo sale una vez.
+  // Si hay correo que corre prisa, uno de los tres sitios es siempre suyo: lo vencido no puede taparlo.
+  function decisiones5() {
+    const PT = prioridades(), M = (D.miCorreo && D.miCorreo()) || null, n = (it) => D.daysUntil(it.fecha_limite), vistos = new Set(), L = [];
+    const mete = (tipo, x, hilo) => { if (hilo && vistos.has(hilo)) return; if (hilo) vistos.add(hilo); L.push({ tipo, x }); };
+    const prisa = (it) => n(it) !== null && n(it) <= 0;
+    PT.filter(prisa).forEach((it) => mete('asunto', it, it.hilo_id));
+    (M || []).filter((x) => (typeof x.p.dias === 'number' && x.p.dias >= 2) || (x.fecha && x.fecha.n <= 1)).forEach((x) => mete('correo', x, x.p.thread_id));
+    PT.filter((it) => !prisa(it)).forEach((it) => mete('asunto', it, it.hilo_id));
+    const T = L.slice(0, 3), c = L.find((y) => y.tipo === 'correo');
+    if (c && !T.includes(c)) T[2] = c;
+    return { T, mas: L.length - T.length, asuntos: PT.length, correos: M ? M.length : null };
+  }
+  function decideHoy() {
+    const d = decisiones5();
+    return '<section class="card focus5 decide5"><div class="line heading5"><h2>Decide hoy</h2><div class="enl5">' + navLink('go:tasks', 'Asuntos · ' + d.asuntos) + navLink('mailmio', 'Correo · ' + (d.correos === null ? '—' : d.correos)) + '</div></div><div class="rows5">' +
+      (d.T.map((y) => y.tipo === 'correo' ? filaCorreo5(y.x) : lineaAsunto(y.x)).join('') || '<div class="nothing5">' + icon(caido() ? 'info' : 'check', 24) + '<strong>' + (caido() ? 'Asuntos no disponibles · sin conexión' : S.loaded ? 'Hoy no tienes nada que decidir' : 'Cargando…') + '</strong>' + navLink('newtask', 'Crear asunto') + '</div>') + '</div>' +
+      (d.mas > 0 ? '<p class="mas5">Y ' + d.mas + ' más en Asuntos y Correo.</p>' : '') + '</section>';
+  }
+  // Lo normal: reservas que había, a esta misma hora, en los ocho últimos días iguales de la semana (reservas_historico, solo Dirección).
+  // Del segundo valor más bajo al segundo más alto. Con menos de cinco días con dato no se enseña rango.
+  const NORMAL5 = { clave: '', r: {}, cargando: false, at: 0 };
+  async function leerNormal() {
+    const d = vivo(); if (!d || !d.generado || !D.sb || NORMAL5.cargando) return;
+    const clave = d.fecha + '|' + d.generado; if (NORMAL5.clave === clave || Date.now() - NORMAL5.at < 60000) return;
+    NORMAL5.cargando = true; NORMAL5.at = Date.now();
+    try {
+      const dias = Array.from({ length: 8 }, (_, i) => addYmd(d.fecha, -7 * (i + 1))), g = Date.parse(d.generado), r = {};
+      await Promise.all(['Golf', 'Escuela', 'Fitting'].map(async (u) => {
+        const { data, error } = await D.sb.from('reservas_historico').select('generado,fecha,reservas').eq('unidad', u).in('fecha', dias).limit(1000);
+        if (error) throw error;
+        const V5 = dias.map((f, i) => {
+          const ref = g - (i + 1) * 7 * 864e5; let mejor = null;
+          (data || []).forEach((x) => { const dif = Math.abs(Date.parse(x.generado) - ref); if (x.fecha === f && typeof x.reservas === 'number' && dif <= 70 * 6e4 && (!mejor || dif < mejor.dif)) mejor = { dif, v: x.reservas }; });
+          return mejor ? mejor.v : null;
+        }).filter((v) => v !== null).sort((a, b) => a - b);
+        if (V5.length >= 5) r[u] = { de: V5[1], a: V5[V5.length - 2], n: V5.length };
+      }));
+      NORMAL5.r = r; NORMAL5.clave = clave;
+    } catch (e) { NORMAL5.r = {}; NORMAL5.clave = ''; }
+    NORMAL5.cargando = false; if (V.page === 'home') render(true);
+  }
+  function normal5(u, v) {
+    const d = vivo(), r = d && NORMAL5.clave === d.fecha + '|' + d.generado ? NORMAL5.r[u] : null; if (!r || v === null) return ['', ''];
+    const z = r.de === r.a ? digits(r.de) : digits(r.de) + ' a ' + digits(r.a);
+    return v < r.de ? ['baja5', 'Por debajo de lo normal, ' + z] : v > r.a ? ['alta5', 'Por encima de lo normal, ' + z] : ['', 'Lo normal: ' + z];
+  }
+  const DIAS5 = () => { const w = new Date(hoyYmd() + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'long' }); return /s$/.test(w) ? w : w + 's'; };
+  function centro5() {
+    const d = vivo(), u = d && d.unidades, vh = ventasHoy(), va = vh ? null : ventasAyer(), cw = cierreAyer(), stale = D.gmStale ? D.gmStale() : '';
+    const res = (k) => unidad(u && u.hoy, k, 'reservas'), quedan = (k, t) => { const n = res(k); return n === null ? '' : digits(Math.max(0, n - (unidad(u && u.hoy_hechas, k, 'reservas') || 0))) + ' ' + t; };
+    const alta = (k, ic, t, pend) => { const v = res(k), z = normal5(k, v); return btn('p:field', '<span class="tit5">' + icon(ic, 18) + t + '</span><b>' + (v === null ? '—' : digits(v)) + '</b><small class="' + z[0] + '">' + esc(v === null ? (d ? 'Sin reservas en la lectura' : 'Sin actualizar') : z[1] || quedan(k, pend)) + '</small>' + (v !== null && z[1] ? '<small>' + esc(quedan(k, pend)) + '</small>' : ''), 'cif5'); };
+    const ua = cw ? cw.unidades.alquileres : u && u.alquileres, alq = ua && ua.version === 'P111' && ua.hoy ? ua.hoy : null;
+    const baja = (k, t) => btn('p:field', '<span class="tit5">' + t + '</span><b>' + (alq && typeof alq[k] === 'number' ? digits(alq[k]) : '—') + '</b><small>' + (alq && typeof alq[k] === 'number' ? (cw ? 'Cobrados ayer' : 'Cobrados hoy') : 'Sin dato') + '</small>', 'cif5 cif5b');
+    const v = vh || va;
+    const ventas = btn('p:sales', '<span class="tit5">' + icon('euro', 18) + (va ? 'Ventas de ayer' : 'Ventas') + '</span><b>' + (v ? esc(euro0(v.total)) : '—') + '</b><small>' + (v ? 'Con IVA, hasta las ' + esc(va ? cierreHora() : vivoHora()) : 'Sin actualizar') + '</small>' + (v && v.completo === false ? '<small class="baja5">Lectura incompleta</small>' : ''), 'cif5');
+    const sub = d ? (d.deAyer ? 'Reservas de hoy según la lectura de ayer a las ' : 'Hoy, con la lectura de las ') + vivoHora() + '.' : 'GolfManager no tiene lectura de hoy.';
+    return '<section class="card centro5"><div class="cab5"><h2>Cómo va el centro</h2><p>' + esc(sub + (stale ? ' ' + cap(stale) + '.' : '') + ' Toca una cifra para ver el detalle.') + '</p></div><div class="cifs5">' +
+      alta('Golf', 'golf', 'Reservas', 'por salir') + ventas + alta('Escuela', 'team', 'Clases', 'por dar') + alta('Fitting', 'speed', 'Fitting', 'por hacer') + '</div><div class="cifs5 cifs5b">' + baja('buggies', 'Buggies') + baja('carros_electricos', 'Carros eléctricos') + baja('carros_manuales', 'Carros manuales') + '</div>' + mirar5() + '</section>';
+  }
+  // Una línea por cada cosa que mirar. Un dato que no ha llegado también sale: el silencio no puede parecer «todo bien».
+  function mirar5() {
+    const R = estadoInicio(), c = correo(), F = [];
+    portada().forEach((k) => {
+      const x = R[k]; if (!x) return;
+      if (k === 'mail') {
+        if (!c.ok) { F.push([x.a, 'mail', 'Correo: ' + x.title.toLowerCase(), x.note]); return; }
+        const pasado = S.revision.pendientes_equipo.filter((p) => p.bandeja !== 'Sergio' && typeof p.dias === 'number' && p.dias >= 3).length;
+        if (pasado) F.push(['mailteam', 'mail', cantidad(pasado, 'correo del equipo de más de 48 horas', 'correos del equipo de más de 48 horas'), 'Sin contestar']);
+        if (c.borr) F.push(['go:mail', 'mail', cantidad(c.borr, 'borrador sin enviar', 'borradores sin enviar'), 'Un borrador no cuenta como respuesta']);
+        return;
+      }
+      if (k === 'sales') { if (x.attention && vivo()) F.push([x.a, 'euro', 'Ventas de hoy no disponibles', x.note]); return; }
+      if (k === 'tournaments') { if (x.tag || x.attention) F.push([x.a, x.icon, x.tag ? 'Torneo hoy: ' + x.title : x.title === 'No disponible' ? 'Torneos no disponibles' : x.title, x.note]); return; }
+      if (k === 'audit') { if (x.attention || x.title === 'No disponible') F.push([x.a, x.icon, x.title === 'No disponible' ? 'Auditoría no disponible' : x.title === 'Todos con anotación' || x.title === 'Sin casos abiertos' ? 'Auditoría no evaluada' : x.title.replace(/ por revisar/, ' de auditoría por revisar'), x.note]); return; }
+      if (k === 'field') { if (x.attention) F.push([x.a, x.icon, 'Reservas sin actualizar', x.note]); return; }
+      if (x.attention) F.push([x.a, x.icon, x.title, x.note]);
+    });
+    return '<div class="mirar5"><div class="mirc5"><h3>Para mirar</h3>' + btn('layout5', icon('tune5', 16) + 'Personalizar', 'textbtn edit5') + '</div>' + (F.map((x) => btn(x[0], icon(x[1], 19) + '<span class="mirt5"><strong>' + esc(x[2]) + '</strong><small>' + esc(x[3]) + '</small></span>' + icon('right', 15, 'go5'), 'mirf5')).join('') || '<p class="nada5">' + (caido() ? 'Sin conexión: no se puede comprobar.' : S.loaded ? 'Nada más que mirar ahora.' : 'Cargando…') + '</p>') + '</div>';
   }
   function pageHome() {
-    const enCorreo = new Set(((D.miCorreo && D.miCorreo()) || []).map((x) => x.p.thread_id).filter(Boolean)), PT = prioridades(), P5 = PT.filter((it) => !it.hilo_id || !enCorreo.has(it.hilo_id)), C5 = citas(), res = estadoInicio(), vis = portada();
-    const primera = C5[0]; const agLink = 'go:agenda';
-    return '<div class="arView desk5">' + hero(false) + accAsistente() +
-      '<section class="card status5"><div class="line heading5"><h2>El centro de un vistazo</h2>' + btn('layout5', icon('tune5', 16) + 'Personalizar', 'textbtn edit5') + '</div>' +
-      '<div class="areas5 size5-' + vis.length + '">' + vis.map((k) => bloqueArea(k, res[k])).join('') + '</div></section>' +
-      tarjetaCorreo() + '<div class="topRow5"><section class="card focus5"><div class="line heading5"><h2>Tus prioridades</h2>' + navLink('go:tasks', PT.length > 3 ? 'Ver los ' + PT.length : 'Ver asuntos') + '</div>' +
-      '<div class="rows5">' + (P5.slice(0, 3).map(lineaAsunto).join('') || '<div class="nothing5">' + icon(caido() ? 'info' : 'check', 24) + '<strong>' + (caido() ? 'Asuntos no disponibles · sin conexión' : S.loaded ? 'Sin asuntos pendientes' : 'Cargando…') + '</strong>' + navLink('newtask', 'Crear asunto') + '</div>') + '</div></section>' +
-      '<section class="card timing5"><div class="line heading5"><h2>Próximas citas</h2>' + navLink(agLink, 'Ver agenda') + '</div>' +
+    const C5 = citas(); leerNormal();
+    return '<div class="arView desk5 corto5">' + hero(false) + accAsistente() + '<div class="topRow5">' + decideHoy() +
+      '<section class="card timing5"><div class="line heading5"><h2>Próximas citas</h2>' + navLink('go:agenda', 'Ver agenda') + '</div>' +
       '<div class="rows5 next5">' + (C5.slice(0, 3).map(lineaCita).join('') || '<div class="nothing5">' + icon('agenda', 22) + '<strong>' + (caido() ? 'Agenda no disponible · sin conexión' : S.loaded ? 'Sin próximas citas' : 'Cargando…') + '</strong>' + navLink('go:agenda', 'Ver agenda') + '</div>') + '</div></section></div>' +
-      '<div class="end5">' + btn('sources', icon('info', 15) + '<span>Datos de ' + esc(new Date().toLocaleDateString('es-ES', { timeZone: TZ, day: 'numeric', month: 'short' })) + ' · <b>Fuentes y horas</b></span>', 'row sm') + btn('cambios', icon('alert', 15) + ' Desde ayer', 'row sm') + btn('daily', icon('agenda', 15) + ' Resumen de la jornada', 'row sm') + '</div>' + (primera ? '' : '') + '</div>';
+      centro5() + '<div class="end5">' + btn('sources', icon('info', 15) + '<span>Datos de ' + esc(new Date().toLocaleDateString('es-ES', { timeZone: TZ, day: 'numeric', month: 'short' })) + ' · <b>Fuentes y horas</b></span>', 'row sm') + btn('cambios', icon('alert', 15) + ' Desde ayer', 'row sm') + btn('daily', icon('agenda', 15) + ' Resumen de la jornada', 'row sm') + '</div>' + '</div>';
   }
   function ajustesInicio(accion) {
     const res = estadoInicio();
@@ -466,7 +535,7 @@
       return '<div class="layoutRow5">' + icon(x.icon, 18) + '<b>' + esc(x.label) + '</b>' + mover(true, i === 0) + mover(false, i === orden.length - 1) + '<button type="button" class="switch5" role="switch" aria-label="Mostrar ' + esc(x.label) + '" aria-checked="' + on + '" data-v6a="show5:' + k + '"><i></i></button></div>';
     }).join('');
     const y = accion ? (layer.querySelector('.k-sheet') || {}).scrollTop || 0 : 0;
-    panel('Personalizar Inicio', '<div><h2>El centro de un vistazo</h2><p class="sm explain5">Elige los apartados que quieres ver y ordénalos con las flechas. La cabecera, tus prioridades y la agenda se mantienen visibles.</p></div><div class="prefs5">' + lista + '</div><div class="note5">La preferencia se guarda en este dispositivo.</div>' + primary('save5', 'Aplicar cambios') + secondary('restore5', 'Recuperar el orden inicial'));
+    panel('Personalizar Inicio', '<div><h2>Para mirar</h2><p class="sm explain5">Elige de qué quieres avisos en Inicio y en qué orden. Cada uno sale solo cuando hay algo que mirar. «Decide hoy», las cifras y la agenda se mantienen visibles.</p></div><div class="prefs5">' + lista + '</div><div class="note5">La preferencia se guarda en este dispositivo.</div>' + primary('save5', 'Aplicar cambios') + secondary('restore5', 'Recuperar el orden inicial'));
     if (accion) { const sh = layer.querySelector('.k-sheet'); if (sh) sh.scrollTop = y; const b = layer.querySelector('[data-v6a="' + accion + '"]'); if (b && !b.disabled) b.focus({ preventScroll: true }); }
   }
   function cambiarInicio(a, b, c, action) {
@@ -600,7 +669,7 @@
       sec7(cw ? 'Alquileres de ayer' : 'Alquileres de hoy', alq ? tiles7(A.map(([k, t]) => typeof alq.hoy[k] === 'number' ? [t, digits(alq.hoy[k]), 'unidades'] : null)) + '<small>Unidades vendidas en el TPV, no reservas.' + (typeof alq.importe === 'number' ? ' Importe: ' + esc(money(alq.importe)) + ', incluido en las ventas.' : '') + '</small>' : note7('Alquileres sin dato en esta lectura.', 'warn')) +
       sec7('Mañana', kv7([['Reservas de golf', mT === null ? ND : digits(mT)], ['Clases', mC === null ? ND : digits(mC)]])) +
       sec7('Estado del campo', parte) +
-      fold7('Cómo se calcula', '<p>Reservas activas de GolfManager: sin anuladas, sin extras, sin alquileres y sin borradores caducados. «Con la hora ya pasada» cuenta las reservas cuya hora de inicio ya ha llegado en la lectura: <b>no es control de asistencia</b> (check-in) ni confirma que el jugador haya salido.</p>' +
+      fold7('Cómo se calcula', '<p>«Lo normal» en Inicio: reservas que había a esta misma hora en los últimos ' + esc(DIAS5()) + ' (hasta ocho), sin contar el valor más alto ni el más bajo. Hacen falta al menos cinco días con dato.</p><p>Reservas activas de GolfManager: sin anuladas, sin extras, sin alquileres y sin borradores caducados. «Con la hora ya pasada» cuenta las reservas cuya hora de inicio ya ha llegado en la lectura: <b>no es control de asistencia</b> (check-in) ni confirma que el jugador haya salido.</p>' +
         kv7([['Fuente', 'GolfManager → flujo D4 (cada hora)'], ['Lectura', (d.deAyer ? 'ayer' : 'hoy') + ' a las ' + hv], ['Versión', String(u.version || '—')], ['Franjas horarias y ocupación', 'Sin dato: la lectura no trae franjas ni capacidad, así que no se calcula ocupación']])) + nav);
   }
 

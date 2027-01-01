@@ -1,4 +1,5 @@
-/* Cancha, buggies y Aurora en el Inicio de Despacho · despacho-fuentes 1.1.2 (25/12/2026).
+/* Driving Range, buggies y Aurora en el Inicio de Despacho · despacho-fuentes 1.2.0 (01/01/2027).
+   1.2.0 (P261, Sr. Vela): plegada en una línea, debajo de «Cómo va el centro»; se abre al tocarla. «Driving Range» en vez de «Cancha».
    1.1.2 (Sr. Vela): la tarjeta va debajo de «Tus prioridades» y «Próximas citas», no encima.
    1.1.1: el Inicio de V13 pinta sus clases con el prefijo k- (función K de v13.js); la 1.1.0 buscaba «.desk5 > .status5» y no encontraba dónde ponerse.
    Añade al Inicio una tarjeta con tres bloques: cancha (Toptracer), buggies (Pace) y Aurora (GolfPilot).
@@ -8,9 +9,9 @@
 (function () {
   'use strict';
   if (window.DPFUENTES) return;
-  var VERSION = '1.1.2', TABLA = 'panel_fuentes', DIAS_VIEJO = 10, TZ = 'Europe/Madrid';
+  var VERSION = '1.2.0', TABLA = 'panel_fuentes', DIAS_VIEJO = 10, TZ = 'Europe/Madrid';
   var ESTADOS = { real: 'Datos reales', pruebas: 'En pruebas', nd: 'No disponible' };
-  var datos = null, fallo = false, pedido = false, pendiente = false, ocupado = false;
+  var datos = null, fallo = false, pedido = false, pendiente = false, ocupado = false, abierta = false;
   var app = document.getElementById('appView');
   window.DPFUENTES = { VERSION: VERSION };
 
@@ -30,26 +31,27 @@
     }).join('');
     var u = urlSegura(b.url);
     return '<article class="fz-b fz-' + est + (viejo ? ' fz-viejo' : '') + '">' +
-      '<header><div><h3>' + esc(b.nombre) + '</h3><small>' + esc(b.fuente) + '</small></div><span class="fz-pill">' + ESTADOS[est] + '</span></header>' +
+      '<header><div><h3>' + esc(String(b.nombre || '').replace(/^Cancha\b/, 'Driving Range')) + '</h3><small>' + esc(b.fuente) + '</small></div><span class="fz-pill">' + ESTADOS[est] + '</span></header>' +
       '<p class="fz-fecha">' + (viejo ? 'Dato de hace ' + n + ' días · ' : '') + 'Último dato: ' + esc(fechaCorta(b.fecha)) + (b.periodo ? ' · ' + esc(b.periodo) : '') + (b.carga ? ' · ' + esc(b.carga) : '') + '</p>' +
       '<div class="fz-cifras">' + cifras + '</div>' +
       (b.nota ? '<p class="fz-nota">' + esc(b.nota) + '</p>' : '') +
       (u ? '<a class="fz-ir" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">Abrir ' + esc(b.fuente) + ' ↗</a>' : '') + '</article>';
   }
   function cuerpo() {
-    if (fallo) return '<p class="fz-vacio">NO DISPONIBLE · no se han podido leer los datos de cancha, buggies y Aurora.</p>';
+    if (fallo) return '<p class="fz-vacio">NO DISPONIBLE · no se han podido leer los datos del Driving Range, buggies y Aurora.</p>';
     if (!datos) return '<p class="fz-vacio">Cargando…</p>';
     return '<div class="fz-grid">' + (datos.bloques || []).map(bloque).join('') + '</div>';
   }
   function pinta() {
     pendiente = false;
-    var ref = document.querySelector('.k-desk5 > .k-topRow5') || document.querySelector('.k-desk5 > section.k-status5');
+    var ref = document.querySelector('.k-desk5 > section.k-centro5');
     if (!ref || !dentro()) return;
     var s = document.getElementById('fuentes5');
-    var html = '<div class="k-line k-heading5"><h2>Cancha, buggies y Aurora</h2><span class="fz-carga">Carga manual</span></div>' + cuerpo();
+    var html = '<button type="button" class="fz-abre" aria-expanded="' + abierta + '"><b>Driving Range, buggies y Aurora</b><span class="fz-carga">Carga manual</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>' + (abierta ? cuerpo() : '');
     if (s && s.previousElementSibling === ref) { if (s.dataset.h !== String(html.length) + (datos ? 'd' : fallo ? 'f' : 'c')) { s.innerHTML = html; s.dataset.h = String(html.length) + (datos ? 'd' : fallo ? 'f' : 'c'); } return; }
     if (s) s.remove();
-    s = document.createElement('section'); s.id = 'fuentes5'; s.className = 'k-card fuentes5'; s.setAttribute('aria-label', 'Cancha, buggies y Aurora');
+    s = document.createElement('section'); s.id = 'fuentes5'; s.className = 'k-card fuentes5'; s.setAttribute('aria-label', 'Driving Range, buggies y Aurora');
+    s.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.fz-abre')) { abierta = !abierta; pinta(); var b = document.querySelector('#fuentes5 .fz-abre'); if (b) b.focus({ preventScroll: true }); } });
     s.innerHTML = html; s.dataset.h = String(html.length) + (datos ? 'd' : fallo ? 'f' : 'c');
     ref.after(s);
     if (!pedido) lee();

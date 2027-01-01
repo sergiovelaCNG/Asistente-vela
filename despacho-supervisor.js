@@ -1,4 +1,5 @@
-/* Supervisor de IA dentro de Despacho · despacho-supervisor 1.0.0
+/* Supervisor de IA dentro de Despacho · despacho-supervisor 1.1.0
+   1.1.0 (P261, 01/01/2027, Sr. Vela): arriba, lo que falla y lo que espera tu decisión; el resto se abre al tocarlo. No cambia ningún dato ni acción.
    Estado del sistema, decisiones, órdenes, hallazgos y arreglos. Lee de Supabase con una sola función (sup_leer): al abrir y cada dos minutos
    mientras la pantalla está a la vista. No llama a n8n ni a ningún modelo de IA. Lo que no se ha comprobado sale como «Sin evaluar», nunca como bien. */
 (function () {
@@ -8,7 +9,7 @@
   const E = { bien: ['Bien', 'check'], atencion: ['Atención', 'alert'], falla: ['Falla', 'close'], no_evaluado: ['Sin evaluar', 'eye'] };
   const ORD = ['falla', 'atencion', 'no_evaluado', 'bien'], GR = { informes: 'Informes', club: 'El club', sistema: 'El sistema' };
   const EST = { abierto: ['Abierto', 'red'], en_arreglo: ['En arreglo', 'blue'], espera_decision: ['Espera tu decisión', 'amber'], por_verificar: ['Falta verlo en real', 'violet'], cerrado: ['Cerrado', 'gray'] };
-  const T = { d: null, error: '', at: 0, filtro: 'todo', texto: '', nota: '', ocupado: false, sin: true };
+  const T = { d: null, error: '', at: 0, filtro: 'todo', texto: '', nota: '', ocupado: false, sin: true, ab: {} };
 
   // ---------- fechas: siempre respecto a la hora del servidor ----------
   let desfase = 0;
@@ -54,46 +55,60 @@
     return '<section class="sup-hero' + (tarde ? ' sup-tarde' : '') + '"><div class="sup-lead"><span class="sup-live"><i></i>' + (p ? 'Última pasada ' + esc(cuando(p.at)) : 'Aún sin ninguna pasada') + '</span><h2>' + esc(tit) + '</h2><p>' + esc(sub.charAt(0).toUpperCase() + sub.slice(1)) + '</p>' +
       (p && !tarde ? '<span class="sup-next">' + icon('clock', 16) + 'Próxima, ' + esc(cuando(p.proxima_at)) + '</span>' : '') + '</div>' + (P.length ? anillo(P) : '') + '</section>';
   }
+  // Línea que abre y cierra un bloque. Lo abierto se recuerda mientras no se recargue la página.
+  const abre = (k, ic, t, sub) => '<button type="button" id="supab-' + k + '" class="sup-abre" data-v6a="supabre:' + k + '" aria-expanded="' + !!T.ab[k] + '">' + (ic ? icon(ic, 20) : '') + '<span class="copy"><b>' + esc(t) + '</b><small>' + esc(sub) + '</small></span>' + icon('down', 16) + '</button>';
+  const pliega = (k, ic, t, sub, cuerpo) => '<div class="sup-pl">' + abre(k, ic, t, sub) + (T.ab[k] ? '<div class="sup-plc ' + ({ ord: 'sup-chat', est: 'sup-estado', jor: 'sup-diac', hal: 'sup-hall', arr: 'sup-arr' }[k] || '') + '">' + cuerpo() + '</div>' : '') + '</div>';
+  const filaPieza = (p) => btn('suppieza:' + p.id, punto(p.estado) + '<span class="copy"><b>' + esc(p.nombre) + '</b><small>' + esc(p.resumen || p.leido || '') + '</small></span><span class="sup-vh">' + E[p.estado][0] + '</span>' + icon('right', 15, 'trail'), 'sup-pz');
+  function loQueFalla(P) {
+    const f = P.filter((p) => p.estado === 'falla'), a = P.filter((p) => p.estado === 'atencion'), s = P.filter((p) => p.estado === 'no_evaluado'), resto = a.concat(s);
+    const tit = f.length ? 'Lo que falla' : retraso() ? 'Sin comprobar' : a.length ? 'Nada falla' : s.length ? 'Nada falla de lo comprobado' : 'Todo bien';
+    return '<section class="card sup-hay"><div class="line sectionhead"><h2>' + tit + '</h2></div>' + (f.map(filaPieza).join('') || '<p class="sup-nada">' + (retraso() ? 'El supervisor no ha pasado a su hora: lo último que se sabe puede estar viejo.' : 'Ninguna pieza ha fallado en la última pasada.') + '</p>') +
+      (resto.length ? btn('supver', '<span class="copy"><b>' + [a.length ? num(a.length, 'pide atención', 'piden atención') : '', s.length ? num(s.length, 'sin evaluar', 'sin evaluar') : ''].filter(Boolean).join(' y ') + '</b><small>' + esc(resto.map((p) => p.nombre).join(', ')) + '</small></span>' + icon('right', 16), 'sup-abre') : '') + '</section>';
+  }
   function decision(x) {
     const hecha = x.estado !== 'pendiente';
     if (hecha) return '<article class="sup-dec sup-hecha"><h3>' + esc(x.pregunta) + '</h3><p class="sup-elegida">' + icon('check', 18) + '<span><b>' + esc((x.opciones[x.eleccion] || {}).t || '') + '</b><small>' + (x.estado === 'aplicada' ? 'Aplicada' + (x.resultado ? '. ' + esc(x.resultado) : '') : 'Decidido ' + esc(cuando(x.decidida_at)) + '. Se aplica en la próxima pasada.') + '</small></span>' + (x.estado === 'decidida' ? btn('supcambia:' + x.id, 'Cambiar', 'textbtn') : '') + '</p></article>';
+    const rec = x.opciones[x.recomendada];
+    if (!T.ab['d' + x.id]) return '<article class="sup-dec sup-cerrada">' + abre('d' + x.id, '', x.pregunta, rec ? 'Recomendado: ' + rec.t : 'Toca para ver las opciones') + '</article>';
     return '<article class="sup-dec"><h3>' + esc(x.pregunta) + '</h3>' + (x.contexto ? '<p>' + parr(x.contexto) + '</p>' : '') + '<div class="sup-ops">' + (x.vale_aqui ? x.opciones.map((o, i) => btn('supdec:' + x.id + ':' + i, '<b>' + esc(o.t) + (i === x.recomendada ? '<em>Recomendada</em>' : '') + '</b><small>' + esc(o.c) + '</small>', 'sup-op' + (i === x.recomendada ? ' sup-rec' : ''))).join('')
       : x.opciones.map((o, i) => '<div class="sup-op sup-lee"><b>' + esc(o.t) + (i === x.recomendada ? '<em>Recomendada</em>' : '') + '</b><small>' + esc(o.c) + '</small></div>').join('')) + '</div>' +
-      '<div class="sup-pie">' + (x.vale_aqui ? (x.porque ? '<span>' + esc(x.porque) + '</span>' : '<span></span>') : '<span>Esta se aprueba en su hilo.</span>') + enlace(x.hilo_url, x.vale_aqui ? 'Ver el hilo' : 'Decidir en el hilo', x.vale_aqui ? 'textbtn' : 'primary') + '</div></article>';
+      '<div class="sup-pie">' + (x.vale_aqui ? (x.porque ? '<span>' + esc(x.porque) + '</span>' : '<span></span>') : '<span>Esta se aprueba en su hilo.</span>') + enlace(x.hilo_url, x.vale_aqui ? 'Ver el hilo' : 'Decidir en el hilo', x.vale_aqui ? 'textbtn' : 'primary') + '</div>' + btn('supabre:d' + x.id, 'Plegar', 'textbtn sup-pleg') + '</article>';
   }
   function ordenes() {
     const M = T.d.mensajes.slice(-4), ej = ['Revisa el Informe Diario de hoy', '¿Qué has arreglado esta semana?', '¿Por qué falla esto?'], p = T.d.pasada;
-    return '<section class="card sup-chat"><div class="line sectionhead"><h2>Dale una orden</h2></div>' + (M.length ? '<div class="sup-msgs">' + M.map((m) => '<p class="sup-yo">' + parr((m.hallazgo ? m.hallazgo + ' · ' : '') + m.texto) + '</p>' + (m.respuesta ? '<p class="sup-el">' + parr(m.respuesta) + '</p>' : '<p class="sup-esp">' + icon('clock', 14) + 'Recibida. La atiende ' + (p && !retraso() ? cuando(p.proxima_at) : 'en la próxima pasada') + '.</p>')).join('') + '</div>' : '') +
+    return (M.length ? '<div class="sup-msgs">' + M.map((m) => '<p class="sup-yo">' + parr((m.hallazgo ? m.hallazgo + ' · ' : '') + m.texto) + '</p>' + (m.respuesta ? '<p class="sup-el">' + parr(m.respuesta) + '</p>' : '<p class="sup-esp">' + icon('clock', 14) + 'Recibida. La atiende ' + (p && !retraso() ? cuando(p.proxima_at) : 'en la próxima pasada') + '.</p>')).join('') + '</div>' : '') +
       '<textarea id="supTxt" rows="2" maxlength="1000" aria-label="Orden o pregunta para el supervisor" placeholder="Escribe una orden o una pregunta">' + esc(T.texto) + '</textarea>' + (M.length ? '' : '<div class="sup-ej">' + ej.map((t, i) => btn('supej:' + i, esc(t), 'sup-chip')).join('') + '</div>') +
-      '<div class="sup-pie">' + enlace(p && p.hilo_url, 'Hablar ahora mismo') + btn('supenvia', 'Enviar', 'primary') + '</div></section>';
+      '<div class="sup-pie">' + enlace(p && p.hilo_url, 'Hablar ahora mismo') + btn('supenvia', 'Enviar', 'primary') + '</div>';
   }
   function estado(P) {
     const f = T.filtro, c = (e) => P.filter((p) => p.estado === e).length, seg = (k, t, n) => '<button type="button" id="supf-' + k + '" class="sup-chip' + (f === k ? ' sup-on' : '') + '" aria-pressed="' + (f === k) + '" data-v6a="supfiltro:' + k + '">' + (k === 'todo' ? '' : punto(k)) + esc(t) + ' <b>' + n + '</b></button>';
-    return '<section class="card sup-estado"><div class="line sectionhead"><h2>Cómo está todo</h2></div><div class="sup-seg">' + seg('todo', 'Todo', P.length) + ORD.filter(c).map((e) => seg(e, E[e][0], c(e))).join('') + '</div><div class="sup-cols">' +
-      Object.keys(GR).map((g) => { const L = P.filter((p) => p.grupo === g && (f === 'todo' || p.estado === f)); return L.length ? '<div><h3>' + GR[g] + '</h3>' + L.map((p) => btn('suppieza:' + p.id, punto(p.estado) + '<span class="copy"><b>' + esc(p.nombre) + '</b><small>' + esc(p.resumen || p.leido || '') + '</small></span><span class="sup-vh">' + E[p.estado][0] + '</span>' + icon('right', 15, 'trail'), 'sup-pz')).join('') + '</div>' : ''; }).join('') + '</div></section>';
+    return '<div class="sup-seg">' + seg('todo', 'Todo', P.length) + ORD.filter(c).map((e) => seg(e, E[e][0], c(e))).join('') + '</div><div class="sup-cols">' +
+      Object.keys(GR).map((g) => { const L = P.filter((p) => p.grupo === g && (f === 'todo' || p.estado === f)); return L.length ? '<div><h3>' + GR[g] + '</h3>' + L.map(filaPieza).join('') + '</div>' : ''; }).join('') + '</div>';
   }
   function dia() {
     const p = T.d.pasada, L = (p && p.dia) || []; if (!L.length) return '';
-    return '<section class="card sup-diac"><div class="line sectionhead"><h2>' + (dias(ymd(p.at)) === 0 ? 'La jornada de hoy' : 'La jornada del ' + dm(ymd(p.at))) + '</h2></div><div class="sup-dia" tabindex="0" role="group" aria-label="Lo que ha ido saliendo, por horas">' + L.map((x) => btn('suppieza:' + x.p, '<b>' + esc(x.h) + '</b>' + punto(x.e) + '<small>' + esc(x.n) + '</small>', 'sup-hito', x.h + ' ' + x.n + ', ' + E[x.e][0])).join('') + '</div></section>';
+    return '<div class="sup-dia" tabindex="0" role="group" aria-label="Lo que ha ido saliendo, por horas">' + L.map((x) => btn('suppieza:' + x.p, '<b>' + esc(x.h) + '</b>' + punto(x.e) + '<small>' + esc(x.n) + '</small>', 'sup-hito', x.h + ' ' + x.n + ', ' + E[x.e][0])).join('') + '</div>';
   }
   function abiertos() {
     const PESO = { abierto: 0, espera_decision: 1, en_arreglo: 2, por_verificar: 3 }, G = { alta: 0, media: 1, baja: 2 }, L = T.d.hallazgos.filter((h) => h.estado !== 'cerrado').sort((a, b) => PESO[a.estado] - PESO[b.estado] || G[a.gravedad] - G[b.gravedad] || dias(b.detectado) - dias(a.detectado));
-    return '<section class="card sup-hall"><div class="line sectionhead"><div class="row"><h2>Hallazgos abiertos</h2><span class="num">' + L.length + '</span></div></div>' + (L.map((h) => { const n = dias(h.detectado), solo = !h.responsable, viejo = solo && n > 7;
-      return btn('suphall:' + h.id, '<span class="sup-edad' + (viejo ? ' sup-viejo' : '') + '"><b>' + Math.max(0, n) + '</b><small>' + (n === 1 ? 'día' : 'días') + '</small></span><span class="copy"><b>' + esc(h.titulo) + '</b><small>' + esc(h.pieza) + ' · ' + (solo ? '<strong class="sup-solo">sin responsable</strong>' : esc(h.responsable)) + '</small></span>' + badge(EST[h.estado][0], EST[h.estado][1]) + icon('right', 16, 'trail'), 'sup-fila'); }).join('') || '<p class="sup-nada">' + icon('check', 22) + 'No hay hallazgos abiertos.</p>') + '</section>';
+    return (L.map((h) => { const n = dias(h.detectado), solo = !h.responsable, viejo = solo && n > 7;
+      return btn('suphall:' + h.id, '<span class="sup-edad' + (viejo ? ' sup-viejo' : '') + '"><b>' + Math.max(0, n) + '</b><small>' + (n === 1 ? 'día' : 'días') + '</small></span><span class="copy"><b>' + esc(h.titulo) + '</b><small>' + esc(h.pieza) + ' · ' + (solo ? '<strong class="sup-solo">sin responsable</strong>' : esc(h.responsable)) + '</small></span>' + badge(EST[h.estado][0], EST[h.estado][1]) + icon('right', 16, 'trail'), 'sup-fila'); }).join('') || '<p class="sup-nada">' + icon('check', 22) + 'No hay hallazgos abiertos.</p>');
   }
   function arreglos() {
     const A = T.d.hallazgos.filter((h) => h.aplicado_at).sort((a, b) => Date.parse(b.aplicado_at) - Date.parse(a.aplicado_at)), S = A.filter((h) => h.autorizado === 'supervisor'), C = A.filter((h) => h.autorizado !== 'supervisor'), L = T.sin ? S : C;
     const tab = (on, a, t, n) => '<button type="button" id="' + a + '" class="sup-chip' + (on ? ' sup-on' : '') + '" aria-pressed="' + on + '" data-v6a="' + a + '">' + t + ' <b>' + n + '</b></button>';
-    return '<section class="card sup-arr"><div class="line sectionhead"><h2>Arreglado</h2></div><div class="sup-seg">' + tab(T.sin, 'supsin', 'Sin preguntarte', S.length) + tab(!T.sin, 'supcon', 'Con tu visto bueno', C.length) + '</div>' +
+    return '<div class="sup-seg">' + tab(T.sin, 'supsin', 'Sin preguntarte', S.length) + tab(!T.sin, 'supcon', 'Con tu visto bueno', C.length) + '</div>' +
       (L.map((h) => btn('suphall:' + h.id, '<span class="iconbox ' + (h.verificado_at ? 'green' : 'violet') + '">' + icon(h.verificado_at ? 'check' : 'clock', 21) + '</span><span class="copy"><b>' + esc(h.pieza) + '</b><small>' + esc(cuando(h.aplicado_at).replace(/^./, (c) => c.toUpperCase())) + ' · ' + (h.verificado_at ? 'comprobado en real' : 'se comprueba el ' + dm(h.verificar_el || h.aplicado_at)) + '</small></span>' + icon('right', 16, 'trail'), 'sup-fila')).join('') ||
-      '<p class="sup-nada">' + (T.sin ? 'Todavía nada. Cuando arregle algo por su cuenta aparecerá aquí, con un botón para volver atrás.' : 'Nada en los últimos 30 días.') + '</p>') + '</section>';
+      '<p class="sup-nada">' + (T.sin ? 'Todavía nada. Cuando arregle algo por su cuenta aparecerá aquí, con un botón para volver atrás.' : 'Nada en los últimos 30 días.') + '</p>');
   }
   function pagina() {
     if (!T.d) return '<div class="sup"><section class="card sup-nada">' + (T.error ? icon('info', 24) + '<b>No disponible</b><span>' + esc(T.error) + '</span>' + btn('supleer', 'Volver a intentarlo', 'secondary') : 'Cargando…') + '</section></div>';
     const P = piezas(), Q = T.d.decisiones.slice().sort((a, b) => (a.estado === 'pendiente' ? 0 : 1) - (b.estado === 'pendiente' ? 0 : 1));
+    const H = T.d.hallazgos, ab = H.filter((h) => h.estado !== 'cerrado'), abiertosN = ab.length, viejos = ab.filter((h) => !h.responsable && dias(h.detectado) > 7).length, arreglosN = H.filter((h) => h.aplicado_at).length, pasada = T.d.pasada, esperan = T.d.mensajes.slice(-4).filter((m) => !m.respuesta).length;
     return '<div class="sup">' + (T.error ? '<p class="sup-aviso">' + icon('info', 17) + 'Sin conexión. Es lo leído a las ' + hm(T.at) + '.</p>' : '') + cabecera(P) +
-      '<div class="sup-dos"><section class="card sup-decs"><div class="line sectionhead"><div class="row"><h2>Esperan tu decisión</h2><span class="num">' + pend().length + '</span></div></div>' + (Q.map(decision).join('') || '<p class="sup-nada">' + icon('check', 22) + 'Nada espera tu decisión.</p>') + '</section>' + ordenes() + '</div>' +
-      estado(P) + dia() + '<div class="sup-dos">' + abiertos() + arreglos() + '</div></div>';
+      '<div class="sup-dos">' + loQueFalla(P) + '<section class="card sup-decs"><div class="line sectionhead"><div class="row"><h2>Esperan tu decisión</h2><span class="num">' + pend().length + '</span></div></div>' + (Q.map(decision).join('') || '<p class="sup-nada">' + icon('check', 22) + 'Nada espera tu decisión.</p>') + '</section></div><section class="card sup-mas">' + pliega('ord', 'requests', 'Dale una orden', esperan ? num(esperan, 'orden sin atender todavía', 'órdenes sin atender todavía') : 'Una orden o una pregunta para el supervisor', ordenes) +
+      pliega('est', 'eye', 'Cómo está todo', P.filter((p) => p.estado === 'bien').length + ' de ' + P.length + ' bien', () => estado(P)) + pliega('hal', 'alert', 'Hallazgos abiertos', abiertosN ? num(abiertosN, 'abierto', 'abiertos') + (viejos ? ', ' + num(viejos, 'lleva', 'llevan') + ' más de 7 días sin responsable' : '') : 'Ninguno', abiertos) +
+      (pasada && (pasada.dia || []).length ? pliega('jor', 'agenda', dias(ymd(pasada.at)) === 0 ? 'La jornada de hoy' : 'La jornada del ' + dm(ymd(pasada.at)), 'Lo que ha ido saliendo, por horas', dia) : '') + pliega('arr', 'check', 'Arreglado', arreglosN ? num(arreglosN, 'arreglo', 'arreglos') + ' en los últimos 30 días' : 'Nada en los últimos 30 días', arreglos) + '</section></div>';
   }
 
   // ---------- fichas ----------
@@ -129,6 +144,8 @@
     const [a, b, c] = action.split(':'), dec = (id) => T.d.decisiones.find((x) => String(x.id) === id);
     switch (a) {
       case 'supleer': T.error = ''; pinta(); return leer();
+      case 'supabre': { T.ab[b] = !T.ab[b]; pinta(); const x = document.getElementById('supab-' + b); if (x) x.focus({ preventScroll: true }); return undefined; }
+      case 'supver': { T.ab.est = true; T.filtro = 'todo'; pinta(); const x = document.getElementById('supab-est'); if (x) { x.scrollIntoView({ block: 'start' }); x.focus({ preventScroll: true }); } return undefined; }
       case 'supfiltro': T.filtro = T.filtro === b ? 'todo' : b; return pinta();
       case 'supsin': T.sin = true; return pinta();
       case 'supcon': T.sin = false; return pinta();
@@ -145,7 +162,7 @@
     }
   }
   document.addEventListener('input', (e) => { if (e.target.id === 'supTxt') T.texto = e.target.value; else if (e.target.id === 'supNota') T.nota = e.target.value; });
-  window.DPSUP = { VERSION: '1.0.0', pendientes: 0, pagina, act, leer, T };
+  window.DPSUP = { VERSION: '1.1.0', pendientes: 0, pagina, act, leer, T };
   // Una lectura al entrar en Despacho (para el número del menú), otra al abrir la pantalla y cada dos minutos mientras esté a la vista.
   const entra = () => { if (app && !app.hidden) leer(); else { T.d = null; T.texto = ''; window.DPSUP.pendientes = 0; } };
   if (app) new MutationObserver(entra).observe(app, { attributes: true, attributeFilter: ['hidden'] });
