@@ -154,6 +154,7 @@
     pages.addEventListener('input', onInput);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && layer.firstChild) { close(); } });
     ocultarDuplicados();
+    const cm = $('#cleoMain'); if (cm) { new MutationObserver(agMarca).observe(cm, { childList: true }); agMarca(); } // P262
   }
   // En Campo se conservan de la vista anterior solo los bloques que no tienen equivalente V6 (incidencias, reglas y avisos, lo que viene).
   function ocultarDuplicados() {
@@ -183,6 +184,7 @@
     return '<button type="button" data-go6="' + k + '" data-v6a="go:' + k + '" class="navbtn ' + (act ? 'active' : '') + '" ' + (act ? 'aria-current="page"' : '') + ' aria-label="' + NAV[k] + '" title="' + NAV[k] + '">' + icon(k) + '<span class="navtxt">' + NAV[k] + '</span>' + (n ? '<span class="num">' + n + '</span>' : '') + '</button>';
   }
   function pintarRail() {
+    if (V.visita) { rail.innerHTML = K('<aside aria-label="Barra lateral"><div class="brand row">' + seal + '<div><b>Centro Nacional de Golf</b></div></div><nav aria-label="Principal">' + navbtn('home', {}) + '</nav><div class="grow"></div>' + btn('visita', icon('lock') + '<span class="navtxt">Salir</span>', 'navbtn', 'Salir del modo visitas') + '</aside>'); return; }
     const c = counts(); const nm = nombre();
     rail.innerHTML = K('<aside aria-label="Barra lateral"><div class="brand row">' + seal + '<div><b>Despacho</b><small>Dirección Deportiva</small></div></div>' +
       btn('search', icon('search', 18) + '<span>Buscar</span><kbd>Ctrl K</kbd>', 'searchbtn', 'Buscar en Despacho') +
@@ -195,13 +197,14 @@
   function fechaLarga() { return cap(new Date().toLocaleDateString('es-ES', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })); }
   function pintarCabecera() {
     const home = V.page === 'home'; const t = V.page === 'personal' ? 'Personal' : NAV[V.page];
-    const al = avisos().length;
+    const al = avisos().length, ojo = ib('visita', V.visita ? 'lock' : 'eye', V.visita ? 'Salir del modo visitas' : 'Modo visitas', 'ojo5' + (V.visita ? ' on' : ''));
     const stamp = home ? (vivoHora() ? ' · GolfManager ' + selloVivo() : '') : '';
-    hdr.innerHTML = K('<header class="top line"><div class="row tit">' + (home ? btn('profile', seal + '<div><b>Despacho</b><small class="mobdate">' + esc(new Date().toLocaleDateString('es-ES', { timeZone: TZ, day: 'numeric', month: 'short' })) + esc(stamp) + '</small></div>', 'mobile mobrand', 'Perfil y acceso') : '') +
+    hdr.innerHTML = K('<header class="top line"><div class="row tit">' + (home ? btn('profile', seal + '<div><b>Despacho</b><small class="mobdate">' + esc(new Date().toLocaleDateString('es-ES', { timeZone: TZ, day: 'numeric', month: 'short' })) + esc(stamp.replace('GolfManager ', '')) + '</small></div>', 'mobile mobrand', 'Perfil y acceso') : '') +
       '<h1 class="' + (home ? 'homeTitle' : '') + '">' + esc(t) + '</h1><span class="date">' + esc(fechaLarga()) + '<span class="fixedStamp">' + esc(stamp) + '</span></span></div><div class="actions">' +
-      btn('ask', orb + 'Asistente', 'orbwrap') + ib('search', 'search', 'Buscar', 'mobile') + ib('theme', isDark() ? 'sun' : 'moon', isDark() ? 'Modo claro' : 'Modo oscuro') + ib('alerts', 'bell', 'Avisos' + (al ? ' · ' + al : ''), al && V.seen !== firmaAvisos() ? 'alert' : '') + '</div></header>');
+      (V.visita ? ojo + ib('theme', isDark() ? 'sun' : 'moon', isDark() ? 'Modo claro' : 'Modo oscuro') + '</div></header>' : btn('nueva', icon('plus', 20) + '<span>Nueva</span>', 'ib nueva5', 'Nueva') + ojo + btn('ask', orb + 'Asistente', 'orbwrap') + ib('search', 'search', 'Buscar', 'mobile') + ib('theme', isDark() ? 'sun' : 'moon', isDark() ? 'Modo claro' : 'Modo oscuro') + ib('alerts', 'bell', 'Avisos' + (al ? ' · ' + al : ''), al && V.seen !== firmaAvisos() ? 'alert' : '') + '</div></header>'));
   }
   function pintarDock() {
+    if (V.visita) { dock.innerHTML = K('<nav class="dock" aria-label="Navegación móvil">' + btn('visita', icon('lock', 22) + 'Salir del modo visitas', 'tap active') + '</nav>'); return; }
     const d = (k) => btn('go:' + k, icon(k, 22) + NAV[k], 'tap ' + (V.page === k ? 'active' : ''));
     dock.innerHTML = K('<nav class="dock" aria-label="Navegación móvil">' + d('home') + d('tasks') + btn('ask', orb + 'Asistente', 'ask') + d('mail') + btn('more', icon('more', 23) + 'Más', ['home', 'tasks', 'mail'].includes(V.page) ? '' : 'active') + '</nav>');
   }
@@ -839,7 +842,7 @@
     panel('Mi perfil', '<div class="row"><span class="avatar" style="width:60px;height:60px;font-size:20px">' + esc(nm.slice(0, 1)) + 'V</span><div><h2>' + esc(nm) + ' Vela</h2><small>Dirección Deportiva · Centro Nacional de Golf</small></div></div><div>' +
       row('go:home', 'home', 'blue', 'Despacho', 'Centro Nacional de Golf') + row('personal', 'user', 'violet', 'Personal', 'Libreta y asuntos separados del CNG') + row('prefs', 'settings', 'gray', 'Ajustes') + row('logout', 'out', 'gray', 'Cerrar sesión') + '</div>');
   }
-  function morePanel() { panel('Más', '<div>' + ['super', 'requests', 'agenda', 'field', 'staff', 'tournaments', 'team', 'audit'].map((k) => row('go:' + k, k, 'blue', NAV[k], k === 'team' && counts().team ? cantidad(counts().team, 'necesidad espera su respuesta', 'necesidades esperan su respuesta') : '')).join('') + aPanel(row('', 'tele', 'blue', 'Smart Panel')).replace('text-decoration:none', 'text-decoration:none;color:inherit') + row('personal', 'user', 'violet', 'Personal') + row('profile', 'user', 'violet', 'Mi perfil y acceso') + row('prefs', 'settings', 'gray', 'Ajustes') + '</div>'); }
+  function morePanel() { panel('Más', '<div>' + ['super', 'requests', 'agenda', 'field', 'staff', 'tournaments', 'team', 'audit'].map((k) => row('go:' + k, k, 'blue', NAV[k], k === 'team' && counts().team ? cantidad(counts().team, 'necesidad espera su respuesta', 'necesidades esperan su respuesta') : '')).join('') + aPanel(row('', 'tele', 'blue', 'Smart Panel')).replace('text-decoration:none', 'text-decoration:none;color:inherit') + row('visita', 'eye', 'blue', 'Modo visitas', 'Esconde importes, correos y nombres') + row('personal', 'user', 'violet', 'Personal') + row('profile', 'user', 'violet', 'Mi perfil y acceso') + row('prefs', 'settings', 'gray', 'Ajustes') + '</div>'); }
   function eventPanel(id) {
     const e = (S.events || []).find((x) => String(x.id) === String(id)); if (!e) return;
     const d = new Date(e.inicio).toLocaleDateString('en-CA', { timeZone: TZ });
@@ -847,7 +850,7 @@
     const asis = (e.asistentes || []).map((a) => (a.nombre || String(a.email || '').split('@')[0])).filter(Boolean);
     panel('Agenda y reuniones', '<h2>' + esc(D.evName ? D.evName(e) : e.titulo) + '</h2>' + list([['Día', cap(dayName(d))], ['Hora', e.todo_el_dia ? 'Todo el día' : hm(e.inicio) + (e.fin ? ' – ' + hm(e.fin) : '')], ['Lugar', e.ubicacion || 'Sin ubicación']].concat(asis.length ? [['Asistentes', String(asis.length)]] : [])) +
       (e.mi_respuesta === 'needsAction' ? info('Convocatoria', 'No has respondido todavía.') : '') + (pr && pr.texto ? info('Preparación', pr.texto) : '') +
-      (e.enlace ? '<a class="v13link" href="' + esc(D.urlOk(e.enlace)) + '" target="_blank" rel="noopener">Abrir en Google Calendar</a>' : '') + primary('go:agenda', 'Ver la agenda y las notas de reuniones') + (modoAnular(e) ? btn('anular:' + e.id, modoAnular(e) === 'anular' ? 'Anular la reunión' : 'No voy a ir', '!v13anular') : ''));
+      (e.enlace ? '<a class="v13link" href="' + esc(D.urlOk(e.enlace)) + '" target="_blank" rel="noopener">Abrir en Google Calendar</a>' : '') + primary('go:agenda', 'Ver la agenda') + secondary('nf:asunto:' + String(D.evName ? D.evName(e) : e.titulo).slice(0, 110), 'Seguir este tema') + (modoAnular(e) ? btn('anular:' + e.id, modoAnular(e) === 'anular' ? 'Anular la reunión' : 'No voy a ir', '!v13anular') : ''));
   }
   // P253: solo citas con hora, sin terminar, que no sean torneos (mandan en su hoja) ni reservas (mandan en GolfManager).
   function modoAnular(e) {
@@ -890,7 +893,7 @@
     const slot = (e) => btn('event:' + e.id, '<span class="time">' + esc(e.todo_el_dia ? 'Día' : hm(e.inicio)) + '</span><span class="bar"></span><span class="copy"><b>' + esc(D.evName ? D.evName(e) : e.titulo) + '</b><small>' + esc([e.ubicacion, D.isTorneo(e) ? 'Torneo' : D.isReserva(e) ? 'Reserva de juego' : '', e.mi_respuesta === 'needsAction' ? 'Sin responder' : ''].filter(Boolean).join(' · ') || 'Sin ubicación') + '</small></span>' + trail, 'item slot ' + (D.isTorneo(e) ? 'green' : D.isReserva(e) ? 'amber' : 'blue'));
     const pasado = date < hoy;
     // P249: la agenda se puede ver por semana o por mes; se recuerda la última elegida.
-    let vista = 'semana'; try { if (localStorage.getItem('dp13.agenda') === 'mes') vista = 'mes'; } catch (e) { /* */ }
+    let vista = 'mes'; try { if (localStorage.getItem('dp13.agenda') === 'semana') vista = 'semana'; } catch (e) { /* */ }
     const mes = vista === 'mes', DL = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
     const rejilla = () => {
       const m = date.slice(0, 7), a = new Date(m + '-01T12:00:00Z'), ini = addYmd(m + '-01', -((a.getUTCDay() + 6) % 7)), n = new Date(Date.UTC(a.getUTCFullYear(), a.getUTCMonth() + 1, 0)).getUTCDate();
@@ -899,7 +902,8 @@
         Array.from({ length: tot }, (_, i) => { const d = addYmd(ini, i), L = d < hoy ? [] : delDia(d);
           return btn('date:' + d, '<b>' + (+d.slice(8)) + '</b>' + L.slice(0, 3).map((e) => '<span class="mev ' + (D.isTorneo(e) ? 'green' : D.isReserva(e) ? 'amber' : 'blue') + '">' + esc((e.todo_el_dia ? '' : hm(e.inicio) + ' ') + (D.evName ? D.evName(e) : e.titulo)) + '</span>').join('') + (L.length > 3 ? '<i>+' + (L.length - 3) + '</i>' : ''),
             'mday ' + (d.slice(0, 7) !== m ? 'fuera ' : '') + (d < hoy ? 'pasado ' : '') + (d === hoy ? 'hoy ' : '') + (d === date ? 'selected' : ''), dayName(d) + (L.length ? ', ' + L.length + (L.length === 1 ? ' cita' : ' citas') : '')); }).join('') + '</div></div>'; };
-    return '<div class="stack v13agenda"><div class="toolbar"><div class="row">' + ib(mes ? 'mes:-1' : 'week:-1', 'left', mes ? 'Mes anterior' : 'Semana anterior') + btn('date:' + hoy, 'Hoy', 'chip') + ib(mes ? 'mes:1' : 'week:1', 'right', mes ? 'Mes siguiente' : 'Semana siguiente') + segments('agvista', { semana: 'Semana', mes: 'Mes' }, vista) + '</div>' + btn('legacy:pReuniones:cleoMain', icon('team', 18) + 'Reuniones y notas', 'primary') + '</div>' +
+    if ((V.agTab || 'cal') !== 'cal') return agTabs(); // P262
+    return agTabs() + avisoChoque() + '<div class="stack v13agenda"><div class="toolbar"><div class="row">' + ib(mes ? 'mes:-1' : 'week:-1', 'left', mes ? 'Mes anterior' : 'Semana anterior') + btn('date:' + hoy, 'Hoy', 'chip') + ib(mes ? 'mes:1' : 'week:1', 'right', mes ? 'Mes siguiente' : 'Semana siguiente') + segments('agvista', { semana: 'Semana', mes: 'Mes' }, vista) + '</div></div>' +
       (mes ? rejilla() : '<div class="card week strip">' + week.map((d, i) => btn('date:' + d, DL[i] + '<b>' + (+d.slice(8)) + '</b><em style="visibility:' + (delDia(d).length ? 'visible' : 'hidden') + '"></em>', 'day ' + (d === date ? 'selected' : ''), dayName(d))).join('') + '</div>') +
       group(cap(dayName(date)), pasado ? empty('Despacho solo carga la agenda desde hoy.') : (evs.map(slot).join('') || empty('No hay citas previstas.')), '', '', pasado ? '' : evs.length) + '</div>';
   }
@@ -1054,6 +1058,7 @@
 
   // ---------- pintado ----------
   function pageHtml() {
+    if (V.visita) return pageVisita(); // P262
     if (V.page === 'home') return pageHome();
     if (V.page === 'field') return pageField();
     if (V.page === 'staff') return pageStaff();
@@ -1074,6 +1079,9 @@
   }
   function go(k, target) {
     close();
+    if (V.visita && k !== 'home') { k = 'home'; target = undefined; }
+    if (k === 'agenda') V.agTab = V.agIr || 'cal';
+    V.agIr = '';
     if (k === 'personal') { V.page = 'personal'; const t = $('#tabPer'); if (t) t.click(); }
     else {
       V.page = k; if (k === 'staff') { V.stateKey = 'all'; V.dept = 'all'; V.needle = ''; }
@@ -1091,21 +1099,126 @@
   function seguirLegacy() {
     if (V.page === 'personal') { if ($('#per') && $('#per').hidden) { V.page = 'home'; render(); } return; }
     const vis = Object.keys(LEG2V).find((id) => { const el = document.getElementById(id); return el && !el.hidden && !$('#cng').hidden; });
-    if (vis && LEG2V[vis] !== V.page) { V.page = LEG2V[vis]; pintado = ''; render(); }
+    if (vis && LEG2V[vis] !== V.page) { V.page = LEG2V[vis]; if (V.page === 'agenda') V.agTab = 'reu'; pintado = ''; render(); }
     else if (!vis && $('#pInicio') && !$('#pInicio').hidden && !['home', 'staff', 'super'].includes(V.page)) { V.page = 'home'; pintado = ''; render(); }
     if ($('#per') && !$('#per').hidden && V.page !== 'personal') { V.page = 'personal'; render(); }
   }
+
+  // ---------- P262 · botón «Nueva» ----------
+  // Asuntos, incidencias y decisiones se guardan en la misma tabla y con los mismos campos que ya usa app.js. Nada avisa a nadie.
+  // Citas y correos se abren ya escritos en Google: se guardan o se envían allí.
+  const QUIEN = ['Yo', 'Caddy Master', 'Gestión de Juego', 'Mantenimiento', 'Escuela', 'Gerencia', 'Finanzas'];
+  const nfTxt = (id) => { const x = document.getElementById(id); return x ? x.value.trim() : ''; }, nfVal = (n) => { const x = layer.querySelector('input[name="' + n + '"]:checked'); return x ? x.value : ''; };
+  const nfCampo = (id, t, o) => { o = o || {}; return '<label>' + esc(t) + (o.area ? '<textarea id="' + id + '" rows="3" maxlength="' + (o.max || 800) + '" placeholder="' + esc(o.ph || '') + '"></textarea>' : '<input id="' + id + '" type="' + (o.tipo || 'text') + '" maxlength="' + (o.max || 120) + '" value="' + esc(o.v || '') + '" placeholder="' + esc(o.ph || '') + '"' + (o.min ? ' min="' + o.min + '"' : '') + ' autocomplete="off">') + '</label>'; };
+  const nfChips = (n, t, L, v) => '<div role="radiogroup" aria-label="' + esc(t) + '"><h3>' + esc(t) + '</h3><div class="nfCh">' + L.map((x) => '<label class="nfC"><input type="radio" name="' + n + '" value="' + esc(x[0]) + '"' + (x[0] === v ? ' checked' : '') + '><span>' + esc(x[1]) + '</span></label>').join('') + '</div></div>';
+  const nfDia = (v) => nfCampo('nfDia', 'Para cuándo', { tipo: 'date', v: v, min: hoyYmd() });
+  function nfForm(t, cuerpo, a, b, nota) { panel(t, '<div class="nf">' + cuerpo + '<p class="nfMal" role="alert" hidden></p>' + primary('nfg:' + a, b) + '</div>' + (nota ? '<p class="nfNota">' + esc(nota) + '</p>' : ''), '#nfTit'); }
+  function nfMal(t) { const f = layer.querySelector('.k-nfMal'); if (f) { f.textContent = t; f.hidden = false; } }
+  function nueva() {
+    panel('Nueva', '<div>' + [['nf:asunto', 'tasks', 'Asunto', 'Con quien se encarga, fecha y siguiente paso'], ['nf:peticion', 'requests', 'Petición al equipo', 'Caddy Master o Gestión de Juego'], ['nf:cita', 'agenda', 'Cita o reunión', 'Se abre en Google Calendar ya escrita'],
+      ['nf:incidencia', 'alert', 'Incidencia en el campo', 'Avería, riego, búnkeres, señalética'], ['nf:correo', 'mail', 'Borrador de correo', 'Se abre en Gmail ya escrito'], ['nf:decision', 'check', 'Decisión', 'Opciones, recomendación y quién decide']].map((x) => row(x[0], x[1], 'blue', x[2], x[3])).join('') + '</div>');
+  }
+  function nfAbre(k, tema) {
+    if (k === 'peticion') { go('requests'); let n = 0; const t = setInterval(() => { const x = document.querySelector('#petDespacho [data-c="texto"]'); if (x && x.offsetParent) { x.focus(); clearInterval(t); } else if (++n > 20) clearInterval(t); }, 150); return; }
+    if (k === 'asunto') return nfForm(tema ? 'Seguir este tema' : 'Asunto', nfCampo('nfTit', 'Qué hay que hacer', { v: tema }) + nfChips('nfQ', 'Quién se encarga', QUIEN.map((x) => [x, x]), 'Yo') + nfDia(addYmd(hoyYmd(), tema ? 3 : 1)) + nfCampo('nfTxt', 'Siguiente paso', { area: true }), 'asunto', 'Guardar', 'Queda en Asuntos. No avisa a nadie: si quieres que el equipo lo vea, usa «Petición al equipo».');
+    if (k === 'incidencia') return nfForm('Incidencia en el campo', nfCampo('nfTit', 'Qué pasa') + nfCampo('nfLu', 'Dónde', { ph: 'Hoyo, tee, caminos…', max: 60 }) + nfChips('nfQ', 'Quién lo mira', ['Mantenimiento', 'Gestión de Juego', 'Caddy Master'].map((x) => [x, x]), 'Mantenimiento') + nfDia(hoyYmd()), 'incidencia', 'Anotar', 'Sale en Campo, en Incidencias. No avisa a nadie.');
+    if (k === 'decision') return nfForm('Decisión', nfCampo('nfTit', 'Qué hay que decidir') + nfCampo('nfTxt', 'Opciones', { area: true, ph: 'Una por línea' }) + nfCampo('nfRec', 'Qué recomiendas', { max: 300 }) + nfChips('nfQ', 'Quién decide', ['Yo', 'Gerencia', 'Finanzas'].map((x) => [x, x]), 'Yo') + nfDia(addYmd(hoyYmd(), 3)), 'decision', 'Guardar', 'Queda en Asuntos. No avisa a nadie.');
+    if (k === 'cita') return nfForm('Cita o reunión', nfCampo('nfTit', 'Título') + nfCampo('nfDia', 'Día', { tipo: 'date', v: addYmd(hoyYmd(), 1), min: hoyYmd() }) + nfCampo('nfHo', 'Hora', { tipo: 'time', v: '10:00' }) + nfChips('nfD', 'Cuánto dura', [['30', '30 min'], ['60', '1 hora'], ['90', '1 h 30'], ['120', '2 horas']], '60') + nfCampo('nfLu', 'Dónde') + nfCampo('nfTxt', 'Orden del día', { area: true, ph: 'Un punto por línea' }), 'cita', 'Abrir en Google Calendar', 'Allí la guardas e invitas a quien quieras. Después aparece en tu Agenda.');
+    if (k === 'correo') return nfForm('Borrador de correo', nfCampo('nfTit', 'Asunto') + nfCampo('nfTxt', 'Mensaje', { area: true, max: 1500 }), 'correo', 'Abrir en Gmail', 'El destinatario lo pones en Gmail. Desde aquí no se envía nada.');
+  }
+  const abreFuera = (base, q) => window.open(base + Object.entries(q).filter((x) => x[1]).map((x) => x[0] + '=' + encodeURIComponent(x[1])).join('&'), '_blank', 'noopener');
+  let nfGuardando = false;
+  async function nfGuarda(k) {
+    if (nfGuardando) return;
+    const t = nfTxt('nfTit'), dia = nfTxt('nfDia'), q = nfVal('nfQ'), txt = nfTxt('nfTxt'), lu = nfTxt('nfLu');
+    if (t.length < 3) return nfMal({ cita: 'Escribe el título.', correo: 'Escribe el asunto.', decision: 'Escribe qué hay que decidir.', incidencia: 'Escribe qué pasa.' }[k] || 'Escribe qué hay que hacer.');
+    if (k === 'correo') { abreFuera('https://mail.google.com/mail/?view=cm&fs=1&', { su: t, body: txt }); close(); return; }
+    if (k !== 'correo' && !/^\d{4}-\d\d-\d\d$/.test(dia)) return nfMal('Elige el día.');
+    if (dia < hoyYmd()) return nfMal('Ese día ya ha pasado.');
+    if (k === 'cita') {
+      const ho = nfTxt('nfHo'); if (!/^\d\d:\d\d$/.test(ho)) return nfMal('Elige la hora.');
+      const a = new Date(dia + 'T' + ho + ':00Z'), f = (x) => x.toISOString().slice(0, 19).replace(/[-:]/g, '');
+      abreFuera('https://calendar.google.com/calendar/render?action=TEMPLATE&', { text: t, dates: f(a) + '/' + f(new Date(a.getTime() + 6e4 * +nfVal('nfD'))), ctz: TZ, location: lu, details: txt }); close(); return;
+    }
+    const mio = q === 'Yo', doc = { titulo: cap((k === 'decision' && !/^decidir/i.test(t) ? 'Decidir: ' : '') + t + (lu ? ', ' + lu : '')).slice(0, 160), tipo: k === 'incidencia' || mio ? 'tarea' : 'seguimiento', ambito: 'cng', prioridad: k === 'asunto' ? 'normal' : 'alta', estado: 'pendiente', fecha_limite: dia, persona: mio ? null : q, detalle: (k === 'decision' && txt ? 'Opciones:\n' : '') + txt || null, origen: 'app' };
+    if (k === 'decision' && nfTxt('nfRec')) doc.recomendacion = nfTxt('nfRec');
+    if (k === 'incidencia') doc.extra = { incidencia: true };
+    const b = layer.querySelector('[data-v6a="nfg:' + k + '"]'); nfGuardando = true; if (b) { b.disabled = true; b.textContent = 'Guardando…'; }
+    let r; try { r = await D.sb.from('asuntos').insert(doc).select('*').single(); } catch (e) { r = { error: e }; }
+    nfGuardando = false;
+    if (r.error || !r.data) { if (b && b.isConnected) { b.disabled = false; b.textContent = 'Guardar'; } return nfMal('No se ha podido guardar. Lo que has escrito sigue aquí: inténtalo de nuevo.'); }
+    if (!S.items.some((x) => x.id === r.data.id)) S.items.push(r.data);
+    if (b && b.isConnected) close();
+    document.dispatchEvent(new Event('visibilitychange')); /* relee y repinta todas las secciones, como al volver a la aplicación */ pintado = ''; render(true); toast(k === 'incidencia' ? 'Anotada. Está en Campo, en Incidencias' : 'Guardado. Está en Asuntos');
+  }
+
+  // ---------- P262 · modo visitas ----------
+  // Lista cerrada: solo se pinta lo que se puede enseñar. Lo demás no se dibuja, y ninguna otra acción responde.
+  V.visita = false; try { V.visita = sessionStorage.getItem('dp13.visita') === '1'; } catch (e) { /* */ }
+  H.classList.toggle('visita5', V.visita);
+  function visita() {
+    V.visita = !V.visita; try { sessionStorage.setItem('dp13.visita', V.visita ? '1' : ''); } catch (e) { /* */ }
+    H.classList.toggle('visita5', V.visita); go('home'); toast(V.visita ? 'Modo visitas: sin importes, correos ni nombres' : 'Vuelves a verlo todo');
+  }
+  const pVisita = (a) => !V.visita || /^(visita|close|theme|trend|pick)(:|$)/.test(a) || a === 'go:home';
+  function pageVisita() {
+    const d = vivo(), u = d && d.unidades, t = agendaTorneos(), n = (k) => unidad(u && u.hoy, k, 'reservas');
+    const cif = (k, ic, x) => '<div class="cif5"><span class="tit5">' + icon(ic, 18) + x + '</span><b>' + (n(k) === null ? '—' : digits(n(k))) + '</b><small>' + (d ? 'Hoy' : 'Sin actualizar') + '</small></div>';
+    const lin = (c, x) => '<div class="mirf5">' + icon('tournaments', 19) + '<span class="mirt5"><strong>' + esc(nombreTorneo(c)) + '</strong><small>' + x + '</small></span></div>';
+    const T = t.ok ? (t.hoy || []).map((c) => lin(c, 'Hoy')).concat((t.manana || []).map((c) => lin(c, 'Mañana'))) : [];
+    return '<div class="arView desk5 corto5 pagvis5">' + hero(true).replace(/<h2>[\s\S]*?<\/h2>/, '<h2>Centro Nacional de Golf</h2>').replace(/<button[^>]*toPart[\s\S]*?<\/button>/, '') +
+      '<section class="card centro5 vis5"><div class="cab5"><h2>Hoy en el centro</h2><p>' + (d ? 'Reservas según GolfManager, a las ' + esc(vivoHora()) + '.' : 'Sin lectura de hoy.') + '</p></div><div class="cifs5">' + cif('Golf', 'golf', 'Reservas') + cif('Escuela', 'team', 'Clases') + cif('Fitting', 'speed', 'Fitting') + '</div>' + (T.length ? '<div class="mirar5">' + T.join('') + '</div>' : '') + '</section>' + dailyGraph() + '</div>';
+  }
+
+  // ---------- P262 · Agenda con las reuniones dentro ----------
+  // Las secciones del Agente de Reuniones son las mismas de siempre (app.js); aquí solo se reparten en pestañas.
+  const AGT = { 'Próximas reuniones': 'reu', 'Ideas para reuniones': 'reu', 'Compromisos de reuniones': 'acu', 'Actas por confirmar': 'act', 'Histórico': 'act' };
+  function agMarca() { const m = $('#cleoMain'); if (m) [...m.children].forEach((x) => { const h = x.querySelector('h2'); x.dataset.ag = AGT[h ? h.textContent.trim() : ''] || 'reu'; }); }
+  function agTabs() {
+    const hoy = hoyYmd(), C = S.cleo || {}, P0 = Object.values(S.prep || {}), L = P0.concat(C.hist || []);
+    const n = { reu: P0.filter((p) => (p.tipo || p.estado || p.dosier) && p.fecha >= hoy && p.estado !== 'cancelada').length, acu: (S.items || []).filter((a) => a.origen === 'reunion' && a.estado === 'pendiente').length, act: L.filter((p, i) => p.acta && !p.acta_confirmada && L.findIndex((x) => x.id === p.id) === i).length };
+    const t = (x, k) => x + (n[k] ? ' · ' + n[k] : '');
+    H.dataset.agt = V.agTab || 'cal'; agMarca();
+    return '<div class="agTabs">' + segments('agtab', { cal: 'Calendario', reu: t('Reuniones', 'reu'), acu: t('Acuerdos', 'acu'), act: t('Actas', 'act') }, V.agTab || 'cal') + '</div>';
+  }
+  const aMin = (x) => { const m = /(\d{1,2}):(\d\d)/.exec(x || ''); return m ? +m[1] * 60 + +m[2] : null; };
+  function choques() {
+    const t = S.eus && S.eus.cargado && !S.eus.error ? S.eus.filas || [] : [], out = [];
+    for (let i = 0; i < 14; i++) {
+      const d = addYmd(hoyYmd(), i), T = t.filter((c) => c && c.fecha_inicio && c.fecha_inicio <= d && d <= (c.fecha_fin || c.fecha_inicio) && !NOVALE.test(c.estado || '') && aMin(c.salida) !== null);
+      if (T.length) (S.events || []).filter((e) => e.dia === d && !e.todo_el_dia && e.inicio && !D.isTorneo(e) && !D.isReserva(e) && e.mi_respuesta !== 'declined').forEach((e) => { const c = T.find((x) => Math.abs(aMin(hm(e.inicio)) - aMin(x.salida)) <= 90); if (c && !out.some((x) => x.e.id === e.id)) out.push({ d, e, c }); });
+    }
+    return out;
+  }
+  function avisoChoque() {
+    const L = choques(); if (!L.length) return ''; const x = L[0];
+    return btn('event:' + x.e.id, icon('alert', 18) + '<span><strong>' + esc(cap(dayName(x.d))) + ': «' + esc(D.evName ? D.evName(x.e) : x.e.titulo) + '» coincide con ' + esc(nombreTorneo(x.c)) + '</strong><small>La cita es a las ' + esc(hm(x.e.inicio)) + ' y la salida del torneo, a las ' + esc((/\d{1,2}:\d\d/.exec(x.c.salida) || [''])[0]) + (L.length > 1 ? '. Hay ' + cantidad(L.length - 1, 'coincidencia más', 'coincidencias más') + ' en 14 días' : '') + '</small></span>' + icon('right', 15), 'choque5');
+  }
+
+  // ---------- P262 · Auditoría: «Sancionado» y «Autorizado» piden motivo ----------
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-p211="res"]'); if (!b || !/^(sancionado|autorizado)$/.test(b.dataset.r)) return;
+    const n = [...document.querySelectorAll('.p211nota')].find((x) => x.dataset.c === b.dataset.c); if (!n || n.value.trim().length > 4) return;
+    e.preventDefault(); e.stopPropagation(); let f = n.parentElement.querySelector('.falta5'); if (!f) { f = document.createElement('p'); f.className = 'falta5'; f.setAttribute('role', 'alert'); n.after(f); }
+    f.textContent = 'Escribe el motivo antes de marcar «' + b.textContent.trim() + '»: queda en el registro.'; n.focus();
+  }, true);
 
   // ---------- acciones ----------
   function legacyClick(sel) { const b = $(sel); if (b) b.click(); }
   function abrirAsunto(id) { const it = S.items.find((x) => String(x.id) === String(id)); if (it) D.openEditor(it); }
   function act(action, ev) {
+    if (!pVisita(action)) { toast('Oculto en modo visitas'); return; }
     const [a, b, c] = action.split(':');
     if (/^(layout5|save5|restore5|show5|move5)$/.test(a)) return cambiarInicio(a, b, c, action);
     switch (a) {
       case 'go': return go(b);
-      case 'legacy': if (b === 'mfa') { close(); return legacyClick('#btnDosPasos'); } return go(LEG2V[b] || 'home', c);
+      case 'legacy': if (b === 'mfa') { close(); return legacyClick('#btnDosPasos'); } V.agIr = b === 'pReuniones' ? 'reu' : ''; return go(LEG2V[b] || 'home', c);
       case 'close': return close();
+      case 'nueva': return nueva(); // P262
+      case 'nf': return nfAbre(b, action.slice(4 + b.length));
+      case 'nfg': return nfGuarda(b);
+      case 'visita': return visita();
+      case 'agtab': V.agTab = b; pintado = ''; render(true); main.scrollTop = 0; { const x = pages.querySelector('[data-v6a="agtab:' + b + '"]'); if (x) x.focus({ preventScroll: true }); } return;
       case 'theme': return toggleTheme();
       case 'search': close(); return legacyClick('#v10Buscar');
       // V13.2.1: el botón Asistente abre la conversación para escribir (como #hAsist); el dictado queda en el micrófono del panel.
@@ -1163,6 +1276,7 @@
     if (t.id === 'v6staffSearch') { V.needle = t.value; const l = $('#v6staffList'); const m = teamModel(); if (l) l.innerHTML = K(listShifts(m)); }
     if (t.id === 'v6findp') { V.needle = t.value; const r = $('#v6findResults'); if (r) r.innerHTML = staffSearchResults(t.value); }
   }
+  document.addEventListener('keydown', (e) => { if (V.visita && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); e.stopImmediatePropagation(); } }, true); // P262
   document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && cont && !$('#appView').hidden) { /* el buscador de V10 ya escucha Ctrl K */ } });
 
   // ---------- arranque y repintado ----------
