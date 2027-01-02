@@ -1265,12 +1265,14 @@
   const corto5 = (f) => new Date(f + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }).replace('.', ''), rango5 = (n) => 'Del ' + corto5(addYmd(finPer(), 1 - n)) + ' al ' + corto5(finPer());
   const diftx = (d) => d === 0 ? 'Igual que' : (d > 0 ? '▲ ' : '▼ ') + Math.abs(d) + ' % frente a';
   const IND5 = { Golf: ['Reservas', 'golf', 'Reservas de golf al cierre de cada día. No dice si vinieron.'], ventas: ['Ventas', 'euro', 'Con IVA, por fecha de venta. No es caja.'], Escuela: ['Clases', 'team', 'Reservas de Escuela al cierre de cada día.'], Fitting: ['Fitting', 'speed', 'Reservas de Fitting al cierre de cada día.'], buggies: ['Buggies', 'field', 'Alquileres cobrados.'], carros_electricos: ['Carros eléctricos', 'field', 'Alquileres cobrados.'], carros_manuales: ['Carros manuales', 'field', 'Alquileres cobrados.'] };
+  // P264: hubo lectura y no había nada reservado (por ejemplo, la Escuela en vacaciones). No se pinta como una caída del 100 %.
+  const CERO5 = { Golf: 'Sin reservas', Escuela: 'Sin clases', Fitting: 'Sin citas', buggies: 'Sin alquileres', carros_electricos: 'Sin alquileres', carros_manuales: 'Sin alquileres' };
   const fmt5 = (k, v) => v === null ? '—' : k === 'ventas' ? euro0(v) : digits(v);
   // Las siete cifras de Inicio, en 7 o 30 días
   function cifras5(per) {
     const n = +per.slice(1); leerVentas(); leerReservas(n);
     const car = VT.cargando || VT.rCarga[per], una = (k, b) => {
-      const p = periodo5(k, n), s = p.t === null ? (car ? 'Cargando…' : 'Sin dato') : p.falta ? (p.falta === 1 ? 'Falta 1 día' : 'Faltan ' + p.falta + ' días') : p.dif === null ? 'Sin periodo anterior' : diftx(p.dif) + ' los ' + n + ' anteriores';
+      const p = periodo5(k, n), s = p.t === null ? (car ? 'Cargando…' : 'Sin dato') : p.falta ? (p.falta === 1 ? 'Falta 1 día' : 'Faltan ' + p.falta + ' días') : p.t === 0 && CERO5[k] ? CERO5[k] + (p.ref > 0 ? ' · los ' + n + ' días anteriores, ' + digits(p.ref) : '') : p.dif === null ? 'Sin periodo anterior' : diftx(p.dif) + ' los ' + n + ' anteriores';
       return btn(k === 'ventas' ? 'vent:' + per : 'per5d:' + k, '<span class="tit5">' + (b ? '' : icon(IND5[k][1], 18)) + IND5[k][0] + '</span><b>' + esc(fmt5(k, p.t)) + '</b><small>' + esc(s) + '</small>', 'cif5' + (b ? ' cif5b' : ''));
     };
     return '<div class="cifs5">' + ['Golf', 'ventas', 'Escuela', 'Fitting'].map((k) => una(k)).join('') + '</div><div class="cifs5 cifs5b">' + ['buggies', 'carros_electricos', 'carros_manuales'].map((k) => una(k, 1)).join('') + '</div>';
@@ -1285,7 +1287,7 @@
   }
   function pPer5(k) {
     const n = +(V.per5 || 'd7').slice(1) || 7, p = periodo5(k, n), C = p.B.filter((x) => x[1] !== null), I = IND5[k], al = C.slice().sort((a, b) => b[1] - a[1])[0], un = (v) => digits(v);
-    panel(I[0], top7({ eyebrow: I[0] + ' · ' + n + ' días', big: p.t === null ? ND : digits(p.t), tone: p.t === null ? 'muted' : '', sub: rango5(n) + '. ' + I[2], chips: [p.falta ? [p.falta === 1 ? 'Falta 1 día' : 'Faltan ' + p.falta + ' días', 'warn'] : p.dif === null ? ['Sin periodo anterior completo', 'info'] : [diftx(p.dif) + ' los ' + n + ' anteriores', 'info']] }) +
+    panel(I[0], top7({ eyebrow: I[0] + ' · ' + n + ' días', big: p.t === null ? ND : digits(p.t), tone: p.t === null ? 'muted' : '', sub: rango5(n) + '. ' + I[2], chips: [p.falta ? [p.falta === 1 ? 'Falta 1 día' : 'Faltan ' + p.falta + ' días', 'warn'] : p.t === 0 && CERO5[k] ? [CERO5[k] + ' en estos ' + n + ' días', 'info'] : p.dif === null ? ['Sin periodo anterior completo', 'info'] : [diftx(p.dif) + ' los ' + n + ' anteriores', 'info']] }) +
       (C.length ? sec7('Día a día', barras5(p.B, k)) + kv7([['Media por día', (p.t / C.length).toLocaleString('es-ES', { maximumFractionDigits: 1 })], ['Día más alto', un(al[1]) + ', ' + corto5(al[0])]].concat(p.ref === null ? [] : [['Los ' + n + ' días anteriores', un(p.ref)]])) : '') + '<div class="p7nav">' + primary('go:field', 'Abrir Campo') + secondary('close', 'Cerrar') + '</div>');
   }
   // Página Ventas
@@ -1427,6 +1429,6 @@
     const f = [A.leido, A.at, (A.anot || []).length, A.error, E.cargado, E.at, (E.filas || []).length, E.error, JSON.stringify(S.campoParte || null).length, S.loaded, ($('#hAcc') || {}).textContent].join('|');
     if (f !== firma) { firma = f; if (!layer.firstChild) { pintado = ''; render(true); } }
   }, 1500);
-  window.DP13 = { ui: { icon, btn, panel, close, toast, badge }, V, render, go, act, prioridades, estadoInicio, teamModel, ventasHoy };
+  window.DP13 = { ui: { icon, btn, panel, close, toast, badge }, V, render, go, act, prioridades, estadoInicio, teamModel, ventasHoy, fichajesLeidos: () => { const m = teamModel('hoy'); return !m || !m.read ? 0 : m.partial ? 1 : 2; }, hayAyer: () => !!cierreAyer() };
   arrancar();
 })();

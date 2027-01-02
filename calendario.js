@@ -20,6 +20,10 @@
   /* 1.3.0: dentro de la plataforma del equipo (equipo.html). La sesión es la de siempre del calendario. */
   const enEquipo = sameTop && new URLSearchParams(window.location.search).get('en') === 'equipo';
   if (enEquipo) document.body.classList.add('en-equipo');
+  /* P264: Equipo dentro de Despacho (Despacho > equipo-despacho.html?en=despacho > este calendario) usa la sesión de Despacho, sin volver a entrar. */
+  let equipoDeDespacho = false;
+  try { equipoDeDespacho = enEquipo && window.parent !== window.top && window.parent.parent === window.top && new URLSearchParams(window.parent.location.search).get('en') === 'despacho'; } catch (e) { equipoDeDespacho = false; }
+  const conDespacho = enDespacho || equipoDeDespacho;
   const vieneDelEquipo = () => { try { return !framed && window.sessionStorage.getItem('cng-equipo') === '1'; } catch (e) { return false; } };
   /* 1.2.0: fuera de Despacho la página recoge la vuelta de Google (?code=…, PKCE). Dentro de Despacho no cambia nada. */
   const vuelta = new URLSearchParams(window.location.search), vueltaHash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
@@ -30,8 +34,8 @@
     limpia.hash = '';
     window.history.replaceState(window.history.state, '', limpia.toString());
   }
-  const auth = { persistSession: true, autoRefreshToken: true, detectSessionInUrl: !enDespacho && !errVuelta, flowType: 'pkce' };
-  if (!enDespacho) auth.storageKey = 'cng-calendario-sesion';
+  const auth = { persistSession: true, autoRefreshToken: true, detectSessionInUrl: !conDespacho && !errVuelta, flowType: 'pkce' };
+  if (!conDespacho) auth.storageKey = 'cng-calendario-sesion';
   const sb = window.supabase.createClient(CONFIG.url, CONFIG.key, { auth });
   let session = null;
   window.CNGCalendarioCompartido = { sb, signedIn: () => !!session };
@@ -42,6 +46,7 @@
     $('ccUserBox').hidden = !inside;
     $('cngLiveCalendar').hidden = !inside;
     if (!inside) $('ccPwd').hidden = true;
+    if (equipoDeDespacho && !inside) { $('ccLoginForm').hidden = true; $('ccGoogleBtn').hidden = true; $('ccGoogleMsg').textContent = 'Tu sesión de Despacho ha caducado. Vuelve a entrar en Despacho.'; }
     if (enDespacho && !inside) $('ccLoginMsg').textContent = 'Tu sesión de Despacho ha caducado. Vuelve a entrar en Despacho.';
     $('ccUser').textContent = inside ? (session.user && session.user.email) || '' : '';
   }

@@ -57,7 +57,7 @@
   // Mismas reglas que eq_correo_tiempos: primera respuesta de cada conversación que empezó el cliente, en las bandejas del equipo.
   const BAN = ['—', 'Atención al Cliente', 'Licencias', 'Extranjeros', 'Eventos', 'Tienda'];
   const inicio = (id) => { try { return /^[0-9a-f]{10,16}$/.test(id) ? Number(BigInt('0x' + id) >> 20n) : null; } catch (e) { return null; } };
-  const desde = () => { const L = (R.t.semanas || []).map((x) => x.k).sort(); return L.length ? new Date(L[0] + 'T00:00:00').getTime() : null; };
+  const desde = () => { const L = ((R.t || {}).semanas || []).map((x) => x.k).sort(); return L.length ? new Date(L[0] + 'T00:00:00').getTime() : null; };
   function primeras() {
     const d = desde(); if (!R.filas || d === null) return null; const v = new Set(), L = [];
     R.filas.forEach((x) => { if (v.has(x.thread_id)) return; v.add(x.thread_id); const i = inicio(x.thread_id); if (i === null || i < d || !BAN.includes(x.bandeja || '—') || typeof x.espera_min !== 'number' || Math.abs(Date.parse(x.at) - x.espera_min * 60e3 - i) > 180e3) return; L.push(x); });
