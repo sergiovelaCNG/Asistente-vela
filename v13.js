@@ -115,8 +115,8 @@
   const LEG = { sales: 'pInicio', home: 'pInicio', super: 'pInicio', tasks: 'pTuyo', requests: 'pPeticiones', mail: 'pCorreo', agenda: 'pReuniones', field: 'pCentro', staff: 'pInicio', tournaments: 'pTorneos', team: 'pEquipo', audit: 'pAuditoria' };
   const V = { page: 'home', dayKey: null, dept: 'all', stateKey: 'all', needle: '', unitFilter: 'all', trend: 'Golf', barIndex: null, agendaDate: null, edicion: null, seen: '' };
   try { const p = sessionStorage.getItem('dp13.page'); if (p && (NAV[p] || p === 'personal')) V.page = p; } catch (e) { /* */ }
-  const ORDEN = ['field', 'tournaments', 'staff', 'mail', 'audit', 'sales'];
-  function portada() { try { const x = JSON.parse(localStorage.getItem('dp13.portada') || 'null'); if (Array.isArray(x) && x.length && x.every((k) => ORDEN.includes(k))) return x; } catch (e) { /* */ } return ORDEN.slice(); }
+  const ORDEN = ['field', 'tournaments', 'staff', 'partes', 'mail', 'audit', 'sales'];
+  function portada() { try { const x = JSON.parse(localStorage.getItem('dp13.portada') || 'null'); if (Array.isArray(x) && x.length && x.every((k) => ORDEN.includes(k))) return x.includes('partes') || localStorage.getItem('dp13.partes') ? x : x.concat('partes'); } catch (e) { /* */ } return ORDEN.slice(); }
 
   // ---------- tema ----------
   const mqDark = window.matchMedia('(prefers-color-scheme: dark)');
@@ -428,7 +428,10 @@
     const sales = va ? { icon: 'euro', label: 'Ventas', title: money(va.total), note: 'Ayer · con IVA · corte ' + cierreHora() + (va.completo === false ? ' · incompleto' : ''), a: 'p:sales' }
       : vh ? { icon: 'euro', label: 'Ventas', title: money(vh.total), note: 'Con IVA · corte ' + vivoHora() + (vh.completo === false ? ' · incompleto' : ''), a: 'p:sales' }
       : { icon: 'euro', label: 'Ventas', title: d ? ND : 'Sin actualizar', note: 'Ventas de hoy de GolfManager', a: 'p:sales', attention: true };
-    return { field, tournaments, staff, mail, audit, sales };
+    // Partes diarios del equipo: una sola línea y solo si algo falla. Lo calcula despacho-equipo.js con su misma lectura.
+    const pz = (window.DPEQUIPO || {}).partes, pf = pz || [];
+    const partes = { icon: 'audit', label: 'Partes diarios', title: !pz ? 'Sin leer todavía' : !pf.length ? 'Nada pendiente' : pf.length === 1 ? pf[0].t : 'Partes diarios: ' + pf.length + ' cosas que mirar', note: pf.length === 1 ? pf[0].n : pf.length ? pf.map((x) => x.t).join('. ') : 'Campo, Gestión de Juego y cancha', a: 'partes:' + (pf.length ? pf[0].v : 'gj'), attention: pf.length > 0 };
+    return { field, tournaments, staff, partes, mail, audit, sales };
   }
   // Acciones del asistente por estado (en curso, para confirmar…): las mismas pastillas del Inicio anterior (#hAcc de app.js).
   function accAsistente() {
@@ -548,7 +551,7 @@
   function cambiarInicio(a, b, c, action) {
     if (a === 'layout5') { V.edicion = null; ajustesInicio(); return; }
     if (!V.edicion) return; const { orden, visibles } = V.edicion;
-    if (a === 'save5') { const p = orden.filter((k) => visibles.includes(k)); try { localStorage.setItem('dp13.portada', JSON.stringify(p)); } catch (e) { /* */ } V.edicion = null; close(); render(true); toast('Inicio actualizado'); return; }
+    if (a === 'save5') { const p = orden.filter((k) => visibles.includes(k)); try { localStorage.setItem('dp13.portada', JSON.stringify(p)); localStorage.setItem('dp13.partes', '1'); } catch (e) { /* */ } V.edicion = null; close(); render(true); toast('Inicio actualizado'); return; }
     if (a === 'restore5') { V.edicion = { orden: ORDEN.slice(), visibles: ORDEN.slice() }; ajustesInicio(action); return; }
     if (!orden.includes(b)) return;
     if (a === 'show5') { if (visibles.includes(b)) { if (visibles.length === 1) { toast('Deja al menos un apartado visible'); return; } visibles.splice(visibles.indexOf(b), 1); } else visibles.push(b); }
@@ -1327,6 +1330,7 @@
     if (/^(layout5|save5|restore5|show5|move5)$/.test(a)) return cambiarInicio(a, b, c, action);
     switch (a) {
       case 'go': return go(b);
+      case 'partes': go('team'); if (window.DPEQUIPO && window.DPEQUIPO.verPartes) window.DPEQUIPO.verPartes(b); return;
       case 'legacy': if (b === 'mfa') { close(); return legacyClick('#btnDosPasos'); } V.agIr = b === 'pReuniones' ? 'reu' : ''; return go(LEG2V[b] || 'home', c);
       case 'close': return close();
       case 'nueva': return nueva(); // P262
