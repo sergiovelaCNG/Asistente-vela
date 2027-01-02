@@ -48,7 +48,7 @@ function cab(k){if(k==='sales')return null;
 // P254 · recuadros de apoyo: cifras que Despacho ya tiene leídas; si falta el dato, el recuadro no sale.
 function recs(k,v){try{const D=window.DP10,S=D.state;
  if(k==='tasks'){const L=window.DP13.prioridades(),d=L.map(p=>{const it=S.items.find(x=>x.id===(p.id||(p.it||{}).id));return it?D.daysUntil(it.fecha_limite):null}).filter(x=>x!==null);if(L.length!==+v[0]||!L.length)return[];return[[d.filter(x=>x<0).length,'Con el plazo vencido',1],[d.filter(x=>x===0).length,'Vencen hoy'],[d.filter(x=>x>0&&x<=7).length,'Próximos 7 días']]}
- if(k==='mail'){const r=S.revision,P=r&&Array.isArray(r.pendientes_equipo)?r.pendientes_equipo:null;if(!P)return[];const m=P.filter(p=>p.bandeja==='Sergio');return[[m.filter(p=>typeof p.dias==='number'&&p.dias>=2).length,'Con 2 días o más',1],[P.length-m.length,'Clientes y equipo']]}
+ if(k==='mail'){const r=S.revision,P=r&&Array.isArray(r.pendientes_equipo)?r.pendientes_equipo:null;if(!P)return[];const m=(DP10.miCorreo()||[]).map(x=>x.p);return[[m.filter(p=>typeof p.dias==='number'&&p.dias>=2).length,'Con 2 días o más',1],[P.filter(p=>p.bandeja!=='Sergio').length,'Clientes y equipo']]}
  if(k==='agenda'){const n=i=>{const d=D.today();d.setDate(d.getDate()+i);return D.eventsOn(D.ymd(d))},s=new Set();for(let i=0;i<7;i++)n(i).forEach(e=>s.add(e.id));return[[n(0).length,'Hoy'],[n(1).length,'Mañana'],[s.size,'Próximos 7 días']]}
  if(k==='field'){const R=[...document.querySelectorAll('#v6pages .k-operation4 tbody tr')].map(r=>[...r.querySelectorAll('th,td')].map(x=>x.textContent.trim()));return R.filter(r=>!/^Golf/.test(r[0])&&/^\d+$/.test(r[r.length-1])).slice(0,3).map(r=>[r[r.length-1],r[0]+' por empezar'])}
 }catch(e){}return[]}

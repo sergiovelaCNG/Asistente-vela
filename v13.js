@@ -253,9 +253,9 @@
   // ---------- correo ----------
   function correo() {
     const r = S.revision; const pend = r && Array.isArray(r.pendientes_equipo) ? r.pendientes_equipo : null;
-    const mios = pend ? pend.filter((p) => p.bandeja === 'Sergio') : null;
+    const MC = D.miCorreo ? D.miCorreo() : null, mios = MC ? MC.map((x) => x.p) : null; // P246 F9
     const borr = (S.solicitudes || []).filter((s) => s.tipo === 'borrador' && (s.estado === 'pendiente' || s.estado === 'error')).length;
-    return { ok: !!pend, mios: mios ? mios.length : 0, viejos: mios ? mios.filter((p) => typeof p.dias === 'number' && p.dias >= 2).length : 0, equipo: pend ? pend.length - mios.length : 0, borr, at: r && r.at };
+    return { ok: !!pend, mios: mios ? mios.length : 0, viejos: mios ? mios.filter((p) => typeof p.dias === 'number' && p.dias >= 2).length : 0, equipo: pend ? pend.filter((p) => p.bandeja !== 'Sergio').length : 0, borr, at: r && r.at };
   }
 
   // ---------- auditoría (P211) ----------
@@ -440,14 +440,15 @@
   // normal y, debajo, una línea por cada cosa que mirar. Sustituye a «El centro de un vistazo», «Esperan tu respuesta» y «Tus prioridades».
   function filaCorreo5(x) {
     const p = x.p, u = p.enlace ? D.urlOk(p.enlace) : '';
-    return '<a class="decision5 correo5"' + (u ? ' href="' + esc(u) + '" target="_blank" rel="noopener"' : ' href="#" data-v6a="go:mail"') + '><span class="mark5">' + icon('mail', 19) + '</span><span class="content5"><strong>' + esc(x.frase || p.asunto || 'Sin asunto') + '</strong><small>' + esc(['Espera tu respuesta', x.frase ? p.asunto : p.area, x.prot ? 'datos protegidos' : ''].filter(Boolean).join(' · ')) + '</small></span><span class="limit5">' + esc(cap(x.hace)) + (x.fecha ? '<em>Fecha: ' + esc(x.fecha.txt) + '</em>' : '') + '</span>' + icon('right', 15, 'go5') + '</a>';
+    return '<a class="decision5 correo5"' + (u ? ' href="' + esc(u) + '" target="_blank" rel="noopener"' : ' href="#" data-v6a="go:mail"') + '><span class="mark5">' + icon('mail', 19) + '</span><span class="content5"><strong>' + esc(x.frase || p.asunto || 'Sin asunto') + '</strong><small>' + esc([x.ayuda ? x.ayuda + ' pide ayuda' : 'Espera tu respuesta', x.frase ? p.asunto : p.area, x.prot ? 'datos protegidos' : ''].filter(Boolean).join(' · ')) + '</small></span><span class="limit5">' + esc(cap(x.hace)) + (x.fecha ? '<em>Fecha: ' + esc(x.fecha.txt) + '</em>' : '') + '</span>' + icon('right', 15, 'go5') + '</a>';
   }
-  // Orden: vencido, vence hoy, correo con dos días o más (o con fecha de hoy o mañana) y el resto de prioridades. Un mismo hilo sale una vez.
+  // Orden: un compañero que pide ayuda, vencido, vence hoy, correo con dos días o más (o con fecha de hoy o mañana) y el resto de prioridades. Un mismo hilo sale una vez.
   // Si hay correo que corre prisa, uno de los tres sitios es siempre suyo: lo vencido no puede taparlo.
   function decisiones5() {
     const PT = prioridades(), M = (D.miCorreo && D.miCorreo()) || null, n = (it) => D.daysUntil(it.fecha_limite), vistos = new Set(), L = [];
     const mete = (tipo, x, hilo) => { if (hilo && vistos.has(hilo)) return; if (hilo) vistos.add(hilo); L.push({ tipo, x }); };
     const prisa = (it) => n(it) !== null && n(it) <= 0;
+    (M || []).filter((x) => x.ayuda).forEach((x) => mete('correo', x, x.p.thread_id)); // P246 F9: primero, el equipo que pide ayuda
     PT.filter(prisa).forEach((it) => mete('asunto', it, it.hilo_id));
     (M || []).filter((x) => (typeof x.p.dias === 'number' && x.p.dias >= 2) || (x.fecha && x.fecha.n <= 1)).forEach((x) => mete('correo', x, x.p.thread_id));
     PT.filter((it) => !prisa(it)).forEach((it) => mete('asunto', it, it.hilo_id));
@@ -756,7 +757,7 @@
     const c = correo(), r = S.revision, P = r && Array.isArray(r.pendientes_equipo) ? r.pendientes_equipo : null;
     const nav = '<div class="p7nav">' + primary('go:mail', 'Abrir Correo') + secondary('mailteam', 'Buzón del equipo') + '</div>';
     if (!c.ok) { panel('Correo', top7({ eyebrow: 'Correo · pendientes', big: caido() ? ND : 'Sin revisión', tone: 'muted', sub: caido() ? 'Sin conexión con Despacho.' : 'La revisión del correo de hoy aún no ha llegado.' }) + nav); return; }
-    const mios = P.filter((p) => p.bandeja === 'Sergio'), equipo = P.filter((p) => p.bandeja !== 'Sergio');
+    const mios = (D.miCorreo() || []).map((x) => x.p), equipo = P.filter((p) => p.bandeja !== 'Sergio');
     const dias = (p) => typeof p.dias === 'number' ? p.dias : null;
     const tramo = (L) => [['1 día o menos', L.filter((p) => dias(p) !== null && dias(p) <= 1).length], ['2 días', L.filter((p) => dias(p) === 2).length], ['3 a 6 días', L.filter((p) => dias(p) >= 3 && dias(p) <= 6).length], ['7 días o más', L.filter((p) => dias(p) >= 7).length]].filter((x) => x[1]);
     const porB = {}; equipo.forEach((p) => { const k = p.bandeja || 'Sin bandeja'; porB[k] = (porB[k] || 0) + 1; });

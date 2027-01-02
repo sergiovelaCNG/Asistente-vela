@@ -134,7 +134,22 @@
     return { p, frase, prot, fecha: prot ? null : fechaCerca((p.asunto || '') + ' · ' + frase), hace: typeof p.dias !== 'number' ? '' : p.dias <= 1 ? 'menos de 24 h' : 'hace ' + p.dias + ' días' };
   }
   // Primero lo que habla de una fecha cercana; después, lo más antiguo.
-  D.miCorreo = () => { const r = D.state.revision; return r && Array.isArray(r.pendientes_equipo) ? r.pendientes_equipo.filter((p) => p.bandeja === 'Sergio').map(correoFicha).sort((a, b) => (a.fecha ? a.fecha.n : 99) - (b.fecha ? b.fecha.n : 99) || (b.p.dias ?? -1) - (a.p.dias ?? -1)) : null; };
+  // P246 F9 (02/01/2027, Sr. Vela: «mi equipo necesita ayuda»): un compañero que le pide ayuda. Sale de Asuntos (agente de correo, turno suyo), sin esperar a la revisión del buzón.
+  const hilos = (p) => String(p.thread_id || '').toLowerCase();
+  function pidenAyuda() {
+    const sol = D.state.solicitudes || [], vistos = new Set();
+    return (D.state.items || []).filter((x) => x.origen === 'agente_correo' && x.estado === 'pendiente' && x.turno === 'sergio' && /^Pide ayuda · /.test(x.novedad || '') && x.hilo_id && x.enlace
+      && !sol.some((s) => s.tipo === 'cerrar' && s.estado === 'hecha' && s.enlace === x.enlace && String(s.at || '') > String(x.turno_desde || '')))
+      .sort((a, b) => String(a.turno_desde || '').localeCompare(String(b.turno_desde || ''))).filter((x) => !vistos.has(x.hilo_id) && vistos.add(x.hilo_id));
+  }
+  const haceRato = (t) => { const m = Math.max(0, Math.round((Date.now() - Date.parse(t)) / 6e4)); return !Number.isFinite(m) ? '' : m < 1 ? 'ahora mismo' : m < 60 ? 'hace ' + m + ' min' : m < 1440 ? 'hace ' + Math.floor(m / 60) + ' h' : m < 2880 ? 'hace 1 día' : 'hace ' + Math.floor(m / 1440) + ' días'; };
+  // Orden: quien pide ayuda, lo que habla de una fecha cercana y, después, lo más antiguo. Un hilo sale una vez.
+  D.miCorreo = () => { const r = D.state.revision, A = pidenAyuda(), ids = new Set(A.map((x) => String(x.hilo_id).toLowerCase())); if (!(r && Array.isArray(r.pendientes_equipo)) && !A.length) return null;
+    const M = r && Array.isArray(r.pendientes_equipo) ? r.pendientes_equipo.filter((p) => p.bandeja === 'Sergio') : [];
+    const ay = A.map((x) => { const q = M.find((p) => hilos(p) === String(x.hilo_id).toLowerCase()), prot = /^Correo con datos protegidos/.test(x.titulo || ''), ms = Date.now() - Date.parse(x.turno_desde);
+      const p = Object.assign({ thread_id: x.hilo_id, enlace: x.enlace, bandeja: 'Sergio', estado: 'sin respuesta' }, q || {}, { area: 'Tu equipo', asunto: (q && q.asunto) || (prot ? 'Problema de un cliente' : x.titulo), dias: Number.isFinite(ms) ? Math.max(0, Math.floor(ms / 864e5)) : null });
+      const f = correoFicha(p); return Object.assign(f, { ayuda: String(x.novedad).split(' · ')[1] || 'Un compañero', desde: x.turno_desde, hace: haceRato(x.turno_desde) }); });
+    return ay.concat(M.filter((p) => !ids.has(hilos(p))).map(correoFicha).sort((a, b) => (a.fecha ? a.fecha.n : 99) - (b.fecha ? b.fecha.n : 99) || (b.p.dias ?? -1) - (a.p.dias ?? -1))); };
   function renderCorreo() {
     const el = $('#v10Correo'); if (!el) return;
     const r = D.state.revision;
@@ -154,9 +169,9 @@
         '<small>' + esc([p.area, p.bandeja && p.bandeja !== p.area ? 'bandeja ' + p.bandeja : '', preg ? 'pregunta abierta' : est ? 'sin respuesta' : ''].filter(Boolean).join(' · ')) + (pasada ? ' <span class="v10p a">fecha de servicio pasada: responder o cerrar</span>' : '') + '</small></span>' +
         '<span class="v10acts">' + (p.enlace ? '<a class="v10b" href="' + esc(D.urlOk(p.enlace)) + '" target="_blank" rel="noopener">Gmail</a><button type="button" class="v10b" data-v10fwd="' + k + '">Pasar</button>' : '') + '</span></li>';
     };
-    const filaMia = (x) => { const p = x.p, d = typeof p.dias === 'number' ? p.dias : null, k = r.pendientes_equipo.indexOf(p), t = x.frase || p.asunto || 'Sin asunto', u = p.enlace ? esc(D.urlOk(p.enlace)) : '';
-      return '<li class="v10m pcM"><span class="v10age ' + (d >= 3 ? 'r' : d >= 2 ? 'a' : '') + '">' + (d === null ? '—' : d + ' d') + '</span><span class="v10mt">' + (x.fecha ? '<span class="v10p a pcF">Fecha: ' + esc(x.fecha.txt) + '</span>' : '') + (u ? '<a href="' + u + '" target="_blank" rel="noopener">' + esc(t) + '</a>' : esc(t)) +
-        '<small>' + esc([x.frase ? p.asunto : '', p.area, x.prot ? 'datos protegidos: ábrelo en Gmail' : ''].filter(Boolean).join(' · ')) + '</small></span>' +
+    const filaMia = (x) => { const p = x.p, d = typeof p.dias === 'number' ? p.dias : null, k = x.ayuda ? 'h:' + p.thread_id : r.pendientes_equipo.indexOf(p), t = x.frase || p.asunto || 'Sin asunto', u = p.enlace ? esc(D.urlOk(p.enlace)) : '';
+      return '<li class="v10m pcM"><span class="v10age ' + (d >= 3 ? 'r' : d >= 2 ? 'a' : '') + '">' + (d === null ? '—' : x.ayuda && d < 1 ? 'hoy' : d + ' d') + '</span><span class="v10mt">' + (x.ayuda ? '<span class="v10p a pcF">' + esc(x.ayuda) + ' pide ayuda</span>' : '') + (x.fecha ? '<span class="v10p a pcF">Fecha: ' + esc(x.fecha.txt) + '</span>' : '') + (u ? '<a href="' + u + '" target="_blank" rel="noopener">' + esc(t) + '</a>' : esc(t)) +
+        '<small>' + esc([x.frase ? p.asunto : '', x.ayuda ? x.hace : p.area, x.prot ? 'datos protegidos: ábrelo en Gmail' : ''].filter(Boolean).join(' · ')) + '</small></span>' +
         '<span class="v10acts">' + (u ? '<a class="v10b" href="' + u + '" target="_blank" rel="noopener">Gmail</a><button type="button" class="v10b" data-v10fwd="' + k + '">Pasar</button>' : '') + '</span></li>'; };
     const corta = (id, L, fn) => { const ab = C.abierto[id]; return '<ul class="v10ml">' + (ab ? L : L.slice(0, TOPE)).map(fn).join('') + '</ul>' + (L.length > TOPE ? '<button type="button" class="v10b v10mas-dec" data-v10abre="' + id + '">' + (ab ? 'Ver solo los ' + TOPE + ' primeros' : 'Ver los ' + L.length) + '</button>' : ''); };
     const grupo = (id, t, L, vacio, nota) => '<section class="v10card" data-v10g="' + id + '"><div class="v10h"><h2>' + t + '</h2><span class="v10n">' + L.length + '</span>' + (nota ? '<span class="v10src">' + nota + '</span>' : '') + '</div>' + (L.length ? corta(id, L, fila) : '<p class="v10vacio">' + vacio + '</p>') + '</section>';
@@ -164,8 +179,8 @@
     const maxB = Math.max(1, ...Object.values(porB).map((x) => x.n));
     el.innerHTML = '<div class="v10top"><div><h1 class="v10t1">Correo</h1><p class="v10sub">Lo que espera respuesta de verdad. Un borrador no cuenta como respondido. ' + (r && r.at ? 'Comprobado en Gmail ' + esc(cuando(r.at)) + '.' : 'Aún sin revisión del correo.') + '</p></div>' +
       '<div class="v10seg" role="group" aria-label="Bandeja">' + [['mio', 'Mi correo'], ['equipo', 'Clientes y equipo']].map(([k, t]) => '<button type="button" data-v10vista="' + k + '" aria-pressed="' + (C.vista === k) + '">' + t + '</button>').join('') + '</div></div>' +
-      (pend === null ? '<p class="v10vacio">Sin datos de correo todavía: el informe y las revisiones lo rellenan.</p>' :
-        '<div class="v10cols"><div class="v10col">' + (C.vista === 'mio' ? ((L) => '<section class="v10card" data-v10g="mios"><div class="v10h"><h2>Esperan tu respuesta</h2><span class="v10n">' + L.length + '</span><span class="v10src">primero lo que tiene fecha cercana</span></div>' + (L.length ? corta('mios', L, filaMia) : '<p class="v10vacio">Nadie espera respuesta tuya.</p>') + '</section>')(D.miCorreo() || []) : grupo('urg', 'Urgente', urg, 'Nada urgente en esta bandeja.', 'más de 2 días o reclamación') + grupo('pend', 'Pendiente', resto, 'Nada más pendiente.', 'última palabra del cliente')) +
+      (pend === null && !(D.miCorreo() || []).length ? '<p class="v10vacio">Sin datos de correo todavía: el informe y las revisiones lo rellenan.</p>' :
+        '<div class="v10cols"><div class="v10col">' + (C.vista === 'mio' ? ((L) => '<section class="v10card" data-v10g="mios"><div class="v10h"><h2>Esperan tu respuesta</h2><span class="v10n">' + L.length + '</span><span class="v10src">primero tu equipo y lo que tiene fecha cercana</span></div>' + (L.length ? corta('mios', L, filaMia) : '<p class="v10vacio">Nadie espera respuesta tuya.</p>') + '</section>')(D.miCorreo() || []) : grupo('urg', 'Urgente', urg, 'Nada urgente en esta bandeja.', 'más de 2 días o reclamación') + grupo('pend', 'Pendiente', resto, 'Nada más pendiente.', 'última palabra del cliente')) +
         '<section class="v10card"><div class="v10h"><h2>Borradores y peticiones en curso</h2><span class="v10n">' + sol.length + '</span><span class="v10src">no cuentan como respuesta</span></div>' +
         (sol.length ? '<ul class="v10ml">' + sol.map((s) => '<li class="v10m"><span class="v10age ' + (s.estado === 'error' ? 'r' : 'a') + '">' + (s.estado === 'error' ? 'error' : 'sin enviar') + '</span><span class="v10mt">' + esc(solTxt(s)) + '<small>' + esc(cuando(s.at)) + '</small></span><span></span></li>').join('') + '</ul>' : '<p class="v10vacio">Ningún borrador ni reenvío pendiente.</p>') + '</section>' + '</div>' +
         '<div class="v10col"><section class="v10card"><div class="v10h"><h2>Por bandeja</h2><span class="v10src">pendientes · en negrita, más de 2 días</span></div><div class="v10bars">' +
@@ -234,7 +249,7 @@
     const r = e.target.closest('[data-v10r]'); if (r) { elegir(B.res[Number(r.dataset.v10r)]); return; }
     const v = e.target.closest('[data-v10vista]'); if (v) { D.v10Vista(v.dataset.v10vista); return; }
     const ab = e.target.closest('[data-v10abre]'); if (ab) { C.abierto[ab.dataset.v10abre] = !C.abierto[ab.dataset.v10abre]; try { D.render(); } catch (er) { renderCorreo(); } return; } // V12.10.1 (17/12/2026): «Ver los N» repinta todo, para que no se pierdan «Cerrar» (P195) ni las secciones de V11
-    const f = e.target.closest('[data-v10fwd]'); if (f) { const rv = D.state.revision; const p = rv && Array.isArray(rv.pendientes_equipo) ? rv.pendientes_equipo[Number(f.dataset.v10fwd)] : null; if (p && p.enlace) D.openFwd({ equipo: true, titulo: p.asunto || 'Sin asunto', enlace: p.enlace }); return; }
+    const f = e.target.closest('[data-v10fwd]'); if (f) { const rv = D.state.revision; const kf = f.dataset.v10fwd, p = kf.startsWith('h:') ? ((D.miCorreo() || []).find((x) => x.p.thread_id === kf.slice(2)) || {}).p : rv && Array.isArray(rv.pendientes_equipo) ? rv.pendientes_equipo[Number(kf)] : null; if (p && p.enlace) D.openFwd({ equipo: true, titulo: p.asunto || 'Sin asunto', enlace: p.enlace }); return; }
     const a = e.target.closest('[data-v10ask]'); if (a) { const it = D.state.items.find((x) => x.id === a.dataset.v10ask); if (it) { const t = $('#chTxt'); if (t && !t.value) t.value = 'Sobre «' + it.titulo + '»: '; D.openChat(false); } return; }
     const m = e.target.closest('[data-v10]'); if (m) { const k = m.dataset.v10; cerrarHoja(); if (k === 'buscar') abrirBuscador(); else if (k === 'fuentes') verFuentes(); else if (k === 'tema') D.toggleTema(); else if (k === 'dospasos') { const b = document.getElementById('btnDosPasos'); if (b) b.click(); } else if (k === 'personal') $('#tabPer').click(); return; }
     if (e.target.closest('#v10Fresh')) { verFuentes(); return; }

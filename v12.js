@@ -101,7 +101,7 @@
     const venc = items.filter((x) => x.fecha_limite && String(x.fecha_limite).slice(0, 10) < hoy).length;
     let firma = 0; try { firma = (D.firmaList() || []).length; } catch (e) { /* */ }
     const deleg = items.filter((x) => x.tipo === 'seguimiento'); let delV = 0; try { delV = (D.vencidosEnc() || []).length; } catch (e) { /* */ }
-    const pend = pendientes(); const mios = pend ? pend.filter((p) => p.bandeja === 'Sergio') : null; const eq = pend ? pend.filter((p) => p.bandeja !== 'Sergio') : null;
+    const pend = pendientes(); const mios = pend ? (D.miCorreo() || []).map((x) => x.p) : null; const eq = pend ? pend.filter((p) => p.bandeja !== 'Sergio') : null;
     const late = (L) => L ? L.filter((p) => typeof p.dias === 'number' && p.dias >= 2).length : 0;
     const recl = eq ? eq.filter((p) => /reclama/i.test(p.area || '')).length : 0;
     const filas = [
@@ -246,7 +246,7 @@
     pc.dataset.vista = D.v10VistaAct ? D.v10VistaAct() : 'mio';
     const pend = pendientes();
     if (pend) document.querySelectorAll('#v10Correo [data-v10vista]').forEach((b) => {
-      const n = pend.filter((p) => (b.dataset.v10vista === 'mio') === (p.bandeja === 'Sergio')).length;
+      const n = b.dataset.v10vista === 'mio' ? (D.miCorreo() || []).length : pend.filter((p) => p.bandeja !== 'Sergio').length;
       if (!b.querySelector('.v12n')) b.insertAdjacentHTML('beforeend', ' <span class="v12n"></span>'); b.querySelector('.v12n').textContent = n;
     });
   }
