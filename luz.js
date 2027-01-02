@@ -21,7 +21,7 @@ const U={};const ult=k=>U[k]||null;
 const abre=a=>{const b=document.createElement('button');b.type='button';b.hidden=true;b.dataset.v6a=a;document.getElementById('v6cont').append(b);b.click();b.remove()};
 function bolsas(){window.DP13.go('team');let n=0;const i=setInterval(()=>{try{const w=document.getElementById('equipoFrame').contentWindow,b=w.document.querySelector('#nav [data-v=material]');if(b){b.click();clearInterval(i);setTimeout(()=>{const c=w.document.querySelector("#nav [data-v=material]");if(c)c.scrollIntoView({inline:"center",block:"nearest"})},300)}}catch(e){}if(++n>40)clearInterval(i)},250)}
 window.__bolsas=bolsas;
-function cab(k){
+function cab(k){if(k==='sales')return null;
  if(k==='super'){const h=$('#v6pages .k-sup-hero h2');if(h&&!h.querySelector('.lz-n')){const m=h.textContent.match(/^(\d+)\s+(.*)$/);if(m){h.textContent=' '+m[2];const n=document.createElement('span');n.className='lz-n';n.textContent=m[1];h.prepend(n)}}return null}
  if(k==='staff'){const n=num(k);return[n,n?pl(n,'fichaje','fichajes')+' por revisar hoy.':'fichajes por revisar. Todo en orden.']}
  if(k==='personal'){const h=[...document.querySelectorAll('#appView .shead')].find(x=>/30 días/.test(x.textContent)&&x.offsetWidth),m=h&&h.textContent.match(/días\s*(\d+)/);return m?[m[1],pl(+m[1],'vencimiento','vencimientos')+' en los próximos 30 días.']:ult(k)}

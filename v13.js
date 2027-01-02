@@ -110,8 +110,9 @@
 
   // ---------- estado de la vista ----------
   P.super = 'M12 2.5 4 6v5.5c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10V6ZM8 12h2l1.5-3 2 6 1.2-3H17';
-  const NAV = { home: 'Inicio', super: 'Supervisor', tasks: 'Asuntos', requests: 'Peticiones', mail: 'Correo', agenda: 'Agenda', field: 'Campo', staff: 'Fichajes', tournaments: 'Torneos', team: 'Equipo', audit: 'Auditoría' };
-  const LEG = { home: 'pInicio', super: 'pInicio', tasks: 'pTuyo', requests: 'pPeticiones', mail: 'pCorreo', agenda: 'pReuniones', field: 'pCentro', staff: 'pInicio', tournaments: 'pTorneos', team: 'pEquipo', audit: 'pAuditoria' };
+  P.sales = P.euro;
+  const NAV = { sales: 'Ventas', home: 'Inicio', super: 'Supervisor', tasks: 'Asuntos', requests: 'Peticiones', mail: 'Correo', agenda: 'Agenda', field: 'Campo', staff: 'Fichajes', tournaments: 'Torneos', team: 'Equipo', audit: 'Auditoría' };
+  const LEG = { sales: 'pInicio', home: 'pInicio', super: 'pInicio', tasks: 'pTuyo', requests: 'pPeticiones', mail: 'pCorreo', agenda: 'pReuniones', field: 'pCentro', staff: 'pInicio', tournaments: 'pTorneos', team: 'pEquipo', audit: 'pAuditoria' };
   const V = { page: 'home', dayKey: null, dept: 'all', stateKey: 'all', needle: '', unitFilter: 'all', trend: 'Golf', barIndex: null, agendaDate: null, edicion: null, seen: '' };
   try { const p = sessionStorage.getItem('dp13.page'); if (p && (NAV[p] || p === 'personal')) V.page = p; } catch (e) { /* */ }
   const ORDEN = ['field', 'tournaments', 'staff', 'mail', 'audit', 'sales'];
@@ -189,7 +190,7 @@
     rail.innerHTML = K('<aside aria-label="Barra lateral"><div class="brand row">' + seal + '<div><b>Despacho</b><small>Dirección Deportiva</small></div></div>' +
       btn('search', icon('search', 18) + '<span>Buscar</span><kbd>Ctrl K</kbd>', 'searchbtn', 'Buscar en Despacho') +
       '<nav aria-label="Principal"><div class="group">Mi despacho</div>' + ['home', 'super', 'tasks', 'requests', 'mail', 'agenda'].map((k) => navbtn(k, c)).join('') +
-      '<div class="group">Gestión del CNG</div>' + ['field', 'staff', 'tournaments', 'team', 'audit'].map((k) => navbtn(k, c)).join('') + aPanel(btn('', icon('tele') + '<span class="navtxt">Smart Panel</span>', 'navbtn', 'Smart Panel')) + '</nav><div class="grow"></div>' +
+      '<div class="group">Gestión del CNG</div>' + ['field', 'sales', 'staff', 'tournaments', 'team', 'audit'].map((k) => navbtn(k, c)).join('') + aPanel(btn('', icon('tele') + '<span class="navtxt">Smart Panel</span>', 'navbtn', 'Smart Panel')) + '</nav><div class="grow"></div>' +
       btn('personal', icon('user') + '<span class="navtxt">Personal</span>', 'navbtn ' + (V.page === 'personal' ? 'active' : ''), 'Personal') +
       btn('prefs', icon('settings') + '<span class="navtxt">Ajustes</span>', 'navbtn', 'Ajustes') +
       btn('profile', '<span class="avatar">' + esc(nm.slice(0, 1).toUpperCase()) + 'V</span><div class="grow"><b>' + esc(nm) + ' Vela</b><small>Dirección Deportiva</small></div>' + icon('switch', 16), 'account row', 'Perfil y acceso') + '</aside>');
@@ -496,10 +497,12 @@
     const ua = cw ? cw.unidades.alquileres : u && u.alquileres, alq = ua && ua.version === 'P111' && ua.hoy ? ua.hoy : null;
     const baja = (k, t) => btn('p:field', '<span class="tit5">' + t + '</span><b>' + (alq && typeof alq[k] === 'number' ? digits(alq[k]) : '—') + '</b><small>' + (alq && typeof alq[k] === 'number' ? (cw ? 'Cobrados ayer' : 'Cobrados hoy') : 'Sin dato') + '</small>', 'cif5 cif5b');
     const v = vh || va;
-    const ventas = btn('p:sales', '<span class="tit5">' + icon('euro', 18) + (va ? 'Ventas de ayer' : 'Ventas') + '</span><b>' + (v ? esc(euro0(v.total)) : '—') + '</b><small>' + (v ? 'Con IVA, hasta las ' + esc(va ? cierreHora() : vivoHora()) : 'Sin actualizar') + '</small>' + (v && v.completo === false ? '<small class="baja5">Lectura incompleta</small>' : ''), 'cif5');
+    const rv = vh && VT.sem ? ', a esta hora: ' + euro0(VT.sem) : vh && diaVal('ventas', addYmd(hoyYmd(), -7)) !== null ? ', al cierre: ' + euro0(diaVal('ventas', addYmd(hoyYmd(), -7))) : '';
+    const ventas = btn('vent:hoy', '<span class="tit5">' + icon('euro', 18) + (va ? 'Ventas de ayer' : 'Ventas') + '</span><b>' + (v ? esc(euro0(v.total)) : '—') + '</b><small>' + (v ? 'Con IVA, hasta las ' + esc(va ? cierreHora() : vivoHora()) : 'Sin actualizar') + '</small>' + (v && v.completo === false ? '<small class="baja5">Lectura incompleta</small>' : rv ? '<small>' + esc(cap(new Date(hoyYmd() + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'long' })) + ' pasado' + rv) + '</small>' : ''), 'cif5');
+    const per = V.per5 || 'hoy', tabs = '<div class="per5">' + segments('per5', PERS, per) + '</div>'; // P263
     const sub = d ? (d.deAyer ? 'Reservas de hoy según la lectura de ayer a las ' : 'Hoy, con la lectura de las ') + vivoHora() + '.' : 'GolfManager no tiene lectura de hoy.';
-    return '<section class="card centro5"><div class="cab5"><h2>Cómo va el centro</h2><p>' + esc(sub + (stale ? ' ' + cap(stale) + '.' : '') + ' Toca una cifra para ver el detalle.') + '</p></div><div class="cifs5">' +
-      alta('Golf', 'golf', 'Reservas', 'por salir') + ventas + alta('Escuela', 'team', 'Clases', 'por dar') + alta('Fitting', 'speed', 'Fitting', 'por hacer') + '</div><div class="cifs5 cifs5b">' + baja('buggies', 'Buggies') + baja('carros_electricos', 'Carros eléctricos') + baja('carros_manuales', 'Carros manuales') + '</div>' + mirar5() + '</section>';
+    return '<section class="card centro5"><div class="cab5"><h2>Cómo va el centro</h2><p>' + esc(per === 'hoy' ? sub + (stale ? ' ' + cap(stale) + '.' : '') + ' Toca una cifra para ver el detalle.' : rango5(+per.slice(1)) + ', días cerrados. Toca una cifra para ver el detalle.') + '</p>' + tabs + '</div>' + (per !== 'hoy' ? cifras5(per) : '<div class="cifs5">' +
+      alta('Golf', 'golf', 'Reservas', 'por salir') + ventas + alta('Escuela', 'team', 'Clases', 'por dar') + alta('Fitting', 'speed', 'Fitting', 'por hacer') + '</div><div class="cifs5 cifs5b">' + baja('buggies', 'Buggies') + baja('carros_electricos', 'Carros eléctricos') + baja('carros_manuales', 'Carros manuales') + '</div>') + mirar5() + '</section>';
   }
   // Una línea por cada cosa que mirar. Un dato que no ha llegado también sale: el silencio no puede parecer «todo bien».
   function mirar5() {
@@ -522,7 +525,7 @@
     return '<div class="mirar5"><div class="mirc5"><h3>Para mirar</h3>' + btn('layout5', icon('tune5', 16) + 'Personalizar', 'textbtn edit5') + '</div>' + (F.map((x) => btn(x[0], icon(x[1], 19) + '<span class="mirt5"><strong>' + esc(x[2]) + '</strong><small>' + esc(x[3]) + '</small></span>' + icon('right', 15, 'go5'), 'mirf5')).join('') || '<p class="nada5">' + (caido() ? 'Sin conexión: no se puede comprobar.' : S.loaded ? 'Nada más que mirar ahora.' : 'Cargando…') + '</p>') + '</div>';
   }
   function pageHome() {
-    const C5 = citas(); leerNormal();
+    const C5 = citas(); leerNormal(); leerVentas();
     return '<div class="arView desk5 corto5">' + hero(false) + accAsistente() + '<div class="topRow5">' + decideHoy() +
       '<section class="card timing5"><div class="line heading5"><h2>Próximas citas</h2>' + navLink('go:agenda', 'Ver agenda') + '</div>' +
       '<div class="rows5 next5">' + (C5.slice(0, 3).map(lineaCita).join('') || '<div class="nothing5">' + icon('agenda', 22) + '<strong>' + (caido() ? 'Agenda no disponible · sin conexión' : S.loaded ? 'Sin próximas citas' : 'Cargando…') + '</strong>' + navLink('go:agenda', 'Ver agenda') + '</div>') + '</div></section></div>' +
@@ -842,7 +845,7 @@
     panel('Mi perfil', '<div class="row"><span class="avatar" style="width:60px;height:60px;font-size:20px">' + esc(nm.slice(0, 1)) + 'V</span><div><h2>' + esc(nm) + ' Vela</h2><small>Dirección Deportiva · Centro Nacional de Golf</small></div></div><div>' +
       row('go:home', 'home', 'blue', 'Despacho', 'Centro Nacional de Golf') + row('personal', 'user', 'violet', 'Personal', 'Libreta y asuntos separados del CNG') + row('prefs', 'settings', 'gray', 'Ajustes') + row('logout', 'out', 'gray', 'Cerrar sesión') + '</div>');
   }
-  function morePanel() { panel('Más', '<div>' + ['super', 'requests', 'agenda', 'field', 'staff', 'tournaments', 'team', 'audit'].map((k) => row('go:' + k, k, 'blue', NAV[k], k === 'team' && counts().team ? cantidad(counts().team, 'necesidad espera su respuesta', 'necesidades esperan su respuesta') : '')).join('') + aPanel(row('', 'tele', 'blue', 'Smart Panel')).replace('text-decoration:none', 'text-decoration:none;color:inherit') + row('visita', 'eye', 'blue', 'Modo visitas', 'Esconde importes, correos y nombres') + row('personal', 'user', 'violet', 'Personal') + row('profile', 'user', 'violet', 'Mi perfil y acceso') + row('prefs', 'settings', 'gray', 'Ajustes') + '</div>'); }
+  function morePanel() { panel('Más', '<div>' + ['super', 'requests', 'agenda', 'field', 'sales', 'staff', 'tournaments', 'team', 'audit'].map((k) => row('go:' + k, k, 'blue', NAV[k], k === 'team' && counts().team ? cantidad(counts().team, 'necesidad espera su respuesta', 'necesidades esperan su respuesta') : '')).join('') + aPanel(row('', 'tele', 'blue', 'Smart Panel')).replace('text-decoration:none', 'text-decoration:none;color:inherit') + row('visita', 'eye', 'blue', 'Modo visitas', 'Esconde importes, correos y nombres') + row('personal', 'user', 'violet', 'Personal') + row('profile', 'user', 'violet', 'Mi perfil y acceso') + row('prefs', 'settings', 'gray', 'Ajustes') + '</div>'); }
   function eventPanel(id) {
     const e = (S.events || []).find((x) => String(x.id) === String(id)); if (!e) return;
     const d = new Date(e.inicio).toLocaleDateString('en-CA', { timeZone: TZ });
@@ -1062,6 +1065,7 @@
     if (V.page === 'home') return pageHome();
     if (V.page === 'field') return pageField();
     if (V.page === 'staff') return pageStaff();
+    if (V.page === 'sales') return pageSales(); // P263
     if (V.page === 'super') return window.DPSUP ? window.DPSUP.pagina() : '';
     return pageLegacy(V.page);
   }
@@ -1100,7 +1104,7 @@
     if (V.page === 'personal') { if ($('#per') && $('#per').hidden) { V.page = 'home'; render(); } return; }
     const vis = Object.keys(LEG2V).find((id) => { const el = document.getElementById(id); return el && !el.hidden && !$('#cng').hidden; });
     if (vis && LEG2V[vis] !== V.page) { V.page = LEG2V[vis]; if (V.page === 'agenda') V.agTab = 'reu'; pintado = ''; render(); }
-    else if (!vis && $('#pInicio') && !$('#pInicio').hidden && !['home', 'staff', 'super'].includes(V.page)) { V.page = 'home'; pintado = ''; render(); }
+    else if (!vis && $('#pInicio') && !$('#pInicio').hidden && !['home', 'staff', 'super', 'sales'].includes(V.page)) { V.page = 'home'; pintado = ''; render(); }
     if ($('#per') && !$('#per').hidden && V.page !== 'personal') { V.page = 'personal'; render(); }
   }
 
@@ -1203,6 +1207,114 @@
     f.textContent = 'Escribe el motivo antes de marcar «' + b.textContent.trim() + '»: queda en el registro.'; n.focus();
   }, true);
 
+  // ---------- P263 · Ventas y periodos ----------
+  // Sin flujo ni tabla nuevos. Ventas: finanzas_cfo (CFO Cockpit) trae el acumulado del mes con IVA; cada día es la diferencia entre dos
+  // acumulados. Reservas: última lectura de cada día (reservas_historico). Alquileres: panel_alquileres. Un día sin dato es null, nunca cero.
+  const VT = { at: 0, cargando: false, ok: null, dias: {}, meses: [], ult: '', alq: {}, sem: null, r: {}, rAt: {}, rCarga: {}, rMal: {} };
+  const r2 = (n) => Math.round(n * 100) / 100, PERS = { hoy: 'Hoy', d7: '7 días', d30: '30 días' }, repinta5 = () => { if (V.page === 'home' || V.page === 'sales') render(true); };
+  async function leerVentas() {
+    if (!D.sb || VT.cargando || Date.now() - VT.at < (VT.ok ? 6e5 : 6e4)) return;
+    VT.cargando = true; VT.at = Date.now();
+    try {
+      const d = vivo(), [f, a, s] = await Promise.all([
+        D.sb.from('finanzas_cfo').select('id,vm:datos->ingresos->venta_mes,um:datos->ingresos->por_unidad_mes').gte('id', addYmd(hoyYmd(), -760)).order('id', { ascending: true }).limit(1000),
+        D.sb.from('panel_alquileres').select('fecha,buggies:datos->buggies,carros_electricos:datos->carros_electricos,carros_manuales:datos->carros_manuales,v:datos->uso->v').gte('fecha', addYmd(hoyYmd(), -70)).limit(200),
+        D.sb.from('ventas_historico').select('generado,total').eq('fecha', addYmd(hoyYmd(), -7)).limit(100)]);
+      if (f.error) throw f.error;
+      const L = (f.data || []).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.id) && typeof x.vm === 'number').map((x) => ({ f: addYmd(x.id, -1), t: x.vm, u: Object.fromEntries((Array.isArray(x.um) ? x.um : []).filter((z) => z && typeof z.venta === 'number').map((z) => [String(z.unidad), z.venta])) })).sort((x, y) => x.f < y.f ? -1 : 1);
+      const dias = {}, mes = {};
+      L.forEach((x, i) => {
+        const p = L[i - 1], uno = x.f.slice(8) === '01';
+        if (uno || (p && p.f === addYmd(x.f, -1))) { const q = uno ? { t: 0, u: {} } : p, u = {}; new Set(Object.keys(x.u).concat(Object.keys(q.u))).forEach((k) => { const v = r2((x.u[k] || 0) - (q.u[k] || 0)); if (v) u[k] = v; }); dias[x.f] = { t: r2(x.t - q.t), u }; }
+        mes[x.f.slice(0, 7)] = x;
+      });
+      VT.dias = dias; VT.ult = L.length ? L[L.length - 1].f : ''; VT.meses = Object.keys(mes).sort().map((m) => ({ m, t: mes[m].t, u: mes[m].u, hasta: mes[m].f, entero: addYmd(mes[m].f, 1).slice(0, 7) !== m })); VT.ok = L.length > 0;
+      if (!a.error) { VT.alq = {}; (a.data || []).forEach((x) => { VT.alq[x.fecha] = x; }); }
+      // Ventas a esta misma hora, hace siete días
+      VT.sem = null; if (!s.error && d && d.generado) { const ref = Date.parse(d.generado) - 7 * 864e5; let m = null; (s.data || []).forEach((x) => { const z = Math.abs(Date.parse(x.generado) - ref); if (z <= 70 * 6e4 && typeof x.total === 'number' && (!m || z < m.z)) m = { z, v: x.total }; }); VT.sem = m && m.v; }
+    } catch (e) { VT.ok = !!VT.ult; }
+    VT.cargando = false; repinta5();
+  }
+  // Reservas por día (Golf, Escuela y Fitting). Solo se piden al abrir un periodo.
+  async function leerReservas(n) {
+    const k = 'd' + n, c = hoyYmd() + k; if (!D.sb || VT.rCarga[k] || VT.rAt[k] === c || Date.now() - (VT.rMal[k] || 0) < 6e4) return;
+    VT.rCarga[k] = true;
+    try {
+      const ini = addYmd(hoyYmd(), -2 * n - 2), R = {};
+      await Promise.all(['Golf', 'Escuela', 'Fitting'].map(async (u) => {
+        for (let p = 0; p < 8; p++) {
+          const { data, error } = await D.sb.from('reservas_historico').select('generado,fecha,reservas').eq('unidad', u).gte('fecha', ini).lt('fecha', hoyYmd()).order('generado', { ascending: false }).range(p * 1000, p * 1000 + 999);
+          if (error) throw error;
+          (data || []).forEach((x) => { const z = (R[x.fecha] = R[x.fecha] || {}), g = Date.parse(x.generado); if (D.localDay(x.generado) !== x.fecha || typeof x.reservas !== 'number') return; if (!z[u] || g > z[u].g) z[u] = { g, v: x.reservas }; });
+          if (!data || data.length < 1000) break;
+        }
+      }));
+      VT.r = Object.assign({}, VT.r, R); VT.rAt[k] = c;
+    } catch (e) { VT.rMal[k] = Date.now(); }
+    VT.rCarga[k] = false; repinta5();
+  }
+  // Si ese día hubo lectura y una unidad no aparece, es que no tenía reservas. Sin ninguna, solo es cero si el panel anotó cero jugadores (cierre).
+  const diaRes = (u, f) => { const x = VT.r[f]; if (x && x[u]) return x[u].v; return (x && Object.keys(x).length) || (VT.alq[f] && VT.alq[f].v === 0) ? 0 : null; };
+  const diaVal = (k, f) => k === 'ventas' ? (VT.dias[f] ? VT.dias[f].t : null) : ['Golf', 'Escuela', 'Fitting'].includes(k) ? diaRes(k, f) : VT.alq[f] && typeof VT.alq[f][k] === 'number' ? VT.alq[f][k] : null;
+  const finPer = () => VT.ult && VT.ult >= addYmd(hoyYmd(), -4) && VT.ult < hoyYmd() ? VT.ult : ayerYmd();
+  function periodo5(k, n) {
+    const a = finPer(), B = Array.from({ length: n }, (_, i) => { const f = addYmd(a, i - n + 1); return [f, diaVal(k, f)]; }), A = Array.from({ length: n }, (_, i) => diaVal(k, addYmd(a, i - 2 * n + 1)));
+    const suma = (L) => { const C = L.filter((v) => v !== null); return C.length ? r2(C.reduce((x, y) => x + y, 0)) : null; }, t = suma(B.map((x) => x[1])), falta = B.filter((x) => x[1] === null).length, ref = A.includes(null) ? null : suma(A);
+    return { B, t, falta, ref, dif: falta || !(ref > 0) || t === null ? null : Math.round((t / ref - 1) * 100) };
+  }
+  const corto5 = (f) => new Date(f + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }).replace('.', ''), rango5 = (n) => 'Del ' + corto5(addYmd(finPer(), 1 - n)) + ' al ' + corto5(finPer());
+  const diftx = (d) => d === 0 ? 'Igual que' : (d > 0 ? '▲ ' : '▼ ') + Math.abs(d) + ' % frente a';
+  const IND5 = { Golf: ['Reservas', 'golf', 'Reservas de golf al cierre de cada día. No dice si vinieron.'], ventas: ['Ventas', 'euro', 'Con IVA, por fecha de venta. No es caja.'], Escuela: ['Clases', 'team', 'Reservas de Escuela al cierre de cada día.'], Fitting: ['Fitting', 'speed', 'Reservas de Fitting al cierre de cada día.'], buggies: ['Buggies', 'field', 'Alquileres cobrados.'], carros_electricos: ['Carros eléctricos', 'field', 'Alquileres cobrados.'], carros_manuales: ['Carros manuales', 'field', 'Alquileres cobrados.'] };
+  const fmt5 = (k, v) => v === null ? '—' : k === 'ventas' ? euro0(v) : digits(v);
+  // Las siete cifras de Inicio, en 7 o 30 días
+  function cifras5(per) {
+    const n = +per.slice(1); leerVentas(); leerReservas(n);
+    const car = VT.cargando || VT.rCarga[per], una = (k, b) => {
+      const p = periodo5(k, n), s = p.t === null ? (car ? 'Cargando…' : 'Sin dato') : p.falta ? (p.falta === 1 ? 'Falta 1 día' : 'Faltan ' + p.falta + ' días') : p.dif === null ? 'Sin periodo anterior' : diftx(p.dif) + ' los ' + n + ' anteriores';
+      return btn(k === 'ventas' ? 'vent:' + per : 'per5d:' + k, '<span class="tit5">' + (b ? '' : icon(IND5[k][1], 18)) + IND5[k][0] + '</span><b>' + esc(fmt5(k, p.t)) + '</b><small>' + esc(s) + '</small>', 'cif5' + (b ? ' cif5b' : ''));
+    };
+    return '<div class="cifs5">' + ['Golf', 'ventas', 'Escuela', 'Fitting'].map((k) => una(k)).join('') + '</div><div class="cifs5 cifs5b">' + ['buggies', 'carros_electricos', 'carros_manuales'].map((k) => una(k, 1)).join('') + '</div>';
+  }
+  function barras5(B, k, ac, sel) {
+    const mx = Math.max(...B.map((x) => x[1] || 0), 1), m = B.length > 12;
+    return '<div class="vtBs' + (m ? ' muchas' : '') + '">' + B.map((x, i) => {
+      const cu = '<span class="vtV">' + (m ? '' : esc(x[1] === null ? '—' : k === 'ventas' ? (x[1] / 1000).toLocaleString('es-ES', { maximumFractionDigits: Math.abs(x[1]) < 1e5 ? 1 : 0 }) : digits(x[1]))) + '</span><i style="height:' + (x[1] === null ? 0 : Math.max(2, x[1] / mx * 130)).toFixed(0) + 'px"></i><small>' + (m ? (i % 5 === 0 || i === B.length - 1 ? +x[0].slice(8) : '&nbsp;') : esc(x[2] || new Date(x[0] + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '')) + '<em>' + esc(x[3] || String(+x[0].slice(8))) + '</em>') + '</small>';
+      const t = (x[4] || cap(dayName(x[0]))) + ': ' + (x[1] === null ? 'sin dato' : fmt5(k, x[1]));
+      return ac ? btn(ac + ':' + i, cu, 'vtB' + (sel === i ? ' sel' : ''), t) : '<div class="vtB" role="img" aria-label="' + esc(t) + '">' + cu + '</div>';
+    }).join('') + '</div>' + (k === 'ventas' && !m ? '<p class="vtN">En miles de euros.</p>' : '');
+  }
+  function pPer5(k) {
+    const n = +(V.per5 || 'd7').slice(1) || 7, p = periodo5(k, n), C = p.B.filter((x) => x[1] !== null), I = IND5[k], al = C.slice().sort((a, b) => b[1] - a[1])[0], un = (v) => digits(v);
+    panel(I[0], top7({ eyebrow: I[0] + ' · ' + n + ' días', big: p.t === null ? ND : digits(p.t), tone: p.t === null ? 'muted' : '', sub: rango5(n) + '. ' + I[2], chips: [p.falta ? [p.falta === 1 ? 'Falta 1 día' : 'Faltan ' + p.falta + ' días', 'warn'] : p.dif === null ? ['Sin periodo anterior completo', 'info'] : [diftx(p.dif) + ' los ' + n + ' anteriores', 'info']] }) +
+      (C.length ? sec7('Día a día', barras5(p.B, k)) + kv7([['Media por día', (p.t / C.length).toLocaleString('es-ES', { maximumFractionDigits: 1 })], ['Día más alto', un(al[1]) + ', ' + corto5(al[0])]].concat(p.ref === null ? [] : [['Los ' + n + ' días anteriores', un(p.ref)]])) : '') + '<div class="p7nav">' + primary('go:field', 'Abrir Campo') + secondary('close', 'Cerrar') + '</div>');
+  }
+  // Página Ventas
+  const UNI5 = { 'Green fees': 'Green fees', 'Tienda nueva': 'Tienda', 'Gourmet Experience': 'Gourmet', 'Bonos greenfees': 'Bonos de green fees' }, uniTxt = (k) => UNI5[k] || famTxt(k.toUpperCase());
+  function pageSales() {
+    leerVentas();
+    const per = V.vper || 'hoy', hoy = hoyYmd(), vh = ventasHoy(), va = vh ? null : ventasAyer(), v = vh || va; let B, t, ti, sub = '', fam, sel = null;
+    const junta = (L) => { const u = {}; L.forEach((x) => Object.entries(x || {}).forEach(([k, z]) => { u[k] = r2((u[k] || 0) + z); })); return Object.entries(u); };
+    const famV = v && v.por_familia ? Object.entries(v.por_familia).filter((x) => typeof x[1] === 'number').map(([k, z]) => [famTxt(k), z]) : [];
+    if (per === 'hoy') {
+      const fh = va ? ayerYmd() : hoy; B = Array.from({ length: 8 }, (_, i) => { const f = addYmd(fh, i - 7); return [f, f === fh ? (v ? v.total : null) : diaVal('ventas', f)]; });
+      sel = V.vsel >= 0 && V.vsel < 8 ? V.vsel : 7; t = B[sel][1]; ti = cap(dayName(B[sel][0])) + (sel === 7 && v ? ', hasta las ' + (va ? cierreHora() : vivoHora()) : ''); fam = sel === 7 ? famV : junta([(VT.dias[B[sel][0]] || {}).u]).map(([k, z]) => [uniTxt(k), z]);
+      if (sel === 7 && vh) { const r = VT.sem, c = diaVal('ventas', addYmd(hoy, -7)), w = new Date(hoy + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'long' }); sub = r ? 'El ' + w + ' pasado, a esta hora: ' + euro0(r) : c !== null ? 'El ' + w + ' pasado cerró en ' + euro0(c) : ''; }
+    } else if (per === 'meses') {
+      B = VT.meses.slice(-12).map((x) => { const q = new Date(x.m + '-15T12:00:00'); return [x.m + '-01', x.t, cap(q.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '')), x.m.slice(0, 4), cap(q.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })) + (x.entero ? '' : ', hasta el día ' + +x.hasta.slice(8))]; });
+      const M = VT.meses.slice(-12); sel = V.vsel >= 0 && V.vsel < B.length ? V.vsel : B.length - 1; t = B.length ? B[sel][1] : null; ti = B.length ? B[sel][4] : 'Por meses'; fam = B.length ? junta([M[sel].u]).map(([k, z]) => [uniTxt(k), z]) : [];
+      const p = M[sel - 1]; if (p && M[sel].entero && p.entero && p.t > 0) sub = diftx(Math.round((t / p.t - 1) * 100)) + ' ' + B[sel - 1][4].toLowerCase();
+    } else {
+      const n = +per.slice(1), p = periodo5('ventas', n); B = p.B; sel = V.vsel >= 0 && V.vsel < n ? V.vsel : null; t = sel === null ? p.t : B[sel][1]; ti = sel === null ? rango5(n) : cap(dayName(B[sel][0]));
+      fam = junta((sel === null ? B : [B[sel]]).map((x) => (VT.dias[x[0]] || {}).u)).map(([k, z]) => [uniTxt(k), z]);
+      sub = sel !== null ? '' : p.falta && p.t !== null ? (p.falta === 1 ? 'Falta 1 día: no está' : 'Faltan ' + p.falta + ' días: no están') + ' en la suma' : p.dif !== null ? diftx(p.dif) + ' los ' + n + ' días anteriores' : p.t !== null ? 'Todavía no hay ' + n + ' días anteriores completos para comparar' : '';
+    }
+    fam.sort((a, b) => b[1] - a[1]); const mx = Math.max(...fam.map((x) => x[1]), 1), nada = t === null, car = VT.cargando || VT.ok === null;
+    return '<div class="arView vtP"><section class="card vtC"><div class="vtCab"><div><p class="vtN">' + esc(ti) + ' · con IVA</p><p class="vtGr">' + esc(nada ? (car ? 'Cargando…' : ND) : per === 'hoy' ? money(t) : euro0(t)) + '</p>' + (sub ? '<p class="vtS">' + esc(sub) + '</p>' : '') + (sel !== null && per !== 'hoy' && per !== 'meses' ? btn('vsel:-1', 'Ver todo el periodo', 'textbtn') : '') + '</div>' + segments('vper', Object.assign({}, PERS, { meses: 'Meses' }), per) + '</div>' +
+      (VT.ok === false ? '<p class="vtN">El histórico de ventas no está disponible ahora. ' + btn('vret', 'Reintentar', 'textbtn') + '</p>' : B.length ? barras5(B, 'ventas', 'vsel', sel) : '') + '</section>' +
+      '<div class="vtDos"><section class="card vtC"><h2>Por unidad</h2>' + (fam.length ? fam.map(([k, z]) => '<div class="vtF"><span><strong>' + esc(k) + '</strong><span class="vtR"><i style="width:' + Math.max(0, z / mx * 100).toFixed(1) + '%"></i></span></span><b>' + esc(euro0(z)) + '<small>' + (t > 0 && z >= 0 ? (z / t * 100).toLocaleString('es-ES', { maximumFractionDigits: z / t < .01 ? 1 : 0 }) + ' %' : '') + '</small></b></div>').join('') : '<p class="vtN">' + (car ? 'Cargando…' : 'Sin desglose para estas fechas.') + '</p>') + (fam.some((x) => x[1] < 0) ? '<p class="vtN">Un importe negativo son anulaciones o correcciones registradas en esas fechas.</p>' : '') + '</section>' +
+      '<section class="card vtC"><h2>Para leerlo bien</h2><dl class="vtD"><dt>Vendido</dt><dd>Lo que se ve aquí: lo registrado en esas fechas, se use cuando se use.</dd><dt>Prestado</dt><dd>Lo jugado o dado en esas fechas, sin IVA. No sale aquí.</dd><dt>Cobrado</dt><dd>Lo que entra en caja. No sale aquí.</dd></dl>' + btn('p:sales', 'Ver el detalle de hoy' + icon('right', 15), 'textbtn navLink') + '<p class="vtN">Los días cerrados y los meses salen de las cifras de Finanzas, desde noviembre de 2026, que es cuando empieza GolfManager.</p></section></div></div>';
+  }
+
   // ---------- acciones ----------
   function legacyClick(sel) { const b = $(sel); if (b) b.click(); }
   function abrirAsunto(id) { const it = S.items.find((x) => String(x.id) === String(id)); if (it) D.openEditor(it); }
@@ -1259,6 +1371,12 @@
       case 'employee': return worker(b, +c);
       case 'askshift': { const k = V.dayKey || (cierreAyer() ? 'ayer' : autoDay()); close(); try { D.openChat(false, { tarjeta: 'turnos', rotulo: 'Turnos de ' + (k === 'manana' ? 'mañana' : k === 'ayer' ? 'ayer' : 'hoy'), dia: k === 'manana' ? addYmd(hoyYmd(), 1) : k === 'ayer' ? ayerYmd() : hoyYmd() }); } catch (e) { legacyClick('#orb'); } return; }
       case 'units': V.unitFilter = b; pintado = ''; return render(true);
+      case 'per5': V.per5 = b; pintado = ''; return render(true); // P263
+      case 'per5d': return pPer5(b);
+      case 'vent': V.vper = b; V.vsel = -1; return go('sales');
+      case 'vper': V.vper = b; V.vsel = -1; pintado = ''; return render(true);
+      case 'vsel': { const n = +b, f = V.vsel === n ? -1 : n; V.vsel = f; pintado = ''; render(true); const x = pages.querySelector('[data-v6a="vsel:' + n + '"]'); if (x) x.focus({ preventScroll: true }); return; }
+      case 'vret': VT.at = 0; VT.ok = null; leerVentas(); pintado = ''; return render(true);
       case 'trend': V.trend = b; V.barIndex = null; pintado = ''; return render(true);
       case 'pick': V.barIndex = +b; pintado = ''; return render(true);
       case 'week': { const d = V.agendaDate || hoyYmd(); V.agendaDate = addYmd(d, 7 * (+b)); pintado = ''; return render(true); }
