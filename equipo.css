@@ -148,3 +148,4 @@ h1{font-size:clamp(29px,3vw,38px)}h2{font-size:24px;line-height:1.2}dialog h2{fo
 .portada i{position:absolute;inset:0;z-index:-1;-webkit-mask:none;mask:none;opacity:1;background:linear-gradient(90deg,rgba(8,24,50,.94) 0,rgba(8,24,50,.8) 34%,rgba(8,24,50,0) 68%),url(luz/casa-club.webp) 62% 50%/cover}
 .portada p,.prox small{color:#e3ebf5}
 @media(max-width:860px){.portada{min-height:380px}.portada>div{min-height:380px;justify-content:flex-end}.portada .prox{margin-top:0;padding-top:18px}.portada i{background:linear-gradient(0deg,rgba(8,24,50,.96) 0,rgba(8,24,50,.84) 46%,rgba(8,24,50,0) 74%),url(luz/casa-club-movil.webp) 50% 0/cover}}
+.bts>.tag{align-self:center}
