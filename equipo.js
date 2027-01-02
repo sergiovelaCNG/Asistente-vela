@@ -27,6 +27,10 @@ const hace = (n) => n <= 0 ? 'desde hoy' : n === 1 ? 'desde ayer' : `desde hace 
 const I = {hoy:'<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',calendario:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',peticiones:'<path d="M4 7l2 2 3-4M4 16l2 2 3-4M13 7h7M13 16h7"/>',escuela:'<path d="M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5"/>',clientes:'<circle cx="12" cy="8" r="4"/><path d="M4 20c1-5 15-5 16 0"/>',material:'<path d="M8 9h8l-1 12H9zM9 9L7 3M12 9V3M15 9l2-6M8 14h8"/>',documentos:'<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/>',control:'<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5"/>',campo:'<path d="M7 21V4l10 4-10 4M4 21h12"/>',avisos:'<path d="M12 4a5 5 0 0 0-5 5v5l-2 3h14l-2-3V9a5 5 0 0 0-5-5zM10 20h4"/>',plan:'<path d="M4 6h9M8 12h9M12 18h8"/>',finanzas:'<path d="M17 6a7 7 0 1 0 0 12M4 10h9M4 14h9"/>',informes:'<path d="M5 20V11M12 20V4M19 20v-6"/>',fichar:'<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500v5l3 2"/>',datos:'<path d="M4 11a8 8 0 0 1 14-4l2 2M20 4v5h-5M20 13a8 8 0 0 1-14 4l-2-2M4 20v-5h5"/>',mas:'<circle cx="5" cy="12" r="1.300"/><circle cx="12" cy="12" r="1.300"/><circle cx="19" cy="12" r="1.300"/>'};
 I.bonos = '<path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-5 0-6-4-3-4 2 0 3 4 3 4s1-4 3-4c3 0 2 4-3 4z"/>';
 I.correo = '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M4 7l8 6 8-6"/>';
+I.c_golf = '<path d="M11 18V2l9 3.8L11 10M7 14c-7 1-7 6 3 7 11 1 15-6 5-7"/>';
+I.c_speed = '<path d="M3 19a10 10 0 1 1 18 0Zm9-5 5-6M6 13h1m5-7v1m5 6h1m-6 1a1 1 0 1 0 0 2 1 1 0 0 0 0-2"/>';
+I.c_cart = '<path d="M3 4h15l1 2H4zm2 2 2 8m8-8 2 8M3 14h17l2 4h-2m-5 0H9m-5 0H2v-7h4M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Zm11 0a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0ZM12 14l2-4m-1-1 3 2"/>';
+I.c_pin = '<path d="M19.5 10c0 5-7.5 12-7.5 12S4.5 15 4.5 10a7.5 7.5 0 1 1 15 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z"/>';
 I.necesidades = '<path d="M4 5h16v11H11l-4 4v-4H4z"/><path d="M12 8v5M9.500 10.500h5"/>';
 const ico = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
 const V = { hoy: 'Hoy', correo: 'Correo', peticiones: 'Peticiones', necesidades: 'Necesidades', calendario: 'Calendario', campo: 'Greenkeeper', escuela: 'Escuela', clientes: 'Clientes', material: 'Material', bonos: 'Bonos regalo', documentos: 'Documentos', avisos: 'Avisos', plan: 'Planificación', finanzas: 'Finanzas', informes: 'Informes', control: 'Permisos' };
@@ -41,7 +45,7 @@ const PRO = '0ANiRurjCbttEUk9PVA', carp = (id) => 'https://drive.google.com/driv
 const llano = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 // ---------- Estado ----------
-let D = null, L = null, AG = [], tabs = [], nAv = '', datos = false, correo = '', dentro = null, sinInstalar = false, fallo = '', sinLeer = [];
+let CD = null, D = null, L = null, AG = [], tabs = [], nAv = '', datos = false, correo = '', dentro = null, sinInstalar = false, fallo = '', sinLeer = [];
 const INI = enD ? 'necesidades' : 'hoy';
 const nuevo = () => ({ v: INI, fm: 'todas', fco: 'todos', fcg: '', fb: 'vivos', qb: '', qc: '', qd: '', fd: '', sem: 0, pz: { n: 'Iniciación', d: '', f: '' } });
 let S = nuevo(), quiere = V[location.hash.slice(1)] ? location.hash.slice(1) : null, tt, turno = 0, ocupado = false, leido = 0;
@@ -54,11 +58,12 @@ const interno = () => /@(cngolf\.es|centronacionalgolf\.com)$/i.test(correo);
 const TXT = { 42501: 'Su cuenta no tiene permiso para hacer esto.', 23514: 'Revise los datos: falta algo o es demasiado largo.', 23502: 'Falta un dato obligatorio.' };
 async function pide(f, a) { try { const r = await api().rpc(f, a); return r.error ? { mal: r.error.code === '22023' ? r.error.message : TXT[r.error.code] || 'No se ha podido guardar. Compruebe la conexión e inténtelo de nuevo.', cod: r.error.code } : { d: r.data }; } catch (e) { return { mal: 'Sin conexión. Inténtelo de nuevo.' }; } }
 async function leer() {
-  const n = ++turno, [a, z, b] = await Promise.all([pide('eq_leer'), pide('eq_correo_leer'), tabs.includes('pet') && !enD ? pide('pet_leer') : { d: null }]); if (n !== turno || !dentro) return;
+  const n = ++turno, [a, z, b, cd] = await Promise.all([pide('eq_leer'), pide('eq_correo_leer'), tabs.includes('pet') && !enD ? pide('pet_leer') : { d: null }, enD ? { d: null } : pide('eq_campo_dia')]); if (n !== turno || !dentro) return;
   leido = Date.now(); K = hoyMadrid(); HOY = fecha(K);
   if (a.d) { const pc = D && D.permisos.correo; D = a.d; D.correo = z.d || {}; D.permisos.correo = z.d ? z.d.permiso : ['PGRST202', '42501'].includes(z.cod) ? 0 : pc || 0; sinInstalar = false; fallo = ''; } else if (a.cod === 'PGRST202') sinInstalar = true; else fallo = a.cod === '42501' ? 'Su cuenta no tiene acceso a las listas del equipo.' : 'No se han podido leer las listas. Se intentará de nuevo en un minuto.';
   sinLeer = [a.mal && a.cod !== 'PGRST202' && 'las listas', (z.mal ? !['PGRST202', '42501'].includes(z.cod) : z.d && z.d.permiso && !z.d.correos) && 'el correo', b.mal && 'las peticiones'].filter(Boolean);
   if (b.d) L = b.d.peticiones || [];
+  CD = cd.d || (['PGRST202', '42501'].includes(cd.cod) ? null : cd.mal ? { mal: true } : null);
   if (enD && a.d) window.parent.postMessage({ eq: 'cuenta', n: necP().length }, O);
   document.body.classList.remove('espera'); agenda(); if (!$('#dlg').open) pinta(true);
 }
@@ -154,10 +159,16 @@ const MOTC = ['Hablado por teléfono', 'Resuelto en persona', 'Contestado desde 
 
 // ---------- Pantallas ----------
 const btn = (a, t, d = '', c = '') => `<button type="button" class="btn ${c}" data-a="${a}" ${d}>${t}</button>`;
+/* Parte de campo de hoy (lo lee el 18A del correo de Caddy Master). Si no es de hoy, se dice; nunca se enseña el de otro día. */
+const bajo = (t) => { t = String(t || '').trim().replace(/\.$/, ''); return t && t === t.toUpperCase() ? t.toLowerCase() : t; };
+function franja() {
+  if (!CD) return ''; const f = (k, t) => `<li>${ico(k)}<span>${esc(t)}</span></li>`, b = bajo(CD.buggies);
+  return `<ul class="franja" aria-label="Estado del campo hoy">${CD.mal ? f('c_golf', 'No se ha podido leer el parte de campo') : !CD.hay ? f('c_golf', 'El parte de campo de hoy aún no ha llegado') : f('c_golf', 'Bandera ' + (CD.bandera || 'sin dato')) + f('c_speed', 'Velocidad de green ' + (CD.green || 'sin dato')) + f('c_cart', !b ? 'Buggies sin dato' : /buggi/i.test(b) ? mayus(b) : 'Buggies ' + b[0].toLowerCase() + b.slice(1)) + (bajo(CD.nota) ? f('c_pin', mayus(bajo(CD.nota))) : '')}</ul>`;
+}
 const vis = {
 hoy() {
   const t = tareas(), h = evDia(HOY)[0], px = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => mas(HOY, n)).flatMap((d) => evDia(d).filter((e) => e.f === iso(d)).map((e) => [d, e])).slice(0, 4), av = sinInstalar ? 'Las listas del equipo todavía no están activadas. El calendario y las peticiones funcionan con normalidad.' : sinLeer.length && (D || !fallo) ? `No se ha podido leer ${sinLeer.join(' ni ')}. Puede haber cosas pendientes que aquí no salen. Se intentará de nuevo en un minuto.` : fallo;
-  return `<section class="portada"><div><h1>${t.length ? (t.length === 1 ? 'Hoy tiene un asunto por atender' : `Hoy tiene ${t.length} asuntos por atender`) : sinLeer.length ? 'Falta información por leer' : D || !fallo ? 'Todo al día' : 'Buenos días'}</h1><p>${mayus(HOY.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }))}</p>${h ? `<div class="prox">${h.h ? `<time>${esc(h.h)}</time>` : ''}<span>${esc(tit(h.n))}<small>Hoy en el campo</small></span></div>` : ''}</div><i role="img" aria-label="Green con bandera al amanecer"></i></section>${av ? `<p class="aviso fijo" role="alert">${av}</p>` : ''}
+  return `<section class="portada"><div><h1>${t.length ? (t.length === 1 ? 'Hoy tiene un asunto por atender' : `Hoy tiene ${t.length} asuntos por atender`) : sinLeer.length ? 'Falta información por leer' : D || !fallo ? 'Todo al día' : 'Buenos días'}</h1><p>${mayus(HOY.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }))}</p>${h ? `<div class="prox">${h.h ? `<time>${esc(h.h)}</time>` : ''}<span>${esc(tit(h.n))}<small>Hoy en el campo</small></span></div>` : ''}</div><i role="img" aria-label="Green con bandera al amanecer"></i>${franja()}</section>${av ? `<p class="aviso fijo" role="alert">${av}</p>` : ''}
 <div class="dos"><section class="caja"><h2>Lo que le toca</h2>${t.length ? `<ul>${t.map((x) => `<li><button class="tarea ${x[4] || ''}" data-a="ir" data-v="${x[0]}">${ico(x[0])}<span><strong>${esc(x[1])}</strong><span class="sub">${esc(x[2])}</span></span><em>${x[3]}</em></button></li>`).join('')}</ul>` : `<p class="sub">${sinLeer.length || fallo ? 'No se puede saber todavía: falta información por leer.' : 'No tiene nada pendiente. Aquí aparece solo lo que le corresponde.'}</p>`}</section>
 <section class="caja"><h2>Próximos días</h2>${px.length ? `<ul class="agenda">${px.map(([d, e]) => `<li><time>${d.getDate()}<small>${d.toLocaleDateString('es-ES', { month: 'short' })}</small></time><div><strong>${esc(tit(e.n))}</strong><div class="sub">${DL[(d.getDay() + 6) % 7]}${e.h ? ' · ' + esc(e.h) : ''}</div></div></li>`).join('')}</ul>` : '<p class="sub">Sin eventos en los próximos días.</p>'}</section></div>`;
 },
