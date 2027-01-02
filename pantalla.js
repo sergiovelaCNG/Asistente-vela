@@ -1,4 +1,4 @@
-/* Smart Panel de la oficina 1.6.0 (31/12/2026). Lee cada 5 minutos solo totales, con una clave propia de esta pantalla que Dirección autoriza y puede retirar.
+/* Smart Panel de la oficina 1.6.2 (02/01/2027). Lee cada 5 minutos solo totales, con una clave propia de esta pantalla que Dirección autoriza y puede retirar.
    No usa la sesión de Despacho, ni n8n, ni IA. Dentro de panel-ajustes.html (?vista=1) no lee nada: recibe los datos de esa página. */
 (function () {
   'use strict';
@@ -99,7 +99,7 @@
 
     // 2. El club de un vistazo
     var r = P.r7 || [], ult = r[r.length - 1], ant = ult && r.filter(function (e) { return dif(ult.f, e.f) === 7; })[0], cam = ult && ant && +ant.v > 0 ? (ult.v / ant.v - 1) * 100 : null;
-    var sg = cam === null ? '' : (Math.round(cam) > 0 ? '+' : '') + pc(cam), c = P.campo, abierto = c && c.fecha === h && c.estado ? /abiert/i.test(c.estado) : null, cl = P.clientes, q = cl ? cl.ok / cl.n * 100 : null;
+    var sg = cam === null ? '' : (Math.round(cam) > 0 ? '+' : '') + pc(cam), c = P.campo, abierto = c && c.fecha === h && c.estado ? /abiert/i.test(c.estado) : null, cl = P.clientes && +P.clientes.n > 0 ? P.clientes : null, q = cl ? cl.ok / cl.n * 100 : null;
     var C = [
       ['Ventas', va === null ? (vp === null ? '' : pc(vp)) : pc(va), va === null ? (vp === null ? 'del objetivo del mes' : 'de lo vendido en todo ' + ma + ', con el ' + pc(D / n * 100) + ' del mes ya pasado') : 'del objetivo, con el ' + pc(D / n * 100) + ' del mes ya pasado', va === null ? 'none' : em[0], va === null ? (hay(tot) ? 'Sin objetivo' : '') : em[1]],
       ['Próximos 7 días', sg, 'de importe reservado frente a hace una semana', cam === null ? 'none' : cam >= 0 ? 'ok' : cam >= -15 ? 'warn' : 'bad', cam === null ? '' : cam >= 0 ? 'Sube' : cam >= -15 ? 'Baja algo' : 'Baja'],
@@ -199,7 +199,7 @@
     $('res').innerHTML = RV.map(function (e) { return '<tr><td>' + e[0] + '</td>' + [jm, ja].map(function (z) { var v = xp(z, e[1]); return '<td class="' + (v === null ? 'ni' : '') + '">' + (v === null ? 'NO INFO' : nf(v) + '<small>' + xs(z, e[1]) + '</small>') + '</td>'; }).join('') + '</tr>'; }).join('');
 
     // 17. Green fees por tipo: jugadores según la tarifa de su reserva. Es la tarifa, no lo cobrado: un alumno puede jugar con tarifa de federado a 0 €.
-    var tp = P.tipos || {}, tm = tp.mes, tA = tp.ant, TI = [['f18', 'Federados, 18 hoyos'], ['f9', 'Federados, 9 hoyos'], ['inv', 'Invitaciones'], ['tor', 'Torneos'], ['ext', 'Extranjeros y turoperadores'], ['jov', 'Jóvenes, tarifa reducida'], ['fed', 'Federación'], ['otr', 'Otros']];
+    var tp = P.tipos || {}, tm = tp.mes && tp.mes.g ? tp.mes : null, tA = tp.ant && tp.ant.g ? tp.ant : null, TI = [['f18', 'Federados, 18 hoyos'], ['f9', 'Federados, 9 hoyos'], ['inv', 'Invitaciones'], ['tor', 'Torneos'], ['ext', 'Extranjeros y turoperadores'], ['jov', 'Jóvenes, tarifa reducida'], ['fed', 'Federación'], ['otr', 'Otros']];
     var ts = function (z) { return z ? TI.reduce(function (x, e) { return x + (+z.g[e[0]] || 0); }, 0) : 0; }, nT = ts(tm), nA = ts(tA), p1 = function (v, n) { var q = v / n * 100; return q > 0 && q < 9.95 ? q.toFixed(1).replace('.', ',') + '\u00a0%' : pc(q); };
     $('h17').textContent = !nT ? 'Green fees por tipo' : 'El ' + pc((+tm.g.f18 + +tm.g.f9) / nT * 100) + ' juega con tarifa de federado';
     $('u17').textContent = 'Jugadores ' + (tm ? 'de ' + MES[+tm.f.slice(5) - 1] + ' ' : '') + 'según la tarifa de su reserva' + (nT ? '. En total, ' + nf(nT) : '');
@@ -269,7 +269,10 @@
     return fetch(URLB + fn, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo), signal: ab ? ab.signal : undefined, cache: 'no-store' })
       .then(function (r) { clearTimeout(t); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
   }
-  function pon(d, cuando, vivo) { P = d; leido = cuando; if (vivo) desfase = Date.parse(d.ahora) - Date.now(); pinta(); clearInterval(giro); if (!vista) giro = setInterval(function () { ve(sig(1)); }, d.ajustes.segundos * 1000); }
+  function pon(d, cuando, vivo) { P = d; leido = cuando; if (vivo) desfase = Date.parse(d.ahora) - Date.now();
+    // Si un dato inesperado rompe una pantalla, las demás siguen viéndose y el fallo queda en la consola.
+    try { pinta(); } catch (e) { if (window.console) console.error('Smart Panel: ' + e.message); tic(); ve(s); }
+     clearInterval(giro); if (!vista) giro = setInterval(function () { ve(sig(1)); }, d.ajustes.segundos * 1000); }
   function clave(nueva) {
     var k = null; try { k = localStorage.getItem(KC); } catch (e) {}
     if (nueva || !/^[0-9a-f]{64}$/.test(k || '')) { k = [].map.call(crypto.getRandomValues(new Uint8Array(32)), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); try { localStorage.setItem(KC, k); } catch (e) {} }
