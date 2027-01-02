@@ -45,10 +45,11 @@
       .split(' ').map(function (w) { return m.indexOf(w) >= 0 ? w : mayus(w); }).join(' ')).replace(/Categoría/g, 'categoría');
   }
 
-  // El objetivo se reparte por igual entre los días del mes.
+  // El objetivo se reparte por igual entre los días del mes. Con menos de cinco días de ventas no se juzga el ritmo.
   function estado(v, t, d, n) {
     if (!t || !hay(v)) return ['none', hay(v) ? 'Sin objetivo' : 'NO INFO', 0];
     if (v >= t) return ['ok', 'Cumplido', v / t * 100];
+    if (d < 5) return ['none', 'Aún es pronto', 0];
     var r = v / (t * d / n) * 100;
     return r >= 100 ? ['ok', 'En ritmo', r] : r >= 90 ? ['warn', 'Cerca del ritmo', r] : ['bad', 'Por debajo', r];
   }
@@ -85,7 +86,7 @@
     var pv = P.prev, ma = pv ? MES[dia(pv.mes).getUTCMonth()] : '', vp = va === null && pv && hay(tot) ? pv.pct : null;
 
     // 1. El mes
-    $('h1').textContent = !hay(tot) ? 'Ventas del mes' : va === null ? mayus(mes) + (cerrado ? ', mes cerrado' : ', hasta hoy') : va >= 100 ? 'Objetivo de ' + mes + ' cumplido' : cerrado ? mayus(mes) + ' se quedó por debajo' : em[0] === 'ok' ? 'El mes va al ritmo' : em[0] === 'warn' ? 'El mes va casi al ritmo' : 'El mes va por debajo del ritmo';
+    $('h1').textContent = !hay(tot) ? 'Ventas del mes' : va === null ? mayus(mes) + (cerrado ? ', mes cerrado' : ', hasta hoy') : va >= 100 ? 'Objetivo de ' + mes + ' cumplido' : cerrado ? mayus(mes) + ' se quedó por debajo' : D < 5 ? mayus(mes) + ' acaba de empezar' : em[0] === 'ok' ? 'El mes va al ritmo' : em[0] === 'warn' ? 'El mes va casi al ritmo' : 'El mes va por debajo del ritmo';
     $('hero').innerHTML = !hay(tot) ? ND : V ? pc(tot) : eu(tot);
     $('heroS').innerHTML = !hay(tot) ? (V ? 'Sin objetivo de ventas para este mes' : 'Todavía no han llegado las ventas') : V ? (vp === null ? 'del objetivo de ' + mes : 'de lo vendido en todo ' + ma) : va === null ? 'Vendido en ' + mes + ', ' + iva + (vp === null ? '. Aún no hay objetivo' : '. El <b>' + pc(vp) + '</b> de todo ' + ma) : '<b>' + pc(va) + '</b> del objetivo de ' + mes + '. Ventas ' + iva;
     if (S.length) linea(ac, S.map(function (e) { return e.d; }), T && !V ? T : V && vp === null ? 100 : 0, n); else $('ch').innerHTML = '';
@@ -111,11 +112,11 @@
 
     // 3. Unidades. Con visitas las cifras ya llegan como porcentaje del objetivo.
     var U = P.unidades || {}, E = UN.map(function (u) { var v = hay(U[u[0]]) ? +U[u[0]] : P.unidades && !V ? 0 : null, t = +o[u[0]] || 0; return { n: u[1], v: v, t: t, e: estado(v, t, D, n) }; });
-    var lo = E.filter(function (e) { return e.e[0] === 'bad'; }), ob = E.some(function (e) { return e.e[0] !== 'none'; }), pu = (pv && pv.uni) || {}, cp = !ob && !!pv;
+    var lo = E.filter(function (e) { return e.e[0] === 'bad'; }), ob = E.some(function (e) { return e.t && hay(e.v); }), pu = (pv && pv.uni) || {}, cp = !ob && !!pv;
     if (!hay(U.ot)) E.pop();
     var UB = P.uni_b || {};
     E.forEach(function (e, i) { var k = UN[i][0]; e.c = !V && hay(UB[k]) && Math.abs(UB[k] - U[k]) > 50 ? +UB[k] : null; e.p = !e.t && hay(pu[UN[i][0]]) ? +pu[UN[i][0]] : null; if (e.p !== null) e.e = ['none', e.p >= 200 ? nf(Math.floor(e.p / 100)) + ' veces ' + ma : e.p > 100 ? 'Ya supera ' + ma : pc(e.p) + ' de ' + ma]; });
-    $('h3').textContent = !ob ? 'Ventas por unidad' : !lo.length ? 'Las unidades van bien' : lo.length === 1 ? lo[0].n + ' va por debajo del ritmo' : NUM[lo.length] + ' unidades van por debajo del ritmo';
+    $('h3').textContent = !ob || D < 5 ? 'Ventas por unidad' : !lo.length ? 'Las unidades van bien' : lo.length === 1 ? lo[0].n + ' va por debajo del ritmo' : NUM[lo.length] + ' unidades van por debajo del ritmo';
     $('u3').textContent = (P.parte ? 'Parte de las ventas de ' : 'Vendido en ') + (mes || 'el mes') + (V ? '' : ', ' + iva + (hay(P.tot) ? '. En total, ' + eu(P.tot) : '')) + (cp ? '. La barra compara con todo ' + ma + '; la marca señala el día de hoy' : ob ? '. La marca señala dónde habría que ir hoy' : '');
     $('units').innerHTML = E.map(function (e) { return '<tr><td>' + e.n + (e.c === null || e.c === undefined ? '' : '<small>' + eu(e.c) + ' con IVA</small>') + '</td><td>' + (!hay(e.v) ? '–' : V ? pc(e.v) : eu(e.v)) + '</td><td>' + ((e.t && hay(e.v)) || e.p !== null ? '<div class="bar"><i style="width:' + Math.max(0, Math.min(100, e.p !== null ? e.p : e.v / e.t * 100)) + '%"></i><u style="left:' + D / n * 100 + '%"></u></div>' : '') + '</td><td>' + tag(e.e[0], e.e[1]) + '</td></tr>'; }).join('');
 
